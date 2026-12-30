@@ -25,7 +25,7 @@ export function useOverlay(play: string, draw: (on: Overlay, t: number) => void)
       const box = page.getBoundingClientRect();
       const pen = fitCanvas(canvas, box.width, box.height);
       pen.save();
-      for (const over of page.querySelectorAll('.kt-ask, .kt-peek')) {
+      for (const over of page.querySelectorAll('.kt-peek')) {
         const r = over.getBoundingClientRect();
         pen.beginPath();
         pen.rect(0, 0, box.width, box.height);

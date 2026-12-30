@@ -1,18 +1,18 @@
 /* 主题页按存入顺序一步步看：底下那一条、右边「这一步带来了什么」、正文里动到的那几句。 */
 
-/* ————— 底下那一条：和知识库别的页底下那个框一样高、离底边一样远 ————— */
+/* ————— 底下那一条：和底下的框一样高、离底边一样远 ————— */
 .tp-dock {
   position: absolute; bottom: var(--kb-s22); display: flex; gap: var(--sp-8); align-items: center; width: max-content;
   font: var(--type-ui); white-space: nowrap;
 }
-/* 窄了提示条抬到它上面，和底下是搜索框的时候一样 */
-@media (max-width: 1400px) {
-  body:has(.tp-dock) .toasts { bottom: calc(var(--sp-24) + var(--h-toast) + var(--sp-12)); }
+/* 点开了底下的框：让给它 */
+.tp-dock { transition: opacity var(--dur-control); }
+.tp-dock[data-away] { opacity: 0; }
+.tp-dock-gap { width: var(--h-ask); }
+.tp-dock-bar {
+  display: flex; align-items: center; height: var(--h-ask); padding: 0 var(--sp-6) 0 var(--sp-4); box-sizing: border-box;
+  border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-float);
 }
-.tp-dock-bar, .tp-dock .tp-dock-find {
-  height: calc(var(--h-kb-go) + var(--sp-8)); border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-float);
-}
-.tp-dock-bar { display: flex; align-items: center; box-sizing: border-box; padding: 0 var(--sp-6) 0 var(--sp-4); }
 .tp-dock button {
   position: relative; display: grid; flex: none; place-items: center; height: var(--sp-32); margin: 0; padding: 0 var(--sp-12); border: 0;
   border-radius: var(--r-full); background: none; appearance: none; font: inherit; color: var(--c-text-2); cursor: pointer;
@@ -26,8 +26,6 @@
 .tp-dock .tp-dock-play:enabled:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-kb-leaf-4); color: var(--c-kb-ink); }
 .tp-dock .tp-dock-play:disabled { background: var(--c-fill); }
 .tp-dock [data-play='off'] .icon { translate: 1px; } /* 三角形往右一点才显得居中 */
-.tp-dock .tp-dock-find { width: calc(var(--h-kb-go) + var(--sp-8)); padding: 0; }
-.tp-dock .tp-dock-find:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-block); }
 .tp-dock-name { margin: 0 var(--sp-12); color: var(--c-text); }
 .tp-dock-row, .tp-dock-turn { display: flex; gap: var(--sp-2); align-items: center; }
 /* 停在哪一步：收藏和查证是绿的，整页是灰的 */

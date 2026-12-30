@@ -1,18 +1,19 @@
 // 提示条画在这一层（挂在 body 上，右下角）：一条来了、走了，其余几条滑到新位置，不是一下跳过去（出现、消失的东西必须动，DESIGN.md「动效」）。
 // 读屏软件会念新来的那条（aria-live），焦点不被抢走。鼠标停在上面、或用键盘挪到它的按钮上时先不走（来得及看、来得及按）。
 // 不写 role="status"：页面自己的状态提示（「后台没开」）用它，免得两处撞上。
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../../icons';
 import { Button } from '../Button';
 import { tokenMs, tokenText } from '../cssToken';
 import { reducedMotion } from '../motion';
 import { useGoneFallback } from '../useGoneFallback';
-import { goneToast, leaveToast, pauseToast, resumeToast, toastStore, type Toast } from './toastStore';
+import { goneToast, leaveToast, pauseToast, resumeToast, toastLift, toastStore, type Toast } from './toastStore';
 import './toast.css';
 
 export function ToastLayer() {
   const toasts = useSyncExternalStore(toastStore.subscribe, toastStore.snapshot);
+  const lift = useSyncExternalStore(toastLift.subscribe, toastLift.get);
   const stack = useRef<HTMLDivElement>(null);
   const tops = useRef(new Map<number, number>());
 
@@ -37,7 +38,7 @@ export function ToastLayer() {
   }, [toasts]);
 
   return createPortal(
-    <div ref={stack} className="toasts" aria-live="polite">
+    <div ref={stack} className="toasts" aria-live="polite" style={{ '--toast-lift': `${lift}px` } as CSSProperties}>
       {toasts.map((toast) => (
         <ToastBar key={toast.id} toast={toast} />
       ))}

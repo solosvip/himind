@@ -64,7 +64,7 @@ steady_offline() {
   local size
   for size in 1440x900 520x400; do
     ab set viewport ${size%x*} ${size#*x} >/dev/null
-    check "$1（$size）：看着时后台断了，那一行提示不压着字，提问框整个露着，它来了走了别的一个像素不动（防：整页往下一跳，提问框被挤出窗口）" "window.__text.offline()"
+    check "$1（$size）：看着时后台断了，那一行提示不压着字，底下的框整个露着，它来了走了别的一个像素不动（防：整页往下一跳，底下的框被挤出窗口）" "window.__text.offline()"
     [[ -n ${HIMIND_KN_SHOTS:-} ]] || continue
     ab eval "window.__fakeShell.setOnline(false)" >/dev/null
     ab wait --fn "!!document.querySelector('.app-offline')" >/dev/null 2>&1 || true
@@ -180,9 +180,10 @@ to_page "$tree" "$level"
 steady_offline 分支页
 ab eval "document.querySelector('$tree') || document.querySelector('$door').click()" >/dev/null
 ab wait --fn "!!document.querySelector('$tree') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
-ab eval "document.querySelector('.kt-ask input').focus()" >/dev/null
+ab eval "$S.ask()" >/dev/null
+ab wait --fn "document.activeElement === document.querySelector('.askbar[data-on] input')" >/dev/null 2>&1 || true
 ab keyboard type 豆子 >/dev/null
-to_page '.kt-ask button' '.kb-fd-side [data-row]'
+to_page '.askbar-go' '.kb-fd-side [data-row]'
 steady_offline 找到的
 no_page_errors "知识库：看着时断开的树、分支和找到的"
 fi

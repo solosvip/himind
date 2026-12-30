@@ -1,0 +1,146 @@
+/* 底下的框（助手第 04 张）：浮在每一页底下的一块玻璃。收着是两头圆的一小条，点进去变宽、往上长，列着东西。停在哪、多大由 place.ts 算好写在它身上。
+   只引用令牌 */
+.askbar {
+  position: fixed;
+  z-index: var(--z-ask);
+  overflow: hidden;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: var(--r-ask);
+  background: var(--glass-ask);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  color: var(--c-text-2);
+  transition:
+    left var(--dur-layout) var(--ease-layout), bottom var(--dur-layout) var(--ease-layout),
+    width var(--dur-layout) var(--ease-layout), height var(--dur-layout) var(--ease-layout),
+    background-color var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-control), visibility 0s;
+}
+.askbar:not([data-on]):hover { background-color: var(--c-block); }
+.askbar[data-on] { box-shadow: 0 0 0 1px var(--c-accent), var(--sh-float); }
+.askbar[data-away] { opacity: 0; visibility: hidden; transition: opacity var(--dur-control), visibility 0s var(--dur-control); }
+.askbar[data-drag], .win[data-resizing] .askbar { transition: background-color var(--dur-fast), box-shadow var(--dur-fast); }
+
+/* 打字那一行贴着底 */
+.askbar-line {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  height: var(--h-ask);
+  padding-right: var(--sp-6);
+  box-sizing: border-box;
+  transition: height var(--dur-layout) var(--ease-layout);
+}
+.askbar[data-on] .askbar-line { height: var(--h-ask-on); }
+
+/* 放大镜：按住能拖。收成一颗圆时整颗都是它 */
+.askbar-grip {
+  display: grid; flex: none; place-items: center; align-self: stretch; width: var(--h-ask);
+  color: var(--c-icon); cursor: grab; touch-action: none;
+}
+.askbar[data-drag] .askbar-grip { cursor: grabbing; }
+
+/* 从一颗圆伸开的头几帧也得有宽度：0 宽时浏览器挪不动光标，打的字会倒过来 */
+.askbar-line input {
+  flex: 1;
+  min-width: var(--sp-48);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  appearance: none;
+  font: var(--type-body);
+  color: var(--c-text);
+  text-overflow: ellipsis;
+}
+.askbar-line input::placeholder { color: var(--c-text-2); }
+
+.askbar-chips { display: flex; flex: 0 1 auto; gap: var(--sp-6); min-width: 0; max-width: 60%; }
+.askbar-chips:not(:empty) { margin-right: var(--sp-8); }
+.askbar-chip, .askbar-hint { display: flex; min-width: 0; max-width: 100%; }
+.askbar-chip > .tag, .askbar-hint > .tag { flex: 0 1 auto; min-width: 0; }
+
+/* 右边：收着写按什么打开，开着写回车会做什么 */
+.askbar-line > .keycap { flex: none; margin-inline: var(--sp-8); }
+.askbar-does { flex: none; padding-inline: var(--sp-12); font: var(--type-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.askbar-does:empty { padding: 0; }
+.askbar-go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--h-kb-go);
+  height: var(--h-kb-go);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  transition: background-color var(--dur-fast);
+}
+.askbar-go:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-accent); }
+.askbar-go:active { background: var(--c-accent-press); }
+.askbar-go:disabled { background: var(--c-fill); color: var(--c-text-3); }
+.askbar:not([data-on]) .askbar-go { display: none; }
+
+/* 收成一颗圆：只露放大镜，点哪儿都是它 */
+.askbar[data-round] .askbar-line { padding: 0; }
+.askbar[data-round] :is(input, .keycap) { position: absolute; opacity: 0; pointer-events: none; }
+
+/* 上面列着的：宽照开着时的，框伸缩的时候里面不跟着重排 */
+.askbar-up {
+  position: absolute;
+  bottom: var(--h-ask-on);
+  left: 50%;
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+.askbar[data-on] .askbar-up { opacity: 1; transition: opacity var(--dur-control); }
+.askbar-adds { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: var(--sp-12) var(--sp-16) var(--sp-4); }
+.askbar-hint[data-hi] > .tag { background: var(--c-select); }
+
+/* 长的露出半行，看得出底下还有。很矮的窗口里整个框不碰工具栏：减掉工具栏、打字那一行、离底边的，和上面那排条件 */
+.askbar-list {
+  overflow: auto;
+  max-height: min(
+    var(--h-ask-row) * 8.5 + var(--sp-8), var(--palette-list-max-vh),
+    100vh - var(--tb-band) - var(--h-ask-on) - var(--ask-bottom) - var(--sp-48) - var(--sp-24)
+  );
+  padding: var(--sp-8) var(--sp-8) var(--sp-4);
+}
+.askbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  width: 100%;
+  min-height: var(--h-ask-row);
+  padding: 0 var(--sp-12) 0 var(--sp-8);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--r-block);
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.askbar-row[data-hi] { background: var(--c-select); }
+.askbar-lead {
+  display: grid; flex: none; place-items: center; width: var(--palette-ic); height: var(--palette-ic);
+  border-radius: var(--r-row); color: var(--c-text-2);
+}
+.askbar-lead[data-tile] { background: var(--c-fill); }
+.askbar-lead > .avatar { --avatar-size: var(--palette-ic); }
+.askbar-lead > .file-badge { width: 100%; height: 100%; }
+.askbar-words { display: grid; flex: 1; min-width: 0; }
+.askbar-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askbar-words > b { font: var(--type-ui-medium); color: var(--c-text); }
+.askbar-words > small { font: var(--type-caption); color: var(--c-text-2); }
+.askbar-where { flex: none; font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.askbar-none { margin: 0; padding: var(--sp-8) var(--sp-8) var(--sp-12); font: var(--type-ui); color: var(--c-text-2); }
+
+/* 减少动态效果：不伸缩、不滑过去 */
+@media (prefers-reduced-motion: reduce) {
+  .askbar, .askbar-line { transition: opacity var(--dur-control); }
+}

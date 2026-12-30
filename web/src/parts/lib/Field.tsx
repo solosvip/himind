@@ -79,7 +79,7 @@ export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
   return <textarea {...rest} className={cx('text-input text-area', className)} />;
 }
 
-/** 大字输入行：搜索面板、⌘K 顶上那一行，没有框 */
+/** 大字输入行：⌘K 顶上那一行，没有框 */
 export function BigInput({ className, ref, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input type="text" {...rest} ref={ref} className={cx('big-input', className)} />;
 }

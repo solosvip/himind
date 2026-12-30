@@ -1,11 +1,15 @@
 // 在知识库里找到的：右边按主题一组一组列对上的说法，最后是条目；左边的知识树只亮找到的那几片叶子，各引一根线过来。
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { openBar } from '../../assistant';
 import type { FoundClaim, FoundEntry, KnowledgeFound, KnowledgeTree } from '../../bridge';
 import { directionIcon, Icon } from '../../icons';
 import type { Asked } from '../../knowledge';
-import { AskBox, focusAsk, justAsked, KnowledgeTreeView, useAskPlace, type RecentFocus, type Target } from '../../knowledge-tree';
+import { KnowledgeTreeView, useAskPlace, type RecentFocus, type Target } from '../../knowledge-tree';
+import { KB } from '../../nav';
 import { Button, EmptyState, isComposing } from '../../parts';
+import { BLANK } from '../../search';
 import { ClaimMarkIcon, openTopic } from '../../topic-page';
+import { arrived, justAsked } from './asked';
 import { chainOf, groupsOf, MOST, type Group } from './groups';
 import { Threads } from './Threads';
 import './find.css';
@@ -17,8 +21,6 @@ export interface FindPageProps {
   /** 左边的树：还没到是 undefined，没有（没要到、知识库还空着）是 null，右边一栏占满 */
   tree: KnowledgeTree | null | undefined;
   now: string;
-  /** 同一句再找一回 */
-  again(): void;
   /** 没要到时右边写什么 */
   failed: ReactNode;
   onOpen(target: Target): void;
@@ -135,7 +137,7 @@ function Entries({ entries, open }: { entries: readonly FoundEntry[]; open(entry
   );
 }
 
-export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEntry, onSearchAll, topicPeek }: FindPageProps) {
+export function FindPage({ q, found, tree, now, failed, onOpen, onOpenEntry, onSearchAll, topicPeek }: FindPageProps) {
   const value = found.phase === 'ready' ? found.value : null;
   const groups = useMemo(() => (value ? groupsOf(value, tree?.trunks ?? []) : []), [value, tree]);
   const some = groups.length + (value?.entries.length ?? 0) > 0;
@@ -161,13 +163,18 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
     if (lit.length) named = lit;
     return { id: play, lit, all: [named], tips: groups.map((group) => group.id) };
   }, [play, tree]);
-  const ask = useAskPlace();
+  const beside = useAskPlace();
 
   const side = useRef<HTMLElement>(null);
   /** 刚搜过来的从头看；退回来的回到原处，停在走开的那一行上 */
   const [fresh] = useState(() => justAsked(q));
   useLayoutEffect(() => {
-    if (fresh) left.delete(q);
+    if (fresh) {
+      left.delete(q);
+      arrived();
+      // 按 ↓ 从头一行起
+      side.current!.focus({ preventScroll: true });
+    }
     return () => void left.set(q, { ...left.get(q), top: side.current?.scrollTop ?? 0 });
   }, [q, fresh]);
   const back = useRef(false);
@@ -185,26 +192,24 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
     open();
   };
 
-  /** ↑↓ 在框和一行一行之间走（窗口里按 Tab 不停在按钮上） */
+  /** ↑↓ 在一行一行之间走（窗口里按 Tab 不停在按钮上），头一行再往上回到底下的框，带着这句话 */
   const step = (event: KeyboardEvent<HTMLElement>) => {
     const way = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!way || isComposing(event.nativeEvent)) return;
     const rows = [...side.current!.querySelectorAll<HTMLElement>('[data-row]')];
     const here = rows.indexOf(event.target as HTMLElement);
-    const typing = event.target instanceof HTMLInputElement;
-    if ((here < 0 && !typing) || (typing && way < 0) || !rows.length) return;
+    if (!rows.length || (here < 0 && (event.target !== side.current || way < 0))) return;
     event.preventDefault();
-    if (here + way < 0) focusAsk();
+    if (here + way < 0) openBar({ ...BLANK, source: KB, q });
     else rows[Math.min(here + way, rows.length - 1)]!.focus();
   };
 
   return (
-    <div className="kb-fd" ref={ask.page} data-alone={tree === null || undefined} onKeyDown={step}>
-      <div className="kb-fd-tree" ref={ask.tree}>
+    <div className="kb-fd" data-alone={tree === null || undefined} onKeyDown={step}>
+      <div className="kb-fd-tree" ref={beside}>
         {tree && <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} recent={focus} only={on} />}
       </div>
-      {ask.place && <AskBox {...ask.place} q={q} onAgain={again} />}
-      <section className="kb-fd-side" ref={side} aria-label="找到的内容" aria-busy={found.phase === 'loading' || value?.thinking}>
+      <section className="kb-fd-side" ref={side} tabIndex={-1} aria-label="找到的内容" aria-busy={found.phase === 'loading' || value?.thinking}>
         {found.phase === 'loading' && (
           <p className="kb-fd-note" role="status" data-late="">
             正在查找

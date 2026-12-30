@@ -143,7 +143,7 @@ export interface Shell extends LocalFilesApi {
   projectTags: ProjectTagsApi;
   /** 按意思搜（搜索第 05 张）：排好的一串，最像的在前 */
   semantic(query: SemanticQuery): Promise<Result<SemanticResults>>;
-  /** 搜索面板「图片」「视频」后面的数：范围同搜索（不看字） */
+  /** 「搜什么」菜单里「图片」「视频」后面的数：范围同搜索（不看字） */
   semanticMedia(query: Omit<SemanticQuery, 'wait' | 'what' | 'search'> & { search?: SearchFilter }): Promise<Result<MediaCounts>>;
   /** 时间轴用：一共几条、最近和最早存的时间，edges（从早到晚）夹出来的每一段里各几条 */
   counts(

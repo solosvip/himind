@@ -1,5 +1,5 @@
 // 侧栏（DESIGN.md「布局」，docs/adr/0009：侧栏在网页里，浮在纸上）：一栏装下全部导航。
-// 最上面一行让开红绿灯、右边是「隐藏侧栏」；下面是长得像搜索框的「搜索全部内容」（第 18 张工单，点了弹出搜索面板，⇧⌘F 也是）；然后是收藏的来源，一个一格、一排四个（SourceGrid；只列收过东西的，正看着的那个就算空了也留着）；
+// 最上面一行让开红绿灯、右边是「隐藏侧栏」；下面是收藏的来源，一个一格、一排四个（SourceGrid；只列收过东西的，正看着的那个就算空了也留着）；
 // 再下面是选中那个来源的全部、尚未归类（待定第 31 张）、分类（第 13 张工单）、作者（第 14 张）、废纸篓（ScopeColumn）。这一栏以后还要放的：
 // 知识库（第 34 张工单）：一行放在来源上面（收藏的来源再多也不会把它挤下去），进去以后下面那一栏换成
 // 知识库自己的知识树、最近更新、待归类和主干（KnowledgeScope）；⌘1 是它。底部正在进行的任务由外壳放进来（tasks）。
@@ -15,7 +15,6 @@ import type { Categories } from '../../categories';
 import { categoryOf, inKb, inPrompts, inSettings, kbPage, navGo, navLeaveSettings, PROMPTS, promptsPage, sourcePage, type Page } from '../../nav';
 import { NavRow, RowButton } from '../../parts';
 import { InboxButton } from '../../inbox';
-import { SearchEntry } from '../../search';
 import { settingsHome, SettingsNav, tabByName } from '../../settings';
 import { useKeyText } from '../../shortcuts';
 import { SOURCES, sourceById } from '../../sources';
@@ -102,9 +101,6 @@ export function Sidebar(props: SidebarProps) {
   return (
     <nav ref={ref} className="sb" aria-label="侧栏">
       {top}
-      <div className="sb-search">
-        <SearchEntry />
-      </div>
       <div className="sb-nav">
         <NavRow icon="library" label="知识库" tone="accent" data-kb="" data-drop="kb" selected={inside ? 'quiet' : false}
           onClick={() => navGo(kbPage(), { root: true })} />

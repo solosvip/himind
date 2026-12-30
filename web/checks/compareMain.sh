@@ -234,9 +234,13 @@ first_ready='!!document.querySelector(".kt-first .kt-canvas:not([data-playing]),
 # 存到知识库的小窗：打开第一条推文按 L，等方向挑好（main 上还是进知识库的三步窗口，等它第 1 步也算）
 press_l='window.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }))'
 save_ready='!!document.querySelector(".sheet .save-row, .sheet .ing-rel-row") && !document.querySelector(".sheet .status-dot, .sheet .ing-wait")'
-# 全部来源一起搜（搜索第 08 张）：?sources=all 收着几种来源，点侧栏「搜索全部内容」、搜「的」回车（main 上这一页还是只搜 X）；
+# 全部来源一起搜（搜索第 08 张）：?sources=all 收着几种来源，按 ⇧⌘F、搜「的」回车；框在哪都认（有的版本是上方的搜索面板）；
 # 等结果列出来、自动打开的那一条画好（文章等阅读页各段）、图都下好
-search_all='document.querySelector(".sb-search .search-entry").click();;(() => { const box = document.querySelector(".search-panel .search-input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "的"); box.dispatchEvent(new Event("input", { bubbles: true })); })();;document.querySelector(".search-panel .search-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))'
+find_box='document.querySelector(".askbar[data-on] input, .search-panel input")'
+search_all='window.dispatchEvent(new KeyboardEvent("keydown", { key: "F", code: "KeyF", metaKey: true, shiftKey: true, bubbles: true, cancelable: true }));;'"
+(() => { const box = $find_box; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, '的');
+  box.dispatchEvent(new Event('input', { bubbles: true })); })();;
+$find_box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))"
 all_ready='document.querySelectorAll(".list-pane .item-row").length > 1
   && (document.querySelector(".detail-pane .reading") ? !!document.querySelector(".reading .rd-sec") : true)
   && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'

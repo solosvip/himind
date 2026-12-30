@@ -30,7 +30,7 @@ export interface Field {
   bottom: number;
 }
 
-/** 卡放哪：先放叶子右边，放不下放左边；上下夹在顶和提问框之间 */
+/** 卡放哪：先放叶子右边，放不下放左边；上下夹在顶和底下的框之间 */
 export function cardAt(stem: Pick<Stem, 'x' | 'y' | 'radius' | 'tall'>, card: { width: number; height: number }, field: Field) {
   const right = stem.x + stem.radius + GAP;
   const fits = right + card.width <= field.to - EDGE;

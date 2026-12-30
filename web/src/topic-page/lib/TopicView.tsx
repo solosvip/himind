@@ -2,6 +2,7 @@
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面、不摆目录；再窄依据也放到段落下面。
 // 两条以上收藏长出来的，底下能按存入顺序一步步看（steps/）：正文只留到那一步为止说过的话，旁边换成这一步带来了什么。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useBarSeat } from '../../assistant';
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { navBeforeChange } from '../../nav';
 import { showToast } from '../../parts';
@@ -13,7 +14,6 @@ import { ClaimTools } from './ClaimTools';
 import { growVine, measureVine, paintVine, placeProof, type Drawn, type Lit, type Thread } from './drawPage';
 import { nearbyOf } from './nearby';
 import { outlineOf } from './outline';
-import { PageAsk } from './PageAsk';
 import { basisOf, heldIn, planTopic, sectionOf, type Chosen } from './plan';
 import { Proof } from './Proof';
 import { withDates } from './prose';
@@ -128,6 +128,8 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   const seek = useRef<string | null>(null);
   const [thread, setThread] = useState<Thread | null>(null);
   const [askAt, setAskAt] = useState<number | null>(null);
+  // 底下的框对着正文；有「按存入顺序看」那一条时，停在哪由那一条说（Dock）
+  useBarSeat(askAt === null || stepping.steps.length ? null : { x: askAt });
 
   useEffect(() => {
     aimDone();
@@ -300,7 +302,6 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
           </div>
         )}
       </div>
-      {!stepping.steps.length && <PageAsk size={size} at={askAt} />}
       {stepping.steps.length > 0 && size && askAt !== null && <Dock stepping={stepping} now={today} size={size} middle={askAt} />}
     </div>
   );

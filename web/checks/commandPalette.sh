@@ -3,7 +3,7 @@
 # 知识库还没露出来（「进知识库」「查看知识库条目」那几句跟着知识库的工单），只收了 X（打「小红书」那句跟着第二个来源）。
 # 还有：作者、分类打拼音首字母找得到，回车去它的页；在面板里标星、放进分类和按键一样；搜到的内容回车打开它，
 # 列表滚到它、它露在列表里（新原型 跳来的那条露在列表里.js）；最后一行「在全部内容中搜索」去搜索结果；
-# 中文输入法选字的回车不算；Esc、点外面关掉；搜索面板和 ⌘K 一次只开一个；菜单栏的「查找或执行操作」也打开它。每个 ✓ 后面写着它防什么问题。
+# 中文输入法选字的回车不算；Esc、点外面关掉；底下的框和 ⌘K 一次只开一个；菜单栏的「查找或执行操作」也打开它。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 open_shell ""
 ab eval "$(cat <<'JS'
@@ -35,7 +35,8 @@ expect "外壳画出来了，自动打开了第一条" "$S.rows().length > 0 && 
 ab eval "$K.open()" >/dev/null
 expect "按 ⌘K 弹出面板，焦点在框里（防：弹出来还得再点一下才能打字）" "!!$K.panel() && document.activeElement === $K.input() && !$S.animating()"
 check "框里写着「查找作者、分类、内容，或输入要执行的操作」，右边一颗 esc 键帽" "$K.input().placeholder === '查找作者、分类、内容，或输入要执行的操作' && $S.\$('.command-palette .palette-top .keycap')?.textContent === 'esc'"
-check "面板弹在窗口上方正中、和搜索面板一样宽（防：两个面板一大一小、位置不一样）" "(() => { const b = $K.panel().getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 1 && Math.abs(b.width - 640) < 1 && b.top > 80 && b.top < 200; })()"
+check "面板弹在窗口上方正中、宽 640（防：贴在左上角、铺满窗口）" "(() => { const b = $K.panel().getBoundingClientRect();
+  return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 1 && Math.abs(b.width - 640) < 1 && b.top > 80 && b.top < 200; })()"
 check "没打字时：开着的这条的开头当组名（一行，换行写成空格）" "(() => { const lead = $K.item($K.opened()).lead.replace(/\s*\n+\s*/g, ' ').trim(); return $K.heads()[0] === lead; })()"
 check "每行只写做什么、不重复这条的开头；右边写着平时按什么：标星 S、标为已读 U、放进分类 T、存到知识库 L、复制路径 ⌘C、打开原帖 O" "(() => {
   const one = $K.item($K.opened()), lead = one.lead.slice(0, 8), r = $K.rows(), k = $K.keys();
@@ -143,7 +144,7 @@ expect "点「在全部内容中搜索「提示词」」：到了搜索结果" "
 ab eval "window.__fakeShell.command('back'); true" >/dev/null
 expect "退回全部推文" "$S.title() === '全部推文' && !$S.animating()"
 
-# —— 关掉、一次只开一个面板、菜单栏
+# —— 关掉、和底下的框一次只开一个、菜单栏
 ab eval "$K.open()" >/dev/null
 ab eval "$K.key('Escape')" >/dev/null
 expect "Esc：关掉，详情还开着（防：Esc 一路退，把详情也关了）" "!$K.panel() && $K.opened() > 0"
@@ -152,9 +153,9 @@ ab eval "document.querySelector('.palette-wrap').dispatchEvent(new MouseEvent('m
 expect "点面板外面：关掉" "!$K.panel()"
 ab eval "$K.open()" >/dev/null
 ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
-expect "开着 ⌘K 按 ⌘F：⌘K 关掉、换成搜索面板（防：两个面板叠在一起）" "!$K.panel() && !!$S.\$('.search-panel')"
+expect "开着 ⌘K 按 ⌘F：⌘K 关掉、换成底下的框（防：两个叠在一起）" "!$K.panel() && !!$S.\$('.askbar[data-on]')"
 ab eval "$K.open()" >/dev/null
-expect "开着搜索面板按 ⌘K：搜索面板关掉、换成 ⌘K" "!!$K.panel() && !$S.\$('.search-panel')"
+expect "开着底下的框按 ⌘K：框收起来、换成 ⌘K" "!!$K.panel() && !$S.\$('.askbar[data-on]')"
 ab eval "$K.key('Escape')" >/dev/null
 ab eval "window.__fakeShell.command('commandPalette'); true" >/dev/null
 expect "菜单栏「编辑」里点「查找或执行操作」：打开 ⌘K" "!!$K.panel() && document.activeElement === $K.input()"

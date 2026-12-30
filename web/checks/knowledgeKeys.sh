@@ -1,6 +1,6 @@
 # 网页检查：知识库几页从头到尾只用键盘走一遍（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
-# 每一页从最前头起一路按 Tab：走到的每一处都看得出走到了（外面有一圈，没滚出去、没躲到提问框底下）、念得出名字，
-# 一处不漏，先后和眼睛看的一样。工具栏排在最后：整个应用都是先内容、再提问框、最后工具栏（Pane 把它写在内容后面）。读屏念什么，看浏览器真给读屏的那棵树（ab snapshot），不看网页里写了什么。
+# 每一页从最前头起一路按 Tab：走到的每一处都看得出走到了（外面有一圈，没滚出去、没躲到底下的框后面）、念得出名字，
+# 一处不漏，先后和眼睛看的一样。工具栏排在最后：整个应用都是先内容、最后工具栏（Pane 把它写在内容后面）。读屏念什么，看浏览器真给读屏的那棵树（ab snapshot），不看网页里写了什么。
 # Esc 一层层退在 knowledgeWalk.sh。图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
@@ -20,7 +20,7 @@ tab_through() {
   ab screenshot "$shots/键盘-$name.png" >/dev/null 2>&1
   # 最后几下之前停一停：树上离开一根茎，它的小卡要过一小会儿才收
   ab batch --bail "${(@)steps[left / 2 * 2 + 1,-9]}" "wait 300" "${(@)steps[-8,-1]}" >/dev/null
-  check "$name：一路按 Tab，每一处都看得见走到了、念得出名字，外面那一圈是圆角的、不压着字（防：不知道走到哪了；走到了却在提问框底下；读屏停在上面不出声）" \
+  check "$name：一路按 Tab，每一处都看得见走到了、念得出名字，外面那一圈是圆角的、不压着字（防：不知道走到哪了；走到了却在底下的框后面；读屏停在上面不出声）" \
     "$K.fine($K.wrong())"
   check "$name：一处不漏，先后和眼睛看的一样（防：有的点只有鼠标够得着；走着走着跳回前面）" "$K.fine([...$K.missed(), ...$K.jumps('$3')])"
   (( most )) || check "$name：走到头就出去了（防：焦点困在这一页里）" "$K.walk.out"
@@ -38,8 +38,8 @@ heard() {
 
 if section 1 左栏和知识树; then
 by_keys
-tab_through 左栏 .sb '.sb-top, .sb-search, .sb-nav, .sb-fix, .sb-scope, .sb-tasks, .sb-foot >'
-tab_through 知识树 .list-pane '.kt-intro, .kt-name >, .kt-trunk >, .kt-ask >, .tb >'
+tab_through 左栏 .sb '.sb-top, .sb-nav, .sb-fix, .sb-scope, .sb-tasks, .sb-foot >'
+tab_through 知识树 .list-pane '.kt-intro, .kt-name >, .kt-trunk >, .tb >'
 check "每根茎念得出它上面的叶子，合起来和左栏写的主题数一样多（防：只念分支的名字，不知道上面有什么）" \
   "$K.leavesSaid() === Number(document.querySelector('[data-kb-row=tree] .nav-row-count').textContent)"
 heard "叶子多的一根念前八片，再说一共多少；少的全念（防：停在一根茎上念半分钟）" .kt-field '冲煮：' '等10个主题' '保存：'
@@ -59,7 +59,7 @@ fi
 if section 2 分支页和主题页; then
 by_keys
 to_page .kt-trunk '.kt-limb .kt-row'
-tab_through 分支页 .list-pane '.kt-group|.kt-row, .kt-ask >, .tb >'
+tab_through 分支页 .list-pane '.kt-group|.kt-row, .tb >'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
 tab_through 主题页 .list-pane '.tp-src, .tp-toc, .tp-more|.tp-undo|.tp-art, .tp-proof, .tp-dock >, .tb >'
 heard "五种标记读屏都念得出来，跟着那一句（防：标记只画成一片叶子，或者只有颜色不一样）" .tp-art \
@@ -82,7 +82,7 @@ check "三百行的一页一路按到底：六十个组名、三百行，每一�
 check "三百行的一页：先后和从上到下看到的一样，每个组名后面跟着它自己那几行（防：一会儿上一会儿下）" \
   "$K.fine([...$K.jumps('.kt-group|.kt-row'), ...$K.walk.stops.filter((s, i, all) => s.el.matches('.kt-row') &&
      !s.name.startsWith(all.slice(0, i).findLast((one) => one.el.matches('.kt-group'))?.name)).map((s) => '不在自己那一组：' + s.name)])"
-check "三百行的一页：走到哪一行，哪一行都看得见（防：焦点跑到提问框底下、淡没了的那一段里）" "$K.fine($K.wrong())"
+check "三百行的一页：走到哪一行，哪一行都看得见（防：焦点跑到底下的框后面、淡没了的那一段里）" "$K.fine($K.wrong())"
 no_page_errors "知识库：只用键盘走三百行的一页"
 fi
 
@@ -91,15 +91,15 @@ if section 4 五种列表; then
 by_keys '&kbown'
 # 名单都有几十条、只画看得见的：各走头二十几处
 to_page '[data-kb-row=d0000000006]' .kb-wv
-tab_through 小窍门 .list-pane '.kb-wv-src|.kb-wv-says|.kb-wv-tops, .kt-ask >, .tb >' 26
+tab_through 小窍门 .list-pane '.kb-wv-src|.kb-wv-says|.kb-wv-tops, .tb >' 26
 to_page '[data-kb-row=d0000000002]' .kb-card
-tab_through 提示词 .list-pane '.kb-card, .kt-ask >, .tb >' 22
+tab_through 提示词 .list-pane '.kb-card, .tb >' 22
 to_page '[data-kb-row=d0000000003]' .kb-op
-tab_through 写作方法 .list-pane '.kb-op, .kt-ask >, .tb >' 14
+tab_through 写作方法 .list-pane '.kb-op, .tb >' 14
 to_page '[data-kb-row=d0000000004]' .kb-pi
-tab_through 选题 .list-pane '.kb-pi, .kt-ask >, .tb >' 18
+tab_through 选题 .list-pane '.kb-pi, .tb >' 18
 to_page '[data-kb-row=d0000000005]' .kb-tool
-tab_through 工具 .list-pane '.kb-tool, .kt-ask >, .tb >' 22
+tab_through 工具 .list-pane '.kb-tool, .tb >' 22
 no_page_errors "知识库：只用键盘走五种列表"
 fi
 
@@ -107,10 +107,10 @@ if section 5 条目页和小窗; then
 by_keys '&kbown'
 to_page '[data-kb-row=d0000000006]' .kb-wv
 to_page .kb-wv-src '.kb-en h1'
-tab_through 条目页-小窍门 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'
+tab_through 条目页-小窍门 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .tb >'
 to_page '[data-kb-row=d0000000002]' .kb-card
 to_page .kb-open '.kb-en h1'
-tab_through 条目页-提示词 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'
+tab_through 条目页-提示词 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .tb >'
 # 「存到知识库」那个小窗（条目页里叫「重新拆解」，是同一个）：焦点在窗口里转圈
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) [role^=menuitem]')" >/dev/null 2>&1 || true
@@ -143,7 +143,7 @@ by_keys '&kbpage=whole'
 to_page .kt-trunk '.kt-limb .kt-row'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' '[data-src] button.tp-from'
 to_page '[data-src] button.tp-from' .or-sheet
-tab_through 原文 .list-pane '.tp-src, .tp-art, .tp-proof, .kt-ask >, .tb >'
+tab_through 原文 .list-pane '.tp-src, .tp-art, .tp-proof, .tb >'
 heard "原文里查过的每一句，读屏都念得出能不能信、说的是哪一句（防：线和叶子只有看得见的人知道）" .tp-art \
   '已证实：发酸先把豆子磨细一点' '观点：每冲一杯都尝一口再说' '有争议：刚烧开的水能不能直接冲' '单一来源：每冲一杯'
 heard "旁边的理由也念得出为什么、写进了哪儿" .or-notes '写进「调味道」' '三条收藏都这么说' '滤杯说明书原始出处'
@@ -156,6 +156,6 @@ to_page .kt-trunk '.kt-limb .kt-row'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-dock
 to_page '.tp-dock-row button:nth-child(2)' .tp-step
 tab_through 按存入顺序看 .list-pane '.tp-src, .tp-toc, .tp-art, .tp-proof, .tp-dock >, .tb >'
-heard "底下那一条读屏念得出是哪条收藏、停在哪一颗（防：念成一串光秃秃的数）" .tp-dock '按存入顺序看' '第1条：' '第2条：' '存入' '查证' '整页' '播放' '在知识库中搜索'
+heard "底下那一条读屏念得出是哪条收藏、停在哪一颗（防：念成一串光秃秃的数）" .tp-dock '按存入顺序看' '第1条：' '第2条：' '存入' '查证' '整页' '播放'
 no_page_errors "知识库：只用键盘按存入顺序看"
 fi

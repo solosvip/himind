@@ -1,5 +1,4 @@
 // 知识树那一页。对外只有这一个入口。
-export { AskBox, focusAsk, justAsked, type AskBoxProps } from './lib/AskBox';
 export { useAskPlace } from './lib/askPlace';
 export { firstWords, type FirstFacts, type FirstGo } from './lib/firstSteps';
 export { FirstTree } from './lib/FirstTree';

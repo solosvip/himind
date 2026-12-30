@@ -116,11 +116,11 @@ ab set viewport 1440 900 >/dev/null
 ab eval "$N.card(window.__ncMute).click()" >/dev/null
 expect "换到另一条（检查自己的准备）" "!!$N.d('.note-trans') && !$N.row()"
 ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
-expect "搜索面板开了（检查自己的准备）" "!!$S.\$('.search-panel .search-input') && !$S.animating()"
-ab eval "(() => { const el = $S.\$('.search-panel .search-input');
+expect "底下的框开了（检查自己的准备）" "!!$S.\$('.askbar[data-on] input') && !$S.animating()"
+ab eval "(() => { const el = $S.\$('.askbar[data-on] input');
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '先等雾散');
   el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()" >/dev/null
-ab eval "$S.\$('.search-panel .search-input') \
+ab eval "$S.\$('.askbar[data-on] input') \
   .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))" >/dev/null
 expect "搜到这一条（检查自己的准备）" "$S.title().startsWith('搜索') && !!$N.card(window.__ncId) && !$S.animating()"
 ab eval "$N.card(window.__ncId).click()" >/dev/null

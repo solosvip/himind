@@ -60,10 +60,10 @@ expect "点这个公众号：到它的文章，一行是这一篇（防：按公
   && $article_row.querySelector('.item-row-lead')?.textContent === '全链路检查的公众号文章'"
 # 在这里搜正文靠下的一个词（28 只在第 28 段里有）：标黄归框里那一小段做，它说出在哪，窗口照着滚
 ev "($press)('KeyF', 'f'); true" >/dev/null
-expect "按 ⌘F：搜索面板开了" "!!document.querySelector('.search-panel input')"
-ev "($type_into)('.search-panel input', '28'); true" >/dev/null
+expect "按 ⌘F：底下的框开了" "!!document.querySelector('.askbar[data-on] input')"
+ev "($type_into)('.askbar[data-on] input', '28'); true" >/dev/null
 sleep 0.5
-ev "document.querySelector('.search-panel input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); \
+ev "document.querySelector('.askbar[data-on] input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); \
   true" >/dev/null
 expect "从搜索结果点开公众号：原版自己滚到搜的那个词，在工具栏和最底下那一条中间（防：原版装在单独的框里，搜到的词不标、不滚，要自己从头翻）" \
   "(() => { const pane = '.detail-pane .detail-body:not(.detail-ghost) '; \

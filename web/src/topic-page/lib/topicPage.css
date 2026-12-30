@@ -1,13 +1,13 @@
 /* 主题页：知识库里拿来读的那一页，正文用宋体；两边的出处和依据用系统字。 */
 .tp { position: relative; width: 100%; height: 100%; }
-/* 底下淡出：提问框在那儿。顶上平时不淡；后台没开、那儿多写一行字时（--kb-lid，app 的 offlineNote.css）到它跟前先淡掉 */
+/* 底下淡出：框在那儿。顶上平时不淡；后台没开、那儿多写一行字时（--kb-lid，app 的 offlineNote.css）到它跟前先淡掉 */
 .tp-scroll {
   position: absolute; inset: 0; overflow-y: auto;
   mask-image: linear-gradient(
     transparent var(--kb-lid, 0px), black calc(var(--kb-lid, 0px) * 1.5),
     black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48))
   );
-  /* 滚到某处时也让开这一截：编辑框、焦点不躲到提问框后面 */
+  /* 滚到某处时也让开这一截：编辑框、焦点不躲到底下的框后面 */
   scroll-padding-bottom: calc(var(--sp-48) + var(--sp-48) + var(--sp-24));
 }
 .tp-in {

@@ -33,7 +33,7 @@ describe('小卡放哪', () => {
     const near = cardAt({ ...stem, x: 1000 }, card, field);
     expect(near.left + card.width).toBeLessThan(1000 - stem.radius);
   });
-  it('不掉到提问的框下面、不顶出上头（防：卡被提问框盖住、半截在工具栏里）', () => {
+  it('不掉到底下的框后面、不顶出上头（防：卡被框盖住、半截在工具栏里）', () => {
     expect(cardAt({ ...stem, y: 640 }, card, field).top + card.height).toBeLessThanOrEqual(field.bottom);
     expect(cardAt({ ...stem, y: 60 }, card, field).top).toBe(8);
   });

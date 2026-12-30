@@ -75,10 +75,10 @@ expect "点图片：到全部图片" "$S.title() === '全部图片' || $S.title(
 # —— 全部来源一起搜，几条用的不是同一套
 ab eval "window.__fakeShell.items.find((one) => one.id === window.__photo).lead = '对照用的一张'; \
   window.__fakeShell.add({ authorHandle: 'sets_check', lead: '对照用的一条推文' }); $K.press('KeyF', 'f', true)" >/dev/null
-expect "搜索面板开了" "!!$S.\$('.search-panel .search-input')"
+expect "底下的框开了" "!!$S.\$('.askbar[data-on] input')"
 ab press Backspace >/dev/null
-ab eval "$K.type($S.\$('.search-panel .search-input'), '对照用的')" >/dev/null
-expect "没有来源胶囊，框里是要搜的字" "!$S.\$('.search-panel .search-chip') && $S.\$('.search-panel .search-input').value === '对照用的'"
+ab eval "$K.type($S.\$('.askbar[data-on] input'), '对照用的')" >/dev/null
+expect "没有来源胶囊，框里是要搜的字" "!$S.\$('.askbar-chip') && $S.\$('.askbar[data-on] input').value === '对照用的'"
 ab press Enter >/dev/null
 expect "搜出一张图、一条推文" "$S.title().endsWith('全部来源') && $S.rows().length === 2 || $S.title() + $S.rows().length"
 ab eval "document.activeElement.blur(); $K.press('KeyA', 'a', true)" >/dev/null

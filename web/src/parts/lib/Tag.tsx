@@ -1,6 +1,6 @@
 // 胶囊两种（DESIGN.md「零件」）：标签胶囊（分类、搜索条件，浅灰底高 24，左边可带图标、右边可带 ×）和数字胶囊。
 // 标签胶囊三种用法：只是写着（不给 onClick）；整颗能点（给 onClick）；名字能点、右边 × 去掉（给 onRemove，名字能点再给 onClick）。
-// 左边放图标（icon）或者一个小头像（lead，搜索条件里的作者）。keepFocus：点了焦点留在原处（搜索面板里点 ×、「＋作者」，接着在框里打字）。
+// 左边放图标（icon）或者一个小头像（lead，搜索条件里的作者）。keepFocus：点了焦点留在原处（底下的框里点 ×、「＋作者」，接着打字）。
 import type { MouseEvent, ReactNode } from 'react';
 import { Icon, type IconName } from '../../icons';
 import { cx } from './cx';
@@ -74,7 +74,7 @@ export function Tag({ icon, lead: leading, keepFocus = false, onClick, onRemove,
   );
 }
 
-/** 「＋ 标签」：同一个胶囊，虚一点（不垫底、只描一圈细边）。pressed：正在从下面挑这一种（搜索面板的「＋作者」），垫灰、不用强调色 */
+/** 「＋ 标签」：同一个胶囊，虚一点（不垫底、只描一圈细边）。pressed：正在从下面挑这一种（底下的框的「＋作者」），垫灰、不用强调色 */
 export function AddTag({
   onClick,
   pressed,

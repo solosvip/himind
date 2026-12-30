@@ -39,15 +39,15 @@ window.__keys = (() => {
     return room < 1.9 ? `那一圈离字只有 ${Math.round(room * 10) / 10}` : '';
   };
   const SCROLLERS = '.tp-scroll, .kb-lib-scroll, .kt-scroll, .sb-scope';
-  /** 列表、分支、主题、条目几页的底下往提问框淡出：过了这条线（淡到一半）就看不清了 */
+  /** 列表、分支、主题、条目几页的底下往底下的框淡出：过了这条线（淡到一半）就看不清了 */
   const FADED = 84;
-  /** 眼前真看得到：没滚出去、没被工具栏和提问框盖住、没淡没了 */
+  /** 眼前真看得到：没滚出去、没被工具栏和底下的框盖住、没淡没了 */
   const inSight = (el) => {
     const box = [...el.getClientRects()].find((r) => r.width > 0 && r.height > 0);
     if (!box) return false;
     const [x, y] = [box.left + Math.min(box.width / 2, 60), box.top + Math.min(box.height / 2, 20)];
     const over = document.elementFromPoint(x, y);
-    if (!over || ['.kt-ask', '.tp-dock', '.tb', '.sb-foot'].some((one) => over.closest(one) && !el.closest(one))) return false;
+    if (!over || ['.askbar', '.tp-dock', '.tb', '.sb-foot'].some((one) => over.closest(one) && !el.closest(one))) return false;
     const scroller = el.closest('.tp-scroll, .kb-lib-scroll, .kt-limb .kt-scroll');
     return !scroller || y <= scroller.getBoundingClientRect().bottom - FADED;
   };

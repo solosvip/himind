@@ -2,6 +2,7 @@
 // 「全部」、一个分类、「尚未归类」三种页都是它，换分类时不重新装：输入框里的字、滚到哪都还在。
 // 找、数、分堆在 homeFeed.ts、derive.ts 里算；这里只摆，和把点的、按的交出去。选中、多选、菜单、详情沿用外壳那一套。
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { useBarYield } from '../../assistant';
 import type { Category, Item, WindowShell } from '../../bridge';
 import { categoryPath, shownCategories } from '../../categories';
 import type { InboxHandle } from '../../inbox';
@@ -101,6 +102,9 @@ export function ProjectHome(props: ProjectHomeProps) {
   const [focused, setFocused] = useState(false);
   const top = view.items[0];
   const empty = view.groups.length === 0;
+  // 那条按键提示和底下的框是同一个地方：在这儿打字时框让开
+  const hinting = focused && query.text !== '' && top !== undefined;
+  useBarYield(hinting);
   const link = view.address?.project ?? null;
   /** 一个都没收过：没有东西可分、可挑，只留输入框和怎么开始 */
   const none = view.months.size === 0 && !scope.filter && data.core.state.status === 'ready';
@@ -209,7 +213,7 @@ export function ProjectHome(props: ProjectHomeProps) {
           }}
         />
       </div>
-      {focused && query.text !== '' && top && <Hints key={query.text} />}
+      {hinting && <Hints key={query.text} />}
     </div>
   );
 }

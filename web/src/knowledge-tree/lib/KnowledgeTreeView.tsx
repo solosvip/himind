@@ -6,7 +6,7 @@ import { fitCanvas, paint } from '../../strands';
 import { showWalkPage } from '../../walk';
 import { Intro, Legend } from './Around';
 import type { Stem } from './arrange';
-import { AskBox } from './AskBox';
+import { useAskUnder } from './askPlace';
 import { dateLabels } from './dates';
 import { growNamed } from './growNamed';
 import { grownTree } from './kept';
@@ -67,6 +67,7 @@ function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
 
 export function KnowledgeTreeView({ tree, now, onOpen, onMenu, topicPeek, recent, only }: KnowledgeTreeViewProps) {
   const [ref, size] = useSize(recent ? undefined : 'tree');
+  useAskUnder(recent ? null : size);
   const canvas = useRef<HTMLCanvasElement>(null);
   const measure = useMeasure();
   const since = sinceOf(now);
@@ -220,7 +221,6 @@ export function KnowledgeTreeView({ tree, now, onOpen, onMenu, topicPeek, recent
               const id = recent!.tips![i];
               return tip && <span key={id} className="kt-seat" data-tip={id} data-stem={tip.stem} style={at(...tip.at)} aria-hidden />;
             })}
-            {!recent && <AskBox cx={grown.cx} stone={grown.stone} />}
             {hot && box && (
               <LeafCard
                 key={hot.key}

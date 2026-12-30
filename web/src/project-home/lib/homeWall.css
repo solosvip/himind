@@ -1,5 +1,5 @@
 /* GitHub 首页的墙（HomeWall.tsx）和墙上的一块（HomeTile.tsx）。选中的一圈、右上角的按钮、悬停时图轻轻放大都沿用图墙的（item-list 的 wallCard.css） */
-.home-wall { position: relative; margin: 0 var(--row-x); }
+.home-wall { position: relative; margin: 0 var(--row-x) var(--sp-48); } /* 最后一堆下面自己留了一截，加上这些底下的框就盖不着 */
 
 .home-month {
   position: absolute;

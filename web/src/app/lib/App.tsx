@@ -18,12 +18,13 @@
 // 移到废纸篓、放回、彻底删除、⌘Z 撤销走 useTrash（⌘⌫、行上和详情里的按钮、菜单、拖到侧栏的废纸篓上）。
 // 多选（第 16 张工单）：⌘ 点、⇧ 点、⌘A、在空白处拖框（usePicking、useMarquee）；选着两条以上时列表工具栏换成批量操作、
 // 详情里是叠起来的卡片（Picked.tsx）。对哪几条做是 itemActions 的事。点到详情里，列表选中的灰块淡一档（焦点不在列表）。
-// 搜索（第 18 张工单）：⌘F、工具栏的放大镜在这一页里搜，⇧⌘F、侧栏的「搜索全部内容」搜全部，都是打开搜索面板（search 模块）；
+// 搜索（第 18 张工单）：⌘F、工具栏的放大镜在这一页里搜，⇧⌘F 搜全部，都是打开底下那个框（assistant 模块，接线在 AskLayer.tsx）；
 // 回车以后到搜索结果页（path ['搜索', 条件]）：列表照条件要（useListPage）、搜到的词标黄，最上面是对得上的作者，工具栏标题写着条件，条数数好了才写。
 // 收件箱（公众号这条线第 09 张，nav 的 INBOX）是专门的一页：手机发来、要在 Chrome 里打开才存得了的链接，入口在侧栏齿轮右边。
 // 知识库、提示词是专门的一页（nav 的 KB、PROMPTS），整栏铺开，没有详情那一栏：画什么在 PaneBody.tsx。
 // 收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { openBar } from '../../assistant';
 import { useAuthors, useProfile } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
 import { useCategories, withChildren } from '../../categories';
@@ -57,7 +58,7 @@ import {
 } from '../../nav';
 import { usePaperLook } from '../../paper';
 import { focusPromptFind, promptBack, promptKey } from '../../prompt-page';
-import { BLANK, closeSearch, openSearch, queryHere, SearchPanel, searchWords } from '../../search';
+import { queryHere, searchWords } from '../../search';
 import { useKeyText } from '../../shortcuts';
 import { layerOpen, PartsLayer } from '../../parts';
 import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, tabByName, useAdvanced } from '../../settings';
@@ -68,6 +69,7 @@ import { SOURCES } from '../../sources';
 import { TimeRail, type TimeRailHandle } from '../../time-rail';
 import { stepBack } from '../../topic-page';
 import { ImageViewer } from '../../viewer';
+import { AskLayer } from './AskLayer';
 import { commandPaletteProps } from './commandWiring';
 import { focusOf } from './listKeys';
 import { findNotes } from './FindNote';
@@ -202,7 +204,6 @@ export function App({ shell }: { shell: WindowShell }) {
   useEffect(() => {
     peek.hide();
     setFull(false);
-    closeSearch();
   }, [here]);
   useEffect(() => {
     if (!opened) setFull(false);
@@ -297,8 +298,8 @@ export function App({ shell }: { shell: WindowShell }) {
     picking.selectAll();
   };
   // ⌘F：先放好这一页的条件（废纸篓、作者目录、设置没有，搜全部）；⇧⌘F：什么都不放
-  const find = () => (listed && home && focusHomeFinder()) || (promptsHere && focusPromptFind()) || openSearch(queryHere(nav.page) ?? BLANK);
-  const findAll = () => openSearch(BLANK);
+  const find = () => (listed && home && focusHomeFinder()) || (promptsHere && focusPromptFind()) || openBar(queryHere(nav.page));
+  const findAll = () => openBar();
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
     openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
@@ -417,6 +418,7 @@ export function App({ shell }: { shell: WindowShell }) {
             listed, picked, pickedRun, directory, filtering: !trash && collected.size > 0, source, unread: unreadHere,
             kb: kbHere && { shell, path: nav.page.path }, prompts: promptsHere && shell,
             filter, onFilter: chooseFilter, searching: search !== null, home, findKey: key('find'), onFind: find,
+            meaning: search !== null && searchData.data.semantic && { shell, page: nav.page, openTab },
           })}
           left={<ListLeft nav={nav} settings={settings !== null} titleOf={titleOf} onSidebar={toggleSidebar} />}
         >
@@ -485,7 +487,7 @@ export function App({ shell }: { shell: WindowShell }) {
       <ImageViewer shell={shell} />
       <SaveSheet shell={shell} openSettings={openTab} />
       <ProgressSheet shell={shell} openSettings={openTab} openPage={(path) => navGo(kbPage(path))} />
-      <SearchPanel shell={shell} data={searchData.data} names={searchData.names} fallbackSource={sourceId} />
+      <AskLayer {...{ shell, layout, width }} search={searchData} fallbackSource={sourceId} reach={browse.reach} />
       <CommandPalette
         {...commandPaletteProps({ shell, source: sourceId, chosen, sidebarShown, collected, authors: searchData.data.authors, categories, tallies, listKey, toggleSidebar, openSettings, reach: browse.reach })}
       />

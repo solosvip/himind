@@ -4,7 +4,7 @@
 .item-list {
   max-width: var(--reading-w);
   margin: 0 auto;
-  padding: var(--list-top) 0 var(--sp-24);
+  padding: var(--list-top) 0 var(--ask-room);
 }
 
 /* 100cqi 是列表那一栏除去两边窄道的宽（shell.css 的 lane-pane） */
@@ -13,6 +13,7 @@
   --flush-r: calc(var(--flush) + var(--to-line, 0px));
   min-height: 100%;
   padding-top: 0;
+  box-sizing: border-box; /* 底下留的算在这一屏里：几条就放得下的不能滚 */
 }
 
 /* 第一条上面是一行字的（废纸篓的说明）离工具栏照旧留一截；「要不要找一找」和作者页的横幅是通栏的，贴着工具栏 */

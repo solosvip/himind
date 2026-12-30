@@ -2,7 +2,7 @@
 // 玻璃上（surface="glass"，默认）是白胶囊，选中的那一格垫一块灰色小胶囊，换选中时小胶囊滑过去；
 // 白块里面（surface="block"）是灰底胶囊，选中的那一格是白的。
 // 键盘和单选一组一样（segmentedKeys.ts）：Tab 进来停在选中的那一格，←→（↑↓）换选中，Home、End 到头尾。眼下用不上（disabled）时整组字变灰、点不了；
-// 只有某一格用不上（option.disabled，搜索面板的「图片」「视频」还没做时）就只那一格变灰，键盘换选中时跳过它。
+// 只有某一格用不上（option.disabled）就只那一格变灰，键盘换选中时跳过它。
 // 格子后面可以带一个浅灰数字（option.count，列表右上角的「未读 3」，待定第 39 张）：画在 data-count 上，格子的字还是那几个字。
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { cx } from './cx';

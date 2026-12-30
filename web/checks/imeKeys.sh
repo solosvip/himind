@@ -1,6 +1,6 @@
 # 网页检查：拼音打到一半按的 ↩、Esc（browserCheck.sh 拼进来跑，待定第 142 张；自己开页，单独一串）。
 # himind 窗口用的 WebKit 先说「拼完了」再送来上屏、取消拼音的那一下按键：isComposing 已经是 false，按键编号还是 229。
-# 照这样送一下（ime）：改分类名、搜索面板、⌘K、窗口本身（Esc 退一层）、设置的搜索框、设置里的弹出窗口都当没按；
+# 照这样送一下（ime）：改分类名、底下的框、⌘K、窗口本身（Esc 退一层）、设置的搜索框、设置里的弹出窗口都当没按；
 # 平常按的照旧（存、关、清空）。各处都用 parts 的 isComposing（composing.test.ts 守着没有直接看属性的）。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 # 装上送那一下的小工具（整页重开以后再装一回）
@@ -28,19 +28,19 @@ check "拼完按的 ↩：只是上屏，没建分类、输入框还在（防：
 after $edit Escape
 check "拼完按的 Esc：只是取消拼音，输入框和打的字都在（防：按 Esc 取消拼音，整个不建了）" "!!$edit && $edit.value === '读书'"
 ab press Enter >/dev/null
-# 等页面跳到新建的分类再往下：抢在它跳之前打开搜索面板，一跳面板就关了
+# 等页面跳到新建的分类再往下：抢在它跳之前打开底下的框，框里放的就不是这个分类
 expect "平常按 ↩：建好「读书」，页面到了这个分类" "!$edit && window.__fakeShell.categories.some((c) => c.name === '读书') && $S.title() === '读书'"
 
-# —— 搜索面板
-search="document.querySelector('.search-panel .search-input')"
+# —— 底下的框
+search="document.querySelector('.askbar[data-on] input')"
 ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
-expect "⌘F 打开搜索面板，焦点在框里" "!!$search && document.activeElement === $search"
+expect "⌘F 打开底下的框，焦点在里面" "!!$search && document.activeElement === $search"
 title=$(ab eval "$S.title()")
 ab eval "$typein($search, 'zhong')" >/dev/null
 after $search Enter
-check "拼完按的 ↩：不算搜，面板还开着（防：拼音上屏那一下就拿半截字母搜了）" "!!$search && $S.title() === $title"
+check "拼完按的 ↩：不算搜，框还开着（防：拼音上屏那一下就拿半截字母搜了）" "!!$search && $S.title() === $title"
 after $search Escape
-check "拼完按的 Esc：面板还开着、字还在（防：取消拼音把搜索面板关了）" "!!$search && $search.value === 'zhong'"
+check "拼完按的 Esc：框还开着、字还在（防：取消拼音把框收了、字清了）" "!!$search && $search.value === 'zhong'"
 ab press Escape >/dev/null
 expect "平常按 Esc：关掉" "!$search"
 

@@ -4,8 +4,8 @@ window.__text = (() => {
   const q = (selector, root = document) => root.querySelector(selector);
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const SEEN = { opacityProperty: true, visibilityProperty: true };
-  /** 底下浮着的那一条：提问框，或者按存入顺序看的那一条 */
-  const FOOT = '.kt-ask, .tp-dock';
+  /** 底下浮着的：底下的框，主题页还有按存入顺序看的那一条，一个主题都没有时还有写着下一步的那一条 */
+  const FOOT = '.askbar, .tp-dock, .kt-next';
   /** 自己带底、浮在页面上面的几层：页面上的字从它后面过，不算压着 */
   const LAYERS = `.tb, ${FOOT}, .kt-peek, .toast, .kb-full > header`;
   /** 能滚的几处 */
@@ -109,14 +109,14 @@ window.__text = (() => {
     if (raw.right > one.right + SLACK || raw.left < one.left - SLACK) return [`「${said}」被切掉一截，没有省略号`];
     return raw.top < one.bottom - SLACK && raw.bottom > one.bottom + SLACK ? [`「${said}」只露出半行`] : [];
   }));
-  /** 底下不淡出的页（知识树、最近更新），字不能躲在提问框后面；没往下滚的时候，也不能躲在工具栏的标题和按钮后面 */
+  /** 底下不淡出的页（知识树、最近更新），字不能躲在底下的框后面；没往下滚的时候，也不能躲在工具栏的标题和按钮后面 */
   const hidden = (list) => {
-    const boxes = (css) => all(css, page()).filter((el) => el.checkVisibility(SEEN)).map((el) => el.getBoundingClientRect());
-    const asks = boxes(FOOT);
+    const boxes = (css, root = page()) => all(css, root).filter((el) => el.checkVisibility(SEEN)).map((el) => el.getBoundingClientRect());
+    const asks = boxes(FOOT, document);
     const bar = [...boxes('.tb .capsule, .tb .segmented, .tb .search-field'), ...list.filter((one) => one.layer?.matches('.tb')).map((one) => one.ink)];
     const under = (one, over) => over.some((box) => solid(meet(one.seen, box)));
     return list.filter((one) => !one.layer && one.seen).flatMap((one) => [
-      ...(!one.roll?.faded && under(one, asks) ? [`「${one.said}」躲在提问框后面`] : []),
+      ...(!one.roll?.faded && under(one, asks) ? [`「${one.said}」躲在底下的框后面`] : []),
       ...(!(one.roll?.el.scrollTop > 0) && under(one, bar) ? [`「${one.said}」躲在工具栏后面`] : []),
     ]);
   };
@@ -169,15 +169,15 @@ window.__text = (() => {
     const roll = q('.scroller', root);
     const more = roll.scrollHeight - roll.clientHeight;
     return [
-      ...(more > SLACK ? [`整页多出 ${more} 像素，底下的提问框被挤出去`] : []),
+      ...(more > SLACK ? [`整页多出 ${more} 像素，底下的框被挤出去`] : []),
       ...pressed(list), ...strayed(list, root), ...trimmed(list), ...hidden(list), ...crossed(list, drawn(root)), ...smeared(list, root),
     ];
   };
-  /** 每一行字、提问框在哪（不算后台没开那一行）：前后一样就是一个像素没动 */
+  /** 每一行字、底下的框在哪（不算后台没开那一行）：前后一样就是一个像素没动 */
   const places = () => {
     const at = (said, r) => `「${said}」在 ${[r.left, r.top].map((v) => Math.round(v * 10) / 10).join(' ')}`;
     const text = words(page()).filter((one) => !one.el.closest('.app-offline')).map((one) => at(one.said, one.raw));
-    return [...all(FOOT).map((el) => at('提问框', el.getBoundingClientRect())), ...text];
+    return [...all(FOOT).map((el) => at('底下的框', el.getBoundingClientRect())), ...text];
   };
   /** 两回之间挪了地方的 */
   const moved = (was, now) => was.filter((one) => !now.includes(one)).map((one, i) => `${one}，后来${now.filter((at) => !was.includes(at))[i] ?? '没了'}`);
@@ -199,7 +199,8 @@ window.__text = (() => {
     const now = () => [...places(), all('.list-pane svg path').length].join();
     for (let i = 0, same = 0, was = ''; i < 60 && same < 2; i++) {
       await frame();
-      const at = q('.kb-walk') || !laid() ? '' : now();
+      // 底下的框滑到位的最后一像素走得很慢，隔几帧看是一样的：等它放完
+      const at = q('.kb-walk') || all(FOOT).some((el) => el.getAnimations().length) || !laid() ? '' : now();
       same = at && at === was ? same + 1 : 0;
       was = at;
     }
@@ -233,7 +234,7 @@ window.__text = (() => {
     return fine(bad);
   };
   /**
-   * 画着内容时后台断了。三种说法（平常断开、要去系统设置里允许、正在重新启动）各来一遍：那一行写得出来、不压着字和工具栏，提问框整个露着；
+   * 画着内容时后台断了。三种说法（平常断开、要去系统设置里允许、正在重新启动）各来一遍：那一行写得出来、不压着字和工具栏，底下的框整个露着；
    * 它来了、走了，别的一个像素不动。往下滚得动的页，滚下去一截再来一遍平常那种：滚到它跟前的字要先淡掉
    */
   const offline = async () => {
@@ -242,7 +243,7 @@ window.__text = (() => {
       window.__fakeShell.setOnline(online, how);
       await settled();
     };
-    // 知识树在很矮的窗口里要往下滚才看得到提问框，那不算
+    // 知识树在很矮的窗口里要往下滚才看得到底下的框，那不算
     const whole = () => ((ask) => !!ask && ask.top >= 0 && ask.bottom <= innerHeight)(q(FOOT)?.getBoundingClientRect());
     const round = async (how, name) => {
       await settled();
@@ -250,7 +251,7 @@ window.__text = (() => {
       await turn(false, how);
       const wrong = [
         !words(page()).some((one) => one.el.closest('.app-offline')) && '那一行没写出来',
-        shown && !whole() && '提问框没整个露着',
+        shown && !whole() && '底下的框没整个露着',
         ...moved(before, places()),
         ...faults(),
       ];

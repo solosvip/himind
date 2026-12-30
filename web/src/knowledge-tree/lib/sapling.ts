@@ -92,7 +92,7 @@ function touches(leaves: readonly SaplingLeaf[], down: number): boolean {
 
 export function saplingOf(shown: Size, heaps: River['heaps']): Sapling {
   const box = boxOf(shown, SAPLING_LOWEST);
-  const { ground, scale, stone } = frameOf(box);
+  const { ground, scale, stone } = frameOf(box, true);
   const cx = box.width / 2;
   const per = scaleFor(heaps.map((heap) => heap.items));
   const picked = heaps.flatMap(({ items, loose }, heap) => {

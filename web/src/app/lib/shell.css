@@ -139,7 +139,7 @@ body {
 .win[data-resizing] .list-pane,
 .win[data-placing] .list-pane { transition: opacity var(--dur-layout); }
 /* 工具栏下面那条线、键盘把某一条滚进来时离底边多远（长列表照这两个钉） */
-.list-pane .scroller { scroll-padding-top: calc(var(--pane-top) + var(--list-top)); scroll-padding-bottom: var(--list-top); }
+.list-pane .scroller { scroll-padding-top: calc(var(--pane-top) + var(--list-top)); scroll-padding-bottom: var(--ask-room); }
 
 /* X 的列表：右边让出一条窄道给时间轴（它就是这个列表的滚动条），左边也让出一样宽，内容左右对称；
    窗口够宽、两边本来就空着时，让出的那一截落在空白里，看不出来。有轴时藏起系统的滚动条 */
@@ -151,7 +151,7 @@ body {
 .win[data-detail='split'] .lane-pane .scroller { right: calc(-1 * var(--to-line)); padding-right: calc(var(--lane) + var(--to-line)); }
 .win[data-detail='split'] .lane-pane > .edge { right: calc(-1 * var(--to-line)); }
 /* 推文列表的行是通栏的，第一条贴着工具栏那一条 */
-.list-pane.lane-pane .scroller { scroll-padding-block: var(--pane-top) 0; }
+.list-pane.lane-pane .scroller { scroll-padding-top: var(--pane-top); }
 .list-pane:has(.time-rail-bar) .scroller { scrollbar-width: none; }
 .list-pane:has(.time-rail-bar) .scroller::-webkit-scrollbar { display: none; }
 /* 时间轴从第一条的位置往下排；浮出的日期在工具栏下面 12 */
@@ -369,7 +369,7 @@ body {
 /* 钉在最底下的那一条（item-info 的 InfoBar，界面整理第 03 张）：滚动区到它上沿为止，内容不从它底下过；上沿一条细线，两边对着正文的左右线 */
 .pane[data-foot] > .scroller { bottom: var(--h-foot); }
 /* 底下有这一条时提示条抬到它上面，不盖住按钮 */
-body:has(.detail-pane .pane[data-foot]) .toasts { bottom: calc(var(--h-foot) + var(--sp-12)); }
+body:has(.detail-pane .pane[data-foot]) .toasts { bottom: max(calc(var(--h-foot) + var(--sp-12)), var(--toast-lift, 0px)); }
 .pane-foot {
   --col-l: calc(max(0px, (100% - var(--col-w, 100%)) / 2) + var(--col-pad, var(--sp-12)));
   position: absolute;

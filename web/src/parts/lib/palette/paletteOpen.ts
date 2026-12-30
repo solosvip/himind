@@ -1,14 +1,10 @@
-// 开着的面板（搜索面板、⌘K）：layerOpen 看有没有。一次只开一个（第 19 张工单）：开新的时，开着的那个先关上（叫它自己的 onClose），
-// 两个面板不会叠在一起——⌘K 开着按 ⌘F 换成搜索面板，反过来也一样。
-const open = new Set<() => void>();
+// 上方正中的面板（⌘K）开着没有：layerOpen 看它。
+let open = 0;
 
 /** 开了一个面板；回的是关上时叫的 */
-export function paletteOpened(close: () => void): () => void {
-  for (const other of [...open]) other();
-  open.add(close);
-  return () => {
-    open.delete(close);
-  };
+export function paletteOpened(): () => void {
+  open += 1;
+  return () => void (open -= 1);
 }
 
-export const paletteShown = () => open.size > 0;
+export const paletteShown = () => open > 0;

@@ -141,11 +141,11 @@ ab wait --fn "!!document.querySelector('.command-palette')" >/dev/null 2>&1 || t
 ab press Escape >/dev/null
 expect "⌘K 开着按 Esc：只关 ⌘K（防：关面板顺手退了一页）" \
   "!document.querySelector('.palette-wrap:not([data-leaving]) .command-palette') && !!document.querySelector('.tp-art h1')"
-# 搜索框里打着字：点底下的放大镜换出来的
-ab eval "document.querySelector('.tp-dock-find').click()" >/dev/null
-ab wait --fn "!!document.activeElement?.matches('.kt-ask input')" >/dev/null 2>&1 || true
+# 底下的框里打着字
+ab press Meta+f >/dev/null
+ab wait --fn "!!document.activeElement?.matches('.askbar input')" >/dev/null 2>&1 || true
 ab press Escape >/dev/null
-check "光标在搜索框里按 Esc：先离开框，不退页（防：打到一半整页退走）" \
+check "光标在底下的框里按 Esc：先收起框，不退页（防：打到一半整页退走）" \
   "!!document.querySelector('.tp-art h1') && document.activeElement?.tagName !== 'INPUT'"
 ab press Escape >/dev/null
 expect "什么都没开着按 Esc：退一层，到它挂着的那一层（防：只能用鼠标点返回）" "!document.querySelector('.tp') && !!document.querySelector('.kt-limb')"

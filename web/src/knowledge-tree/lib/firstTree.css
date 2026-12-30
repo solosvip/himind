@@ -4,9 +4,17 @@
 .kt-first .kt-thread[data-fresh] { stroke: var(--c-kb-silk-2); }
 .kt-first .kt-intro p { text-wrap: pretty; }
 .kt-first .kt-intro li:not([aria-current]) button { color: var(--c-text-2); }
-.kt-next { padding-right: var(--sp-8); font: var(--type-body); color: var(--c-text); }
+.kt-next {
+  position: absolute; display: flex; align-items: center; gap: var(--sp-12); box-sizing: border-box; padding: 0 var(--sp-8) 0 var(--sp-20);
+  border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-float); font: var(--type-body); color: var(--c-text);
+}
 .kt-next span:not([class]) { flex: 1; min-width: 0; }
-.kt-next button:enabled { width: auto; padding: 0 var(--sp-16); font: var(--type-ui-strong); }
+.kt-next button {
+  flex: none; height: var(--h-kb-go); padding: 0 var(--sp-16); border: 0; border-radius: var(--r-full); background: var(--c-accent); appearance: none;
+  font: var(--type-ui-strong); color: var(--c-on-accent); cursor: pointer;
+}
+.kt-next button:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-accent); }
+.kt-next button:active { background: var(--c-accent-press); }
 .kt-sends {
   position: absolute; padding-top: var(--sp-12);
   text-align: center; text-wrap: balance; font: var(--type-caption); color: var(--c-text-2);

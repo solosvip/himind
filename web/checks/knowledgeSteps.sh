@@ -73,14 +73,22 @@ fi
 if section 3 搜索、看原文、改字; then
 to_steps 1440x900
 ab eval "$T.go('查证')" >/dev/null
-# 收成一颗放大镜的搜索
-ab eval "$T.q('.tp-dock-find').click()" >/dev/null
-expect "点放大镜：原地换成搜索框，光标在里面" "document.activeElement === document.querySelector('.kt-ask input') && !$T.q('.tp-dock')"
-ab keyboard type "滤纸" >/dev/null
+# 底下的框收成这一条右边的一颗圆
+bar="document.querySelector('.askbar')"
+away="document.querySelector('.tp-dock').hasAttribute('data-away')"
+expect "底下的框收成一颗圆，和这一条一样高、在它右边、不压着（防：两条叠在一起）" "${bar}.hasAttribute('data-round') && (() => {
+  const [go, ask] = ['.tp-dock-bar', '.askbar'].map((css) => document.querySelector(css).getBoundingClientRect());
+  return ask.width === ask.height && ask.top === go.top && ask.bottom === go.bottom && ask.left > go.right; })()"
+ab click .askbar >/dev/null
+expect "点这颗圆：展开成框，光标在里面，这一条让开" "document.activeElement === ${bar}.querySelector('input') && ${bar}.hasAttribute('data-on') && $away"
 ab press Escape >/dev/null
-expect "按 Esc：换回来，光标还在放大镜上，步子没动（防：光标丢了，Tab 要从头按起）" "document.activeElement === $T.q('.tp-dock-find') && $T.at() === '查证'"
-ab eval "$T.q('.tp-dock-find').click()" >/dev/null
-expect "再点开：打了一半的字还在" "document.querySelector('.kt-ask input')?.value === '滤纸'"
+expect "按 Esc：又收成圆，这一条回来，步子没动" "!${bar}.hasAttribute('data-on') && ${bar}.hasAttribute('data-round') && !$away && $T.at() === '查证'"
+# 伸开的动画放慢：打字时框还是一颗圆那么宽
+ab eval "document.documentElement.style.setProperty('--dur-layout', '20000ms'); $S.ask()" >/dev/null
+expect "按 ⌘F 也是它，放着「知识库」" "document.activeElement === ${bar}.querySelector('input') && document.querySelector('.askbar-chip')?.textContent === '知识库'"
+ab keyboard type "滤纸" >/dev/null
+expect "框还没伸开就打字：字照先后排（防：光标停在最前面，打的字倒过来）" "${bar}.querySelector('input').value === '滤纸' || ${bar}.querySelector('input').value"
+ab eval "document.documentElement.style.removeProperty('--dur-layout')" >/dev/null
 ab press Enter >/dev/null
 expect "按回车：照常去搜" "$S.title() === '搜索「滤纸」'"
 ab eval "$T.q('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
@@ -89,7 +97,7 @@ expect "搜完退回来，还停在查证那一步" "$T.at() === '查证' && !!$
 # 去看原文，再回来
 ab eval "$T.go('2')" >/dev/null
 ab eval "$T.q('.tp-step .tp-entry button').click()" >/dev/null
-expect "点这一步的标题：去看那条收藏的原文，底下是平常的搜索框" "!!$T.q('.or-sheet') && !$T.q('.tp-dock') && !!$T.q('.kt-ask')"
+expect "点这一步的标题：去看那条收藏的原文，底下是平常的框" "!!$T.q('.or-sheet') && !$T.q('.tp-dock') && !document.querySelector('.askbar[data-round]')"
 ab eval "$T.q('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
 expect "退回来：还停在第 2 步（防：看一眼原文，回来又是整页）" "$T.at() === '2' && $T.q('.tp-step header').textContent.startsWith('第 2 条')"
 ab eval "$T.q('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
@@ -136,8 +144,8 @@ ab screenshot "$shots/知识库-按存入顺序看-很多条.png" >/dev/null 2>&
 to_kb '&kbpage=whole&kbitems=1' knowledgeStepsHelpers.js
 to_page .kt-trunk '.kt-limb .kt-row'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
-expect "只有一条收藏的：没得分步，底下还是搜索框（防：摆出一排按钮，点了都一样）" \
-  "$T.q('.tp-src h4')?.textContent === '来自 1 条收藏' && !!$T.q('.kt-ask') && !$T.q('.tp-dock')"
+expect "只有一条收藏的：没得分步，底下是平常的框（防：摆出一排按钮，点了都一样）" \
+  "$T.q('.tp-src h4')?.textContent === '来自 1 条收藏' && !$T.q('.tp-dock') && !document.querySelector('.askbar[data-round]')"
 no_page_errors "知识库：按存入顺序看，很多条和只有一条"
 fi
 

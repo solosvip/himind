@@ -137,11 +137,11 @@ open_shell "?sources=all&projects=48"
 ab eval "$project_tools" >/dev/null
 ab eval "$S.slotKey(3)" >/dev/null
 expect "⌘3 去 GitHub，原来那几格往后挪一位" "$S.title() === '全部项目' && $S.\$('.sb-source').dataset.tipKey === '⌘4' || $S.title()"
-ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
-expect "搜索面板开了" "!!$S.\$('.search-panel .search-input')"
-ab eval "$J.type($S.\$('.search-panel .search-input'), 'er')" >/dev/null
-expect "框里是要搜的字" "$S.\$('.search-panel .search-input').value === 'er'"
-ab eval "$S.\$('.search-panel .search-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))" >/dev/null
+ab eval "$S.ask(true)" >/dev/null
+expect "底下的框开了，搜全部" "!!$S.\$('.askbar[data-on] input')"
+ab eval "$J.type($S.\$('.askbar[data-on] input'), 'er')" >/dev/null
+expect "框里是要搜的字" "$S.\$('.askbar[data-on] input').value === 'er'"
+ab eval "$S.\$('.askbar[data-on] input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))" >/dev/null
 rows="$S.\$\$('.item-row[data-row=project]')"
 expect "全部来源一起搜：项目一行一个，写着来自 GitHub" "$rows.length > 2 && $rows.every((one) => one.querySelector('.item-row-after').textContent === 'GitHub')"
 expect "左边 2:1 的小封面，右边名字和那句话，和行头的名字左对齐；每行一样高（防：估的高不对，行和行叠住）" \

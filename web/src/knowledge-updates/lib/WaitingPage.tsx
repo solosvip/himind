@@ -94,7 +94,7 @@ export function WaitingPage({ shell, waiting, onMore, onOpenItem, onOpen }: Wait
 
   if (!rows.length) return <EmptyState icon="inbox" title="没有待归类的内容" note="拆解出的内容找不到合适的主题时，会先放在这里。" />;
   return (
-    <Sheet hint="在知识库中搜索">
+    <Sheet>
       <div className="kb-wts">
         {grouped(rows).map((group) => (
           <section key={group.name} className="kb-wt-group">
