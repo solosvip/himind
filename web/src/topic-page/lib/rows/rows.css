@@ -1,0 +1,45 @@
+/* 一行一件事（知识库第 35 张）：左右两栏和「写了结论的一页」同一副（verdict/verdict.css），这里是一行后面跟着的几样，和不算数了的旧句。 */
+/* 还没起小名字的一行，从最左边写起 */
+.tp-rows li[data-bare] > span { grid-column: 1 / -1; }
+/* 窗口窄到一栏：依据跟在点中的那一行下面，占满一整行 */
+.tp-rows li > .tp-under { grid-column: 1 / -1; margin: var(--sp-6) 0; }
+/* 用户自己写的几段在前，一行行的在后：中间空开 */
+.tp-part + .tp-part > .tp-rows { margin-top: var(--kb-s14); }
+
+/* 只在什么时候算数、从哪天起；谁说的；改过 */
+.tp-cond { display: inline-block; max-width: 100%; margin-right: var(--sp-6); font: var(--type-caption); color: var(--c-kb-green-text); }
+.tp-rows .tp-by { margin-right: var(--sp-6); }
+.tp-row-act {
+  position: relative; display: inline-flex; gap: var(--sp-2); align-items: center; margin: 0; padding: 0; border: 0; border-radius: var(--r-xs);
+  background: none; appearance: none; font: var(--type-caption); color: var(--c-text-2); text-align: left; white-space: nowrap; cursor: pointer;
+}
+/* 点得着的地方比字大一圈 */
+.tp-row-act::after { content: ""; position: absolute; inset: calc(-1 * var(--sp-6)) calc(-1 * var(--sp-4)); }
+.tp-row-act .icon { transition: transform var(--dur-control) var(--ease-out); }
+.tp-row-act[aria-expanded='true'] .icon { transform: rotate(180deg); }
+/* 去别处的几颗：底下一根细线，和「下面的页」一样 */
+.tp-row-act:not([aria-expanded]) { text-decoration: underline; text-decoration-color: var(--c-kb-line); text-underline-offset: 4px; }
+.tp-doubt .tp-row-act { margin-left: var(--sp-6); }
+.tp-row-act:hover { color: var(--c-kb-green-text); }
+.tp-row-act.part-focus:focus-visible { outline-offset: var(--sp-2); }
+
+/* 说不准、有新说法：独占一行 */
+.tp-doubt { display: block; font: var(--type-caption); color: var(--c-text-2); }
+.tp-pairs.tp-rows li .tp-doubt b { margin-right: var(--sp-6); font-weight: 500; color: var(--c-kb-red); }
+
+/* 旧的那句：划掉的字，下面写到哪天为止、为什么、当时谁说的；说错了的用红笔划 */
+.tp-olds { display: grid; row-gap: var(--sp-8); padding: var(--sp-6) 0 var(--sp-8); }
+.tp-old s {
+  font: var(--type-kb-side); color: var(--c-text-2);
+  text-decoration: line-through color-mix(in srgb, var(--c-text-2) 70%, transparent) 1px;
+}
+.tp-old[data-wrong] s { text-decoration-color: color-mix(in srgb, var(--c-kb-red) 82%, transparent); }
+.tp-old .tp-go { display: block; }
+.tp-old .tp-go:hover s { color: var(--c-kb-green-text); }
+.tp-old small { display: block; margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.tp-old small > span { display: inline-block; max-width: 100%; margin-right: var(--sp-12); }
+.tp-proof .tp-old + .tp-old { margin-top: var(--sp-8); }
+
+/* 一节末尾：已划掉几句 */
+.tp-gone { margin: calc(-1 * var(--sp-8)) 0 var(--kb-s22); text-align: left; }
+.tp-fold-body > .tp-gone:last-child { margin-bottom: var(--sp-8); }

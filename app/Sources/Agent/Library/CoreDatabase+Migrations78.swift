@@ -170,5 +170,25 @@ extension CoreDatabase {
           report TEXT
         );
         """,
+        // 知识库第 35 张：正文照表排，一行一件事，AI 只写最上面的「结论」这几样。
+        // - kb_claims.turned_by：哪条收藏一来，这一句就不算数了、说不准了；用户自己定过的那句不动，记的是哪条收藏有了新的说法
+        // - kb_rewords：用户在 topic 这一页上改过一行，等着 AI 把整句和别的页上的短句改成一样的意思
+        // - kb_tops：哪一页什么时候写过最上面那几样。verdict 是写完以后有没有「结论」（用不着的不写），claims 是那时候有几句。
+        //   kb_nodes_alive：接着写哪一页，从还在的主题里挑
+        """
+        ALTER TABLE kb_claims ADD COLUMN turned_by INTEGER REFERENCES kb_items(id);
+        CREATE INDEX kb_claims_turned_by ON kb_claims(turned_by) WHERE turned_by IS NOT NULL;
+        CREATE TABLE kb_rewords (
+          claim TEXT PRIMARY KEY REFERENCES kb_claims(id) ON DELETE CASCADE,
+          topic TEXT NOT NULL REFERENCES kb_nodes(id) ON DELETE CASCADE
+        ) WITHOUT ROWID;
+        CREATE TABLE kb_tops (
+          topic TEXT PRIMARY KEY REFERENCES kb_nodes(id) ON DELETE CASCADE,
+          at TEXT NOT NULL,
+          verdict INTEGER NOT NULL CHECK (verdict IN (0, 1)),
+          claims INTEGER NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX kb_nodes_alive ON kb_nodes(kind, updated_at) WHERE gone_at IS NULL;
+        """,
     ]
 }

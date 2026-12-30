@@ -8,12 +8,13 @@ const by = (key: string, relation: Support['relation'] = 'same', more: Partial<S
   ({ item: key, relation, from: 'author', who: null, fault: null, removed: null, ...more }) as unknown as Support;
 const seen = { url: 'https://example.org/a', says: '编的', quote: null, on: '2026-12-28', role: 'origin', name: '冲煮手册' } as Check;
 const claim = (id: string, mark: Claim['mark'], supports: Support[], more: Partial<Claim> = {}) =>
-  ({ id, facet: 'f1', kind: '事实', mark, text: `编的说法 ${id}`, supports, checked: [], editedFields: [], unused: null, ...more }) as unknown as Claim;
+  ({ id, facet: 'f1', kind: '事实', mark, text: `编的说法 ${id}`, supports, checked: [], editedFields: [], unused: null, was: [], ...more }) as unknown as Claim;
 
 const [甲, 乙, 丙] = [item('x/1', '甲'), item('x/2', '乙'), item('x/3', '丙')];
 const topicOf = (claims: Claim[], more: Partial<Topic> = {}) =>
   ({
-    id: 'n1', name: '手冲', line: '一句总结', written: true, sources: [甲, 乙, 丙], voices: 3, claims, paragraphs: [], facets: [], uses: [{}],
+    id: 'n1', name: '手冲', line: '一句总结', written: true, sources: [甲, 乙, 丙], voices: 3, claims,
+    past: [], timeline: [], aliases: [], paragraphs: [], facets: [], uses: [{}],
     gaps: [{ id: 'g1', text: '还缺一样', why: '' }], related: [{}], history: [{}], editedFields: ['name'], trouble: '上回没写成', ...more,
   }) as unknown as Topic;
 /** 走到第几步：这一步动到的、页上有的几句各标什么 */
@@ -117,6 +118,22 @@ test('一开始就说相反的，等到有人说正面的那一步算有争议�
   const topic = topicOf([claim('隔一步', 'disputed', opposed('x/2')), claim('隔两步', 'disputed', opposed('x/3'))]);
   expect(freshOf(topic)).toEqual([{}, { 隔一步: 'clash' }, { 隔两步: 'clash' }]);
   expect(walked(topic).map((one) => one.marks)).toEqual([{}, { 隔一步: 'disputed' }, { 隔一步: 'disputed', 隔两步: 'disputed' }]);
+});
+
+test('换掉了的一句，到换掉它的那条收藏来以前还在页上，那一步写「更新」（防：看第一步就写着后来才有的说法，或者那一步空着）', () => {
+  const old = (id: string, over: string, became: string | null, support: Support) =>
+    ({ id, facet: 'f1', label: null, text: `编的说法 ${id}`, short: null, mark: 'single', state: 'changed',
+      until: null, why: '', became, over, support, day: null });
+  const claims = [claim('94 度', 'single', [by('x/2'), by('x/1', 'adds')], { was: ['92 度'] }), claim('磨细', 'single', [by('x/3')])];
+  const topic = topicOf(claims, { past: [old('92 度', 'x/2', '94 度', by('x/1')), old('要电子秤', 'x/3', null, by('x/2'))] as unknown as Topic['past'] });
+  expect(freshOf(topicOf([claim('95 度', 'single', [by('x/3')], { was: ['94 度', '92 度'] })], {
+    past: [old('94 度', 'x/3', '95 度', by('x/2')), old('92 度', 'x/2', '94 度', by('x/1'))] as unknown as Topic['past'],
+  }))).toEqual([{ '92 度': 'new' }, { '94 度': 'turned' }, { '95 度': 'turned' }]);
+  expect(walked(topic)).toEqual([
+    { fresh: { '92 度': 'new' }, marks: { '92 度': 'single' } },
+    { fresh: { '94 度': 'turned', 要电子秤: 'new' }, marks: { '94 度': 'single', 要电子秤: 'single' } },
+    { fresh: { 磨细: 'new' }, marks: { '94 度': 'single', 磨细: 'single' } },
+  ]);
 });
 
 test('用户自己改过标记的，每一步都照他改的写（防：分步看时把用户改的字又变回去）', () => {

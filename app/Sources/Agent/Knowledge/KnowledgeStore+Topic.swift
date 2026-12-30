@@ -31,7 +31,7 @@ extension KnowledgeStore {
             throw Rejection(status: 404, message: "找不到这个主题，可能已被删除")
         }
         let facets = try facets(of: [id], sections: true)[id] ?? []
-        let claims = try claims(in: facets.map(\.id)), files = Set(claims.map(\.id))
+        let rows = try placed(in: facets.map(\.id)), files = Set(rows.filter(\.isLive).map(\.id))
         var paragraphs = try self.rows(.paragraphs, "WHERE topic = ? AND gone_at IS NULL ORDER BY position, id", [.text(id)]).compactMap { row in
             row["id"].map { id in
                 Knowledge.Paragraph(id: id, facet: row["facet"], by: row.mine["text"] == nil ? .ai : .user,
@@ -44,12 +44,17 @@ extension KnowledgeStore {
         paragraphs = paragraphs.enumerated().sorted { a, b in
             (a.element.facet.flatMap { order[$0] } ?? .max, a.offset) < (b.element.facet.flatMap { order[$0] } ?? .max, b.offset)
         }.map(\.element)
-        let items = try items(spot.items)
+        let claims = try claims(rows, on: id, told(paragraphs, besides: sections(of: id))), past = try past(rows)
+        let items = try items(spot.items), above = try shape.path(to: id).map { (kind: $0.kind, ref: Knowledge.Ref(id: $0.id, name: $0.name)) }
+        func some<One>(_ all: [One]) -> [One]? { all.isEmpty ? nil : all }
         return .init(.init(id: id, name: line.name, line: line.line, items: line.items, written: line.written, starred: line.starred, marks: line.marks,
             updatedAt: line.updatedAt),
-                     .init(path: try shape.path(to: id).map { .init(id: $0.id, name: $0.name) }, facets: facets,
+                     .init(path: above.filter { $0.kind != .topic }.map(\.ref), above: some(above.filter { $0.kind == .topic }.map(\.ref)),
+                           below: some(try shape.children(of: id).filter { $0.kind == .topic }.map { .init(id: $0.id, name: $0.name) }),
+                           aliases: some(try self.rows(.aliases, "WHERE topic = ? AND gone_at IS NULL ORDER BY rowid", [.text(id)]).compactMap { $0["name"] }),
+                           facets: facets,
                            sources: items.values.sorted { ($0.savedAt, $0.key) < ($1.savedAt, $1.key) }, voices: Self.voices(claims, items),
-                           verdicts: try verdicts(claims), claims: claims,
+                           verdicts: try verdicts(claims), claims: claims, past: some(past), timeline: some(KnowledgeTimeline(rows).moments),
                            paragraphs: paragraphs,
                            gaps: try self.rows(.gaps, "WHERE topic = ? AND filled_at IS NULL ORDER BY position, id", [.text(id)])
                                .map { .init(id: $0["id"] ?? "", text: $0["text"] ?? "", why: $0["why"] ?? "") },
@@ -108,72 +113,12 @@ extension KnowledgeStore {
         for chunk in Self.chunks(topics) {
             for row in try rows(.nodes, "f WHERE parent IN (\(Self.marks(chunk.count))) \(which) ORDER BY parent, position, id", chunk.map(SQLite.Value.text)) {
                 if let topic = row["parent"], let id = row["id"] {
-                    found[topic, default: []].append(.init(id: id, name: row["name"] ?? "", updatedAt: row.date("updated_at")))
+                    found[topic, default: []].append(.init(id: id, name: row["name"] ?? "", updatedAt: row.date("updated_at"),
+                                                           line: row["line"].flatMap { $0.isEmpty ? nil : $0 }))
                 }
             }
         }
         return found
-    }
-
-    // MARK: - 说法和撑着它的条目
-
-    private func claims(in facets: [String]) throws -> [Knowledge.Claim] {
-        guard !facets.isEmpty else { return [] }
-        let order = Dictionary(facets.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-        let columns = KnowledgeTable.claims.columns
-        let rows = try database.rows("""
-            SELECT \(columns.map { "c." + $0 }.joined(separator: ", ")), p.facet, p.unused
-            FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
-            WHERE p.facet IN (\(Self.marks(facets.count))) AND p.gone_at IS NULL AND c.state IN ('current', 'unsure') ORDER BY p.position, c.id
-            """, facets.map(SQLite.Value.text)).map { OwnedRow(Dictionary(uniqueKeysWithValues: zip(columns + ["facet", "unused"], $0))) }
-        let supports = try supports(of: rows.compactMap { $0["id"] })
-        return rows.enumerated().sorted { a, b in (order[a.element["facet"] ?? ""] ?? 0, a.offset) < (order[b.element["facet"] ?? ""] ?? 0, b.offset) }
-            .compactMap { _, row in
-            guard let id = row["id"], let facet = row["facet"], let kind = row["kind"].flatMap(Knowledge.Kind.init(rawValue:)),
-                  let mark = row["mark"].flatMap(Knowledge.Mark.init(rawValue:)) else { return nil }
-            let fields = ["text", "kind", "mark"]
-            // 用户自己定的标记，AI 写的凭什么就对不上了
-            return .init(id: id, facet: facet, kind: kind, text: row["text"] ?? "", mark: mark, why: row.mine["mark"] == nil ? row["why"] ?? "" : "手动标记",
-                         supports: supports[id] ?? [], checked: Self.read([Knowledge.Check].self, row.row["checked"]) ?? [], editedFields: row.edited(fields),
-                             ai: row.written(fields), unused: row["unused"].flatMap { $0.isEmpty ? nil : $0 })
-        }
-    }
-
-    /// 没经过条目、直接从收藏读出来的（KnowledgeStore+Study），条目那几样照收藏写：号是它的出处的，标题是收藏的
-    private func supports(of claims: [String]) throws -> [String: [Knowledge.Support]] {
-        var found: [String: [(item: Int64, support: Knowledge.Support)]] = [:], seen: Set<Int64> = []
-        let onTree = try directions.onTree()
-        for chunk in Self.chunks(claims) {
-            for row in try database.rows("""
-                SELECT o.claim, s.id, s.entry, o.text, o.origin, o.who, o.quotes, o.relation, e.title, e.stake, e.mine, o.item, e.removed_at, o.fault, o.note,
-                  e.direction, o.id
-                FROM kb_sources o LEFT JOIN kb_sayings s ON s.id = o.saying LEFT JOIN kb_entries e ON e.id = s.entry
-                WHERE o.claim IN (\(Self.marks(chunk.count))) ORDER BY o.position, o.id
-                """, chunk.map(SQLite.Value.text)) {
-                guard let claim = row[0].text, let source = row[16].text, let item = row[11].integer else { continue }
-                let saying = row[1].text ?? source, entry = row[2].text ?? source
-                let mine = KnowledgeTable.mine(row[10].text), stake = mine["stake"] ?? row[9].text
-                seen.insert(item)
-                found[claim, default: []].append((item, .init(
-                    claim: saying, entry: entry, title: mine["title"] ?? row[8].text ?? "", item: "",
-                        relation: row[7].text.flatMap(Knowledge.Relation.init(rawValue:)) ?? .same,
-                    text: row[3].text ?? "", from: row[4].text.flatMap(Knowledge.Origin.init(rawValue:)), who: row[5].text,
-                        stake: stake?.isEmpty == true ? nil : stake,
-                    quotes: (Self.read([KeptQuote].self, row[6]) ?? []).map(\.shown), fault: row[13].text.flatMap(Knowledge.Fault.init(rawValue:)),
-                        note: row[14].text, removed: row[12] == .null ? nil : true, onTree: row[1] == .null || row[15].text == onTree ? true : nil)))
-            }
-        }
-        let items = try items(seen)
-        return found.mapValues { all in
-            all.compactMap { one in
-                items[one.item].map { item in
-                    var support = one.support
-                    support.item = item.key
-                    if support.title.isEmpty { support.title = item.title }
-                    return support
-                }
-            }
-        }
     }
 
     // MARK: - 页底下的几样
@@ -210,7 +155,8 @@ extension KnowledgeStore {
         var marks: [String: Knowledge.TopicRow.Marks] = [:], lines: [String: (line: String?, starred: Bool)] = [:]
         for chunk in Self.chunks(ids) {
             let asked = chunk.map(SQLite.Value.text), many = Self.marks(chunk.count)
-            for row in try database.rows("SELECT id, line, mine, starred FROM kb_nodes WHERE id IN (\(many))", asked) {
+            // 自动读新开的页，开头那句写在 what 里
+            for row in try database.rows("SELECT id, COALESCE(NULLIF(line, ''), what), mine, starred FROM kb_nodes WHERE id IN (\(many))", asked) {
                 let line = KnowledgeTable.mine(row[2].text)["line"] ?? row[1].text
                 if let id = row[0].text { lines[id] = (line?.isEmpty == true ? nil : line, row[3].integer == 1) }
             }

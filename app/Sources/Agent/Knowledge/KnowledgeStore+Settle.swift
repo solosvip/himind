@@ -185,6 +185,19 @@ final class KnowledgeSettling {
             let topic = try turn.node(try real(step.topic), [.topic], "主题").id
             try turn.update(.nodes, topic, ["line": .text(Self.unmarked(try text(step.text))), "updated_at": .text(turn.stamp)])
             return topic
+        case .brief:
+            let facet = try turn.node(try real(step.facet), [.facet], "这一面").id
+            try turn.brief(facet, Self.unmarked(try text(step.text)))
+            return facet
+        case .label:
+            let place = try place(of: turn.claim(try real(step.claim)).id, on: real(step.topic))
+            try turn.label(place, step.name, step.text.map(Self.unmarked))
+            return place.claim
+        case .rows:
+            let topic = try turn.node(try real(step.topic), [.topic], "主题").id
+            if try turn.layOut(topic) { try turn.did(topic, .edit, KnowledgeTurn.laidOut) }
+            return topic
+        case .reword: return try turn.reword(turn.claim(try real(step.claim)).id, on: real(step.topic), Self.unmarked(try text(step.text)))
         case .gap:
             let topic = try turn.node(try real(step.topic), [.topic], "主题").id, text = try text(step.text)
             let open = try turn.database.rows("SELECT id FROM kb_gaps WHERE topic = ? AND text = ? AND filled_at IS NULL", [.text(topic), .text(text)])
@@ -319,7 +332,9 @@ final class KnowledgeSettling {
         let id = free.first ?? KnowledgeID.new(.paragraph), same = own.count == 1 && own[0][3].text == text
         if !written.contains(facet), !same {
             if live.isEmpty { opened.insert(facet) }
-            if try turn.database.rows("SELECT 1 FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL LIMIT 1", [.text(topic)]).isEmpty { bare.insert(topic) }
+            // 只写了「结论」的不算有了正文
+            if try !KnowledgePage.sections.contains(turn.name(of: facet)),
+               try turn.database.rows("SELECT 1 FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL LIMIT 1", [.text(topic)]).isEmpty { bare.insert(topic) }
             reworded.append(facet)
         }
         if free.isEmpty {

@@ -6,6 +6,7 @@ import type { Block, Cell, Clash, Pairs } from './blocks';
 import { heldBy } from './plan';
 import type { Line } from './prose';
 import { By, claimsOf, holding, Leaves, Pieces, SayLine, type Picking } from './Say';
+import { RowList } from './rows/RowList';
 import { TableBlock } from './TableBlock';
 import { useCols } from './useCols';
 import { ChoiceList } from './verdict/ChoiceList';
@@ -123,8 +124,9 @@ function CodeBox({ code, lines, at, onCopy, ...picking }: Drawn & { code: string
 
 export function Chunk({ proof, ...rest }: ChunkProps) {
   const { block, at, onCopy, ...picking } = rest;
-  // 几条结论隔得开，依据跟着点中的那一条
+  // 几条结论隔得开，一行一件事的一节可以很长：依据跟着点中的那一条
   if (block.kind === 'choices') return <ChoiceList rows={block.rows} at={at} under={proof} {...picking} />;
+  if (block.kind === 'rows') return <RowList rows={block.rows} at={at} under={proof} {...picking} />;
   return (
     <>
       <Shape {...rest} />
@@ -150,6 +152,7 @@ function Shape({ block, at, onCopy, ...picking }: Omit<ChunkProps, 'proof'>) {
     case 'pairs':
       return <PairList rows={block.rows} at={at} {...picking} />;
     case 'choices':
+    case 'rows':
       return null;
     case 'myths':
       return <MythList rows={block.rows} at={at} {...picking} />;

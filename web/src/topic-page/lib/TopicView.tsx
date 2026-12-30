@@ -16,6 +16,8 @@ import { nearbyOf } from './nearby';
 import { outlineOf } from './outline';
 import { basisOf, heldIn, planTopic, sectionOf, type Chosen } from './plan';
 import { Proof } from './Proof';
+import { agesOf } from './rows/ages';
+import { Also } from './rows/Also';
 import { withDates } from './prose';
 import { sitesOf } from './sites';
 import { slideTo } from './slide';
@@ -25,7 +27,7 @@ import { glide, holdStill, placesOf, type Place } from './steps/glide';
 import { flash, landingOf, landOn, type Landing } from './steps/spots';
 import { StepPanel } from './steps/StepPanel';
 import { useSteps } from './steps/useSteps';
-import { Toc } from './Toc';
+import { slideToHead, Toc } from './Toc';
 import { Trouble } from './Trouble';
 import { useChange } from './useChange';
 import { useColumns } from './useColumns';
@@ -90,8 +92,11 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   });
   const { at, view } = stepping, seen = view?.topic ?? topic;
 
-  const shown = useMemo(() => seen.paragraphs.map((one) => ({ ...one, text: withDates(one.text, today) })), [seen, today]);
-  const plan = useMemo(() => planTopic({ ...seen, paragraphs: shown }, view?.trim), [seen, shown, view]);
+  const plan = useMemo(() => {
+    const paragraphs = seen.paragraphs.map((one) => ({ ...one, text: withDates(one.text, today) }));
+    const facets = seen.facets.map((one) => ({ ...one, line: one.line && withDates(one.line, today) }));
+    return planTopic({ ...seen, paragraphs, facets }, { trim: view?.trim, now: today });
+  }, [seen, today, view]);
   const heads = useMemo(() => outlineOf(seen, plan), [seen, plan]);
   const [asked, setAsked] = useState<Chosen | null>(() => (aim ? { claim: aim, spot: null } : (picks.get(topic.id) ?? null)));
   const pick = (next: Chosen) => {
@@ -104,15 +109,17 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     if (asked && plan.byId.has(asked.claim)) return asked;
     // 依据要摊在正文里的窄窗口，几条结论先完整露着，点了哪条再摊开
     if (plan.verdict) return columns === 1 ? null : plan.verdict;
+    // 行太多、各节都收着的一页，没点开前不替他选哪一句
+    if (plan.folded) return null;
     return plan.first ? { claim: plan.first, spot: null } : null;
   }, [asked, plan, view, columns]);
   const current = chosen ? plan.byId.get(chosen.claim) : undefined;
   /** 点着一整条结论：它由哪几句得来 */
   const basis = useMemo(() => chosen && basisOf(plan, chosen), [plan, chosen]);
-  const { folds, reveal } = useFolds(topic.id, plan, heads, { off: view !== null, first: aim });
+  const { folds, reveal, unfold } = useFolds(topic.id, plan, heads, { off: view !== null, first: aim });
   const sources = useMemo(() => new Map(topic.sources.map((item) => [item.key, item])), [topic]);
   const sites = useMemo(() => sitesOf(seen.claims), [seen]);
-  const by = useMemo(() => (plan.judged ? bylinesOf(plan, sources, today) : null), [plan, sources, today]);
+  const by = useMemo(() => bylinesOf(plan, sources, today), [plan, sources, today]);
   /** 亮着的：点中那句的来源到它那一节；一步步看时是这一步的收藏（查证那步是翻过的网页）到它动到的几节 */
   const lit = useMemo((): Lit => {
     if (at === null || !view) {
@@ -126,6 +133,8 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
 
   /** 换好点着的那一句以后，要滑到它眼前 */
   const seek = useRef<string | null>(null);
+  /** 换好以后，要滑到哪一节 */
+  const seekHead = useRef<string | null>(null);
   const [thread, setThread] = useState<Thread | null>(null);
   const [askAt, setAskAt] = useState<number | null>(null);
   // 底下的框对着正文；有「按存入顺序看」那一条时，停在哪由那一条说（Dock）
@@ -162,6 +171,8 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     const rest = seek.current ? restFor(scroller.current!, seek.current) : null;
     seek.current = null;
     if (rest !== null) slideTo(scroller.current!, rest);
+    if (seekHead.current) slideToHead(scroller.current!, seekHead.current);
+    seekHead.current = null;
     const side = root.querySelector<HTMLElement>('.tp-src');
     let gone = () => {}, halt: (() => void) | null = null, drew = '', tall = side?.offsetHeight;
     const sized = () => `${root.offsetWidth} ${root.offsetHeight}`;
@@ -207,6 +218,24 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     };
   }, [topic, plan, sites, lit, chosen, columns, size, folds]);
 
+  /** 去页上那一句；一步步看时只滑过去、亮一下，还停在这一步 */
+  const go = (claim: string) => {
+    if (!view) {
+      reveal(claim);
+      seek.current = claim;
+      return pick({ claim, spot: null });
+    }
+    const box = scroller.current!, rest = restFor(box, claim);
+    if (rest !== null) slideTo(box, rest);
+    flash(box.querySelector('.tp-art')!, claim);
+  };
+  /** 滑到时间线；它收着的先展开，展开了再滑 */
+  const toTimeLine = () => {
+    if (!folds || folds.opened.has('time')) return void slideToHead(scroller.current!, 'time');
+    seekHead.current = 'time';
+    unfold('time');
+  };
+  const ages = view ? null : agesOf(topic, sources, { now: today, onOpenOriginal, onGo: go });
   const list = <Sources of={topic.id} items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
   const panel = (claim: Claim) => {
     if (basis) return <Basis claims={basis} sources={sources} now={today} onOpen={(one) => pick({ claim: one, spot: chosen!.spot })} />;
@@ -218,18 +247,8 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
         <ClaimTools claim={claim} page={topic.id} run={run} nearby={() => nearbyOf(shell, topic)} />
       </>
     );
-    return <Proof {...{ claim, sources, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} spelled={within} now={today} />;
-  };
-  /** 去页上那一句；一步步看时只滑过去、亮一下，还停在这一步 */
-  const go = (claim: string) => {
-    if (!view) {
-      reveal(claim);
-      seek.current = claim;
-      return pick({ claim, spot: null });
-    }
-    const box = scroller.current!, rest = restFor(box, claim);
-    if (rest !== null) slideTo(box, rest);
-    flash(box.querySelector('.tp-art')!, claim);
+    const more = ages && <Also claim={claim} ages={ages} onOpenTopic={onOpenTopic} />;
+    return <Proof {...{ claim, sources, head, more, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} spelled={within} now={today} />;
   };
   /** 点正文里的一句，看它的依据；一步步看时先回到整页，点的那一处不动 */
   const choose = (next: Chosen) => {
@@ -271,12 +290,14 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
               run={run}
               plan={plan}
               by={by}
+              ages={ages}
               trouble={<Trouble shell={shell} topic={seen} />}
               now={today}
               chosen={chosen}
               fresh={view?.fresh ?? null}
               onPick={choose}
               onGo={go}
+              onTimeLine={toTimeLine}
               folds={folds}
               inline={columns === 1 ? (claim) => <aside className="tp-proof">{panel(claim)}</aside> : null}
               below={

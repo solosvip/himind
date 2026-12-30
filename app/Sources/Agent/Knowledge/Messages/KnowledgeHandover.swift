@@ -109,6 +109,14 @@ extension Knowledge {
                 case unused
                 /// 写主题的一句话：topic、text
                 case line
+                /// 一节收着时写的那一句：facet、text
+                case brief
+                /// 一行的小名字、短句，只补没有的：claim、topic、name、text
+                case label
+                /// 一页换成一行一件事：topic。几节里 AI 写的一段段收掉，用户改过的留着
+                case rows
+                /// 用户在一页上改过一行，整句跟着他改成一样的意思：claim、text；写了 topic 的是那一页上的短句。没在等的不收
+                case reword
                 /// 还缺什么：topic、text、why
                 case gap
                 /// 不缺了：gap

@@ -1,8 +1,9 @@
 // 假外框的一个主题页：树上点哪个主题都照同一副内容编（冲咖啡的事，全是编的），换名字和它在树上的位置。
 // 来源指向假外框里真有的收藏，点得进去；只有一条收藏的主题只剩一个来源；没写成正文的只列说法。
-// 页面地址带 ?kbpage=whole 换成正文里几样东西齐全的那一副（fakeKnowledgeWhole.ts），judged 是开头写了结论的那一副（fakeKnowledgeJudged.ts）。
+// 页面地址带 ?kbpage=whole 换成正文里几样东西齐全的那一副（fakeKnowledgeWhole.ts），judged 是开头写了结论的那一副（fakeKnowledgeJudged.ts），rows、long 是一行一件事的（fakeKnowledgeRows.ts）。
 import type { WireItem } from '../protocol';
 import { JUDGED } from './fakeKnowledgeJudged';
+import { LONG, ROWS } from './fakeKnowledgeRows';
 import { WHOLE } from './fakeKnowledgeWhole';
 import { entryAt, lookEntry, quotesAsked } from './fakeLibrary';
 import { DIRECTIONS } from './fakeLibraryWords';
@@ -71,7 +72,7 @@ function quoteShown(quote: string, nth: number, item: WireItem | undefined) {
   return { text: own?.trim().slice(0, 60) ?? quote, state: 'found' };
 }
 
-interface Said {
+export interface Said {
   /** 照后台起的号写：字母、数字混着。全写成数字，页面只认数字也看不出来 */
   id: string;
   facet: number;
@@ -79,13 +80,33 @@ interface Said {
   text: string;
   mark: string;
   why: string;
-  /** 哪几个来源（下标）、各自的原话；against 是那一处说的相反。查证时补上的没有来源 */
-  by: [number, string, boolean?][];
+  /** 哪几个来源（下标）、各自的原话；against 是那一处说的相反，adds 是说原来那句的，跟着换掉的那句来。查证时补上的没有来源 */
+  by: [number, string, boolean?, 'adds'?][];
   /** 网址、那一页怎么说的、是哪种、叫什么。以前查的没有后两样 */
   checked?: [string, string, ('origin' | 'third')?, string?][];
   /** 哪个来源（下标）的那句原话差在哪 */
   faults?: Record<number, ['missing' | 'wrong' | 'outdated', string]>;
   unused?: string;
+  /** 照一行写的：小名字、短句这些；also 是同一处的第几个主题 */
+  row?: {
+    label?: string; short?: string; holds?: string; since?: string; until?: string; doubt?: string; newer?: { why: string; claim?: string };
+    whole?: boolean; was?: string[]; also?: number[];
+  };
+}
+
+/** 不算数了的一句：over 是哪个来源（下标）一来就不算了，by 是当时谁说的 */
+interface Old {
+  id: string;
+  facet: number;
+  label?: string;
+  short?: string;
+  text: string;
+  state: 'ended' | 'changed' | 'wrong';
+  until?: string;
+  why: string;
+  became?: string;
+  over: number;
+  by: [number, string];
 }
 
 /** 一页写了什么：段落写第几面、谁写的、什么字 */
@@ -95,6 +116,14 @@ export interface PageScript {
   said: readonly Said[];
   paragraphs: readonly [number, 'ai' | 'user', string][];
   gaps: readonly { text: string; why: string }[];
+  /** 哪几节收着时写的一句，照第几面 */
+  lines?: Readonly<Record<number, string>>;
+  aliases?: readonly string[];
+  /** 归在同一处头一个主题下面，后两个归在它下面 */
+  near?: boolean;
+  past?: readonly Old[];
+  /** who 是哪个来源（下标） */
+  timeline?: readonly { on: string; published?: boolean; text: string; claims: string[]; olds: string[]; who: number }[];
 }
 
 export const SAID: readonly Said[] = [
@@ -158,7 +187,8 @@ const SOUR: PageScript = {
 const pageAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbpage');
 /** 页面地址要的是几样东西齐全的那一副 */
 export const wholeAsked = () => pageAsked() === 'whole';
-const scriptAsked = () => (wholeAsked() ? WHOLE : pageAsked() === 'judged' ? JUDGED : SOUR);
+const SCRIPTS: Record<string, PageScript> = { whole: WHOLE, judged: JUDGED, rows: ROWS, long: LONG };
+const scriptAsked = () => SCRIPTS[pageAsked() ?? ''] ?? SOUR;
 
 export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   const script = scriptAsked(), all = sourcesOf(items);
@@ -171,6 +201,14 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   const own = DIRECTIONS[5];
   const look = (i: number) => (own ? { ...entryAt(own, i), on_tree: false } : { ...lookEntry(i), on_tree: true });
   const entries = [look(1), look(3), { ...entryAt(DIRECTIONS[3]!, 0), on_tree: false }, look(8)];
+  const backed = (i: number, id: string, text: string, quote: string, nth = 0) => {
+    const entry = entries[i % entries.length]!;
+    return {
+      claim: `c${id.slice(1)}${i}`, entry: entry.id, title: entry.title, ...(entry.on_tree ? { on_tree: true } : {}), item: sources[i]!.key,
+      relation: 'same', text, quotes: [quoteShown(quote, nth, items.find((item) => item.id === sources[i]!.id))],
+    };
+  };
+  const rowOf = ({ row }: Said) => row && { ...row, row: true, ...(row.also ? { also: row.also.flatMap((at) => asked.siblings[at] ?? []) } : {}) };
   const claims = script.said.filter((said) => !said.by.length || said.by.some(([i]) => i < sources.length)).map((said) => ({
     id: said.id,
     facet: facet(said.facet),
@@ -180,22 +218,24 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
     why: said.why,
     supports: byOf(said)
       .filter(([i]) => i < sources.length)
-      .map(([i, quote, against], nth) => ({
-        claim: `c${said.id.slice(1)}${i}`,
-        entry: entries[i % entries.length]!.id,
-        title: entries[i % entries.length]!.title,
-        ...(entries[i % entries.length]!.on_tree ? { on_tree: true } : {}),
-        item: sources[i]!.key,
-        relation: against ? 'against' : 'same',
-        text: said.text,
-        quotes: [quoteShown(quote, nth, items.find((item) => item.id === sources[i]!.id))],
+      .map(([i, quote, against, adds], nth) => ({
+        ...backed(i, said.id, said.text, quote, nth),
+        relation: against ? 'against' : (adds ?? 'same'),
+        ...(adds ? { was: true } : {}),
         ...(said.faults?.[i] ? { fault: said.faults[i][0], note: said.faults[i][1] } : {}),
         ...(against && quotesAsked() === 'old' ? { removed: true } : {}),
       })),
     checked: [...(said.checked ?? []), ...manualsOf(said)].map(([url, says, role, name]) => ({ url, says, on: '2026-12-20', ...(role ? { role, name } : {}) })),
     edited_fields: [],
     ...(said.unused ? { unused: said.unused } : {}),
+    ...rowOf(said),
   }));
+  const past = (script.past ?? []).filter((old) => old.by[0] < sources.length).map(({ facet: at, over, by: [i, quote], ...old }) => ({
+    ...old, facet: facet(at), mark: 'single', support: backed(i, old.id, old.text, quote), ...(sources[over] ? { over: sources[over].key } : {}),
+  }));
+  const timeline = (script.timeline ?? []).filter((one) => one.who < sources.length)
+    .map(({ who, ...one }) => ({ ...one, who: [sources[who]!.author], item: sources[who]!.key }));
+  const near = script.near ? { above: asked.siblings.slice(0, 1), below: asked.siblings.slice(1, 3) } : {};
   const has = new Set(claims.map((claim) => claim.id));
   const paragraphs = asked.written
     ? script.paragraphs.filter(([, , text]) => [...text.matchAll(/\[\^([^\]\s]+)\]/g)].every(([, id]) => has.has(id!))).map(([at, by, text], i) => ({
@@ -218,7 +258,11 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
     marks,
     updated_at: asked.updated_at,
     path: asked.path,
-    facets: script.facets.map((name, i) => ({ id: facet(i), name, updated_at: asked.updated_at })),
+    ...near,
+    ...(script.aliases ? { aliases: [...script.aliases] } : {}),
+    ...(past.length ? { past } : {}),
+    ...(timeline.length ? { timeline } : {}),
+    facets: script.facets.map((name, i) => ({ id: facet(i), name, updated_at: asked.updated_at, ...(script.lines?.[i] ? { line: script.lines[i] } : {}) })),
     sources,
     voices: sources.length,
     claims,

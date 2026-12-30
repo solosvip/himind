@@ -60,6 +60,7 @@ private final class KnowledgeStudying {
         /// 这一份没直接说到，跟着别的一条改的
         var followed: [String] = []
         var same: [String] = []
+        var laidOut = false
     }
 
     init(_ turn: KnowledgeTurn, _ draft: StudyDraft, _ source: KnowledgeStore.Studied, kept: Int64) throws {
@@ -78,7 +79,11 @@ private final class KnowledgeStudying {
         for at in draft.pages.indices where draft.pages[at].retold && draft.pages[at].into == nil { try step { try self.retell(at) } }
         for at in draft.pages.indices where draft.pages[at].id != nil && draft.pages[at].into != nil { try step { try self.merge(at) } }
         guard wrote else { return }
-        for id in order where said[id]?.fresh != true { try turn.bump(topic: id) }
+        for id in order where said[id]?.fresh != true {
+            try turn.bump(topic: id)
+            // 老页写的是一段段的正文：这一回动到了它，换成一行一件事
+            if try turn.layOut(id) { tell(id) { $0.laidOut = true } }
+        }
         try turn.climb(order)
         try tell()
     }
@@ -241,11 +246,12 @@ private final class KnowledgeStudying {
         }
     }
 
-    private func put(_ claim: String, _ spot: StudyAnswer.Spot, on page: String) throws {
+    private func put(_ claim: String, _ spot: StudyAnswer.Spot, on page: String, at position: SQLite.Value? = nil) throws {
         func value(_ text: String) -> SQLite.Value { text.orNil.map(SQLite.Value.text) ?? .null }
         let facet = try facet(on: page, spot.section.orNil ?? StudyDraft.basics)
         // unused 写成空的：这一处不归「写正文」那条老路管
-        try turn.put(claim, in: facet, label: spot.label.orNil, more: ["short": value(spot.short), "event": value(spot.event), "unused": .text("")])
+        let more: Row = ["short": value(spot.short), "event": value(spot.event), "unused": .text("")]
+        try turn.put(claim, in: facet, label: spot.label.orNil, more: more.merging(position.map { ["position": $0] } ?? [:]) { $1 })
         try turn.update(.nodes, facet, ["updated_at": .text(turn.stamp)])
     }
 
@@ -263,16 +269,18 @@ private final class KnowledgeStudying {
             wrote = true
             for home in homes { tell(home.page) { $0.same.append(KnowledgeTurn.brief(KnowledgeTurn.shown(old.row))) } }
         }
-        guard let how = one.how else { return }
-        guard mine["text"] == nil, mine["mark"] == nil else { throw KnowledgeTurn.Declined(why: "这一句是用户自己定的，不动") }
+        guard let how = one.how, how != .same else { return }
         let brief = KnowledgeTurn.brief(KnowledgeTurn.shown(old.row))
+        if mine["text"] != nil || mine["mark"] != nil { return try beside(old, one, homes, brief) }
         // 跟着改的写上为什么：这一份里没有一句直接说它
         let why = one.follows && !one.why.isEmpty ? "（\(KnowledgeWording.ended(one.why))）" : ""
         func say(_ page: String, _ text: String) { tell(page) { if one.follows { $0.followed.append("跟着" + text + why) } else { $0.changed.append(text) } } }
         switch how {
-        case .same: return
+        case .same: break
         case .unsure:
-            try turn.update(.claims, old.id, ["state": .text("unsure"), "because": .text(one.why), "updated_at": .text(turn.stamp)])
+            try turn.update(.claims, old.id, [
+                "state": .text("unsure"), "because": .text(one.why), "turned_by": .integer(kept), "updated_at": .text(turn.stamp),
+            ])
             for home in homes { say(home.page, one.follows ? "标为说不准：\(brief)" : "\(brief)现在说不准") }
         case .ended, .wrong:
             try strike(old.id, one, how)
@@ -295,13 +303,26 @@ private final class KnowledgeStudying {
 
     private typealias Home = (page: String, place: KnowledgeTurn.Place)
 
-    /// 改成的那一条：原来在哪几页、哪一节、叫什么小名字都照旧（它另写了的照它的）；这一份的出处在头一个，旧的几处跟在后面
-    private func replace(_ old: (id: String, row: Row), with at: Int, _ homes: [Home], _ why: String) throws -> String {
+    /// 用户自己定过的一句，照他的留着，只在旁边记下有了新的说法、为什么；改成的那一句挨着它另放一条
+    private func beside(_ old: (id: String, row: Row), _ one: StudyDraft.Claim, _ homes: [Home], _ brief: String) throws {
+        var values: Row = ["because": .text(one.why), "became": .null, "turned_by": .integer(kept), "updated_at": .text(turn.stamp)]
+        if !one.follows, let next = one.became.flatMap(draft.claim), claims[next] == nil {
+            let new = try replace(old, with: next, homes, one.why, beside: true)
+            (claims[next], values["became"]) = (new, .text(new))
+        }
+        try turn.update(.claims, old.id, values)
+        wrote = true
+        for home in homes { tell(home.page) { $0.changed.append(brief + "有了新的说法") } }
+    }
+
+    /// 改成的那一条：原来在哪几页、哪一节、叫什么小名字都照旧（它另写了的照它的）；这一份的出处在头一个，旧的几处跟在后面。
+    /// beside：旧的那句还在，它的出处不抄过来
+    private func replace(_ old: (id: String, row: Row), with at: Int, _ homes: [Home], _ why: String, beside: Bool = false) throws -> String {
         let one = draft.claims[at], kind = old.row["kind"]?.text.flatMap(Knowledge.Kind.init(rawValue:)) ?? .fact
         let id = try insert(one, kind: kind)
         // 跟着改的，这一份说的是它靠着的那件事，没直接说它
         if one.cited { try cite(id, one, relation: one.follows ? .adds : .same) }
-        for row in try database.rows("SELECT id FROM kb_sources WHERE claim = ? ORDER BY position, id", [.text(old.id)]) {
+        for row in try beside ? [] : database.rows("SELECT id FROM kb_sources WHERE claim = ? ORDER BY position, id", [.text(old.id)]) {
             guard var source = try row[0].text.flatMap({ try turn.row(.sources, $0) }) else { continue }
             (source["id"], source["claim"], source["saying"]) = (.text(KnowledgeID.new(.source)), .text(id), .null)
             source["relation"] = .text(Knowledge.Relation.adds.rawValue)
@@ -314,7 +335,9 @@ private final class KnowledgeStudying {
             var spot = spots.first { $0.page == home.page }?.spot ?? .init(page: "")
             if spot.label.isEmpty { spot.label = home.place.row["label"]?.text ?? "" }
             if spot.section.isEmpty { spot.section = try turn.name(of: home.place.facet) }
-            try put(id, spot, on: home.page)
+            // 还在原来那一节的，坐它原来的位置
+            let stays = try turn.name(of: home.place.facet) == spot.section
+            try put(id, spot, on: home.page, at: stays ? home.place.row["position"] : nil)
         }
         for spot in spots where !homes.contains(where: { $0.page == spot.page }) { try put(id, spot.spot, on: spot.page) }
         try mark(id, because: why)
@@ -325,7 +348,7 @@ private final class KnowledgeStudying {
     private func strike(_ id: String, _ one: StudyDraft.Claim, _ how: StudyAnswer.How) throws {
         let state = how == .changed ? "changed" : how == .wrong ? "wrong" : "ended"
         var values: Row = ["state": .text(state), "because": .text(one.why), "updated_at": .text(turn.stamp),
-                           "became": one.became.flatMap(draft.claim).flatMap { claims[$0] }.map(SQLite.Value.text) ?? .null]
+                           "became": one.became.flatMap(draft.claim).flatMap { claims[$0] }.map(SQLite.Value.text) ?? .null, "turned_by": .integer(kept)]
         if how != .wrong, let day = one.from.orNil { values["until"] = .text(day) }
         try turn.update(.claims, id, values)
         // 不算数了，就不等着写进正文了
@@ -394,6 +417,7 @@ private final class KnowledgeStudying {
             for text in one.changed + one.followed { try turn.did(page, .correct, text) }
             if !one.fresh, one.added > 0 { try turn.did(page, .add, "新增 \(one.added) 句") }
             if !one.same.isEmpty { try turn.did(page, .support, one.same.count == 1 ? one.same[0] + "又有一处这么说" : "\(one.same.count) 句又有一处这么说") }
+            if one.laidOut { try turn.did(page, .edit, KnowledgeTurn.laidOut) }
         }
     }
 }

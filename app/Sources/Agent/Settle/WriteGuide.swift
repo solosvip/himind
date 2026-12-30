@@ -35,7 +35,7 @@ extension SettleGuides {
         不用每一句都塞进正文，可是每一句 S 都要有个去处：标在哪一行里，或者写进「没写」。只写在 J0 里的不算，凭什么，下面还得有一行。
         """
 
-    private static let verdict = """
+    static let verdict = """
         ## J0 结论
 
         一张三栏的表，别的话不写。一行是一种情况，最多六行，最常碰上的放最前：
@@ -51,7 +51,7 @@ extension SettleGuides {
         - 只讲一个道理、一件事，没什么可选可做的，J0 底下只写「没有」。
         """
 
-    private static let myths = """
+    static let myths = """
         ## M0 常见误解
 
         一行一条，最多四行，别的话不写：

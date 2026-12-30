@@ -38,12 +38,13 @@ actor Settler {
     }
 
     private enum Work: Sendable {
-        case place(Library.ToPlace), write(String), study(Library.ToStudy)
+        case place(Library.ToPlace), write(String), study(Library.ToStudy), top(String), reword(String)
 
         var what: String {
             switch self {
             case .place(let one): one.entry.entry
-            case .write(let topic): topic
+            case .write(let topic), .top(let topic): topic
+            case .reword(let claim): claim
             case .study(let one): one.what
             }
         }
@@ -177,10 +178,10 @@ actor Settler {
 
     /// 眼下该做哪一件
     private func pick() async throws -> Pick {
-        if let topic = wanted.first { return .work(.write(topic)) }
         shelved = shelved.filter { $0.value > Date() }
-        // 开着「存进来就读」：说法直接从收藏读出来写进树，拆出来的不再往上归、正文不再写
+        // 开着「存进来就读」：说法直接从收藏读出来写进树，拆出来的不再往上归；正文照表排，只写最上面那几样
         if try await library.studySince() != nil { return try await pickStudy() }
+        if let topic = wanted.first { return .work(.write(topic)) }
         let now = library.now(), due = try await library.topicsToWrite().first { shelved[$0.topic] == nil }
         let waited = due.map { now.timeIntervalSince($0.since) } ?? 0
         if let due, waited >= pace.overdue { return .work(.write(due.topic)) }
@@ -197,12 +198,27 @@ actor Settler {
     }
 
     private func pickStudy() async throws -> Pick {
+        if let topic = wanted.first { return .work(.top(topic)) }
+        let again: Date?
         switch try await library.nextToStudy() {
         case .ready(let one): return .work(.study(one))
-        case .none(let again):
-            let later = [again, try await library.settleNextAt()].compactMap { $0?.timeIntervalSince(library.now()) }.min()
-            return .rest(later.map { max($0, 1) })
+        case .none(let next): again = next
         }
+        var later = [again, try await library.settleNextAt()].compactMap { $0?.timeIntervalSince(library.now()) } + shelved.values.map(\.timeIntervalSinceNow)
+        // 用户正改着，等他歇下来
+        let edited = try await library.lastTopicEdit().map { library.now().timeIntervalSince($0) } ?? pace.rest
+        if edited >= pace.rest {
+            // 老页等着重写的，换成一行一件事就好，不用问
+            for _ in 0..<100 { if let old = try await library.nextToLayOut() { try await library.layOut(old) } else { break } }
+            if let claim = try await library.nextToReword(), shelved[claim] == nil { return .work(.reword(claim)) }
+            if let top = try await library.nextTop(), shelved[top] == nil { return .work(.top(top)) }
+        } else {
+            var waits = try await library.nextToLayOut() != nil
+            if !waits { waits = try await library.nextToReword() != nil }
+            if !waits { waits = try await library.nextTop() != nil }
+            if waits { later.append(pace.rest - edited) }
+        }
+        return .rest(later.min().map { max($0, 1) })
     }
 
     private func carry(_ work: Work, _ asker: any AIAsker, _ chosen: [String?]) async throws {
@@ -215,6 +231,8 @@ actor Settler {
             case .place(let one): try await job.place(one)
             case .write(let topic): try await job.write(topic)
             case .study(let one): try await job.study(one, finder, pictures)
+            case .top(let topic): try await job.top(topic)
+            case .reword(let claim): try await job.reword(claim)
             }
         }
         hand = (what, task)

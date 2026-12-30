@@ -21,9 +21,8 @@ export function rankEntries({ entries, notes }: Pick<Original, 'entries' | 'note
 export const checkedOn = (notes: readonly Pick<OriginalNote, 'checked'>[]): string | null =>
   notes.flatMap((note) => note.checked.map((one) => one.on)).sort().at(-1) ?? null;
 
-/** 叶子那一排的末尾：哪天查证的。只和自己别的收藏对过的没有日子，有总评就不写「未查证」；一句都没拆出来的也不写 */
-export function checkedWords({ entries, notes }: Pick<Original, 'entries' | 'notes'>, today: Date): string | null {
+/** 叶子那一排的末尾：哪天查证的；没翻过网页的不写 */
+export function checkedWords({ notes }: Pick<Original, 'notes'>, today: Date): string | null {
   const day = checkedOn(notes);
-  if (day) return `${dateText(dayDate(day), today)}查证`;
-  return notes.length && !entries.some((one) => one.verdict) ? '未查证' : null;
+  return day && `${dateText(dayDate(day), today)}查证`;
 }

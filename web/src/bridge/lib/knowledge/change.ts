@@ -11,6 +11,10 @@ export type DirectionChange =
 export type KnowledgeChange =
   /** 改一栏字：主题的名称、简介，一段正文，一句说法和标记，条目的题目、摘要、短栏，拆解方向的栏（词表是 id = 'words'、field = 单子名） */
   | { op: 'edit'; id: string; field: string; text: string }
+  /** 改一页（to）上的一行：那一页照这几个字写，整句和别的页跟着改意思 */
+  | { op: 'edit'; id: string; to: string; field: 'short'; text: string }
+  /** 以前写成一段段正文的主题，换成一行一件事的排法 */
+  | { op: 'layout'; id: string }
   /** 恢复为 AI 写的内容 */
   | { op: 'reset'; id: string; field: string }
   | { op: 'star'; id: string; on: boolean }

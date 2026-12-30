@@ -5,6 +5,7 @@ import type { Claim } from '../../bridge';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { heldBy, type Chosen } from './plan';
 import type { Line, Piece } from './prose';
+import type { Ages } from './rows/ages';
 import { Spelled } from './Spelled';
 import { lookOf, type Fresh } from './steps/steps';
 
@@ -17,6 +18,8 @@ export interface Picking {
   fresh: ReadonlyMap<string, Fresh> | null;
   /** 哪几处后面写是谁说的（verdict/bylines.ts）；不写的页是 null */
   by: ReadonlyMap<string, readonly string[]> | null;
+  /** 以前是怎么说的；一步步看时、不是主题页时是 null */
+  ages: Ages | null;
   onPick(chosen: Chosen): void;
   onOpenUrl(url: string): void;
 }

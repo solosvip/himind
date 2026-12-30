@@ -217,11 +217,18 @@ extension KnowledgeStore {
           LEFT JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL LEFT JOIN kb_places p ON p.id = \(firstPlace) LEFT JOIN kb_nodes f ON f.id = p.facet
         WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL ORDER BY e.made_at, e.position, e.id, s.position, s.id
         """
+    /// 没经过条目、直接从收藏读出来的每一句（KnowledgeStore+Study）
+    static let readOfItem = """
+        SELECT o.id, o.text, 'settled', NULL, NULL, o.relation, COALESCE(o.fault, CASE c.state WHEN 'wrong' THEN 'wrong' WHEN 'ended' THEN 'outdated'
+          WHEN 'changed' THEN 'outdated' END), COALESCE(json_extract(c.mine, '$.mark'), c.mark), f.parent, NULL
+        FROM kb_sources o JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL JOIN kb_places p ON p.id = \(firstPlace) JOIN kb_nodes f ON f.id = p.facet
+        WHERE o.item = ? AND o.saying IS NULL AND NOT \(isInherited) ORDER BY o.rowid
+        """
 
     /// 长到树上的写着长进了哪个主题；没长上去的，AI 写了为什么就带着。不沉淀的方向拆出的不算：它们不等着长到树上
     private func says(_ kept: Int64, _ files: [DirectionFile]) throws -> [Knowledge.ItemEntries.Say] {
         let settling = Set(files.filter(\.settles).compactMap(\.id))
-        return try database.rows(Self.saidOfItem, [.integer(kept)]).compactMap { row in
+        return try (database.rows(Self.saidOfItem, [.integer(kept)]) + database.rows(Self.readOfItem, [.integer(kept)])).compactMap { row in
             guard let id = row[0].text, let text = row[1].text, let state = row[2].text.flatMap(Knowledge.SaidState.init(rawValue:)) else { return nil }
             if state == .pending, !settling.contains(row[9].text ?? "") { return nil }
             let topic = try row[8].text.flatMap { try shape[$0]?.id }

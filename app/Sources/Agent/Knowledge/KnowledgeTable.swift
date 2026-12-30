@@ -42,7 +42,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
              "what", "wants", "maybe"]
         case .claims:
             ["id", "text", "kind", "mark", "why", "checked", "holds", "since", "until", "dated", "state", "became", "because", "whole", "mine",
-             "updated_at", "gone_at"]
+             "updated_at", "gone_at", "turned_by"]
         case .places: ["id", "claim", "facet", "position", "label", "short", "event", "unused", "mine", "gone_at"]
         case .sources:
             ["id", "claim", "item", "saying", "position", "text", "quotes", "origin", "who", "speaker", "day", "relation", "fault", "note", "at"]
@@ -62,7 +62,8 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .entries: ["item", "position", "quotes", "updated_at", "verdict", "verdict_why"]
         case .sayings: ["position", "quotes"]
         case .nodes: ["position", "updated_at"]
-        case .claims: ["updated_at"]
+        // turned_by 跟着收藏走：两条收藏并成一条时换号
+        case .claims: ["updated_at", "turned_by"]
         case .places: ["position", "unused"]
         // 从条目来的那句，字和原话跟着条目走
         case .sources: Self.remarks.union(["position", "item", "text", "quotes", "origin", "who"])

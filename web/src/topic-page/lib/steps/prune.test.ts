@@ -20,6 +20,8 @@ function said(block: Block): string[] {
       return block.rows.map((row) => row.cells.map(text).join(' '));
     case 'clash':
       return [`${block.title}（${block.tag}）`, ...block.sides.map((side) => side.big), ...block.reads.map(words)];
+    case 'rows':
+      return block.rows.map((row) => words(row.line));
     default:
       return [block.code ?? words(block.lead), ...block.lines.map(words)].filter(Boolean);
   }

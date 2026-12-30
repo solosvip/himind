@@ -142,8 +142,8 @@ expect "点左边头一条收藏：中间换成它的原文，拆出的那句画
   "document.querySelector('.or-sheet')?.textContent.includes('手冲发酸怎么办？水温先提到 93 度') === true
     && [...document.querySelectorAll('.or-sheet .or-bit')].map((one) => one.textContent).join('') === '水温先提到 93 度'
     && document.querySelectorAll('.or-sheet .tp-mkb').length === 1 && document.querySelector('.or-note')?.textContent.includes('写进「水温」') === true"
-check "一句都没查成的，不写总评：题目还是这一条的标题（防：题目写成「未查证」，不知道看的是哪一条）" \
-  "document.querySelector('.tp-art h1').textContent === '手冲发酸：水温先提到 93 度' && document.querySelector('.tp-twig').textContent.endsWith('未查证')"
+check "没和别处比出结果的，不写总评：题目还是这一条的标题，叶子旁边不写「未查证」（防：每条都写着没查过，像是哪里没做完）" \
+  "document.querySelector('.tp-art h1').textContent === '手冲发酸：水温先提到 93 度' && !document.querySelector('.tp-twig').textContent.includes('查证')"
 tap ".or-sheet > header button" 打开原文
 expect "点「打开原文」：到了那条收藏，最底下没有「查证」（防：看得到原文，去不了那一条；没查过的也写着总评）" \
   "document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')?.textContent.includes('水温先提到') === true

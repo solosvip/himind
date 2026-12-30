@@ -22,7 +22,8 @@
     {
       "id": "f0000000002",
       "name": "水温",
-      "updated_at": "2026-12-09T11:20:00Z"
+      "updated_at": "2026-12-09T11:20:00Z",
+      "line": "浅烘到 92 度以上，刚烧开的先放一放"
     },
     {
       "id": "f0000000003",
@@ -49,6 +50,22 @@
       "id": "n0000000111",
       "name": "手冲"
     }
+  ],
+  "above": [
+    {
+      "id": "n0000000311",
+      "name": "手冲咖啡"
+    }
+  ],
+  "below": [
+    {
+      "id": "n0000000312",
+      "name": "浅烘怎么冲"
+    }
+  ],
+  "aliases": [
+    "咖啡太酸",
+    "手冲酸"
   ],
   "sources": [
     {
@@ -408,6 +425,183 @@
       "edited_fields": [
         "mark"
       ]
+    },
+    {
+      "id": "sk3m7qz0009",
+      "facet": "f0000000002",
+      "kind": "做法",
+      "text": "浅烘的豆子手冲，水温先烧到 94 度，92 度偶尔还是酸",
+      "mark": "single",
+      "why": "仅每日一杯一处来源",
+      "supports": [
+        {
+          "claim": "q0000000001",
+          "entry": "q0000000001",
+          "title": "十五克豆子，两分半：一张表看懂手冲",
+          "item": "wechat/2247480001_1",
+          "relation": "same",
+          "text": "浅烘的水温先烧到 94 度，92 度偶尔还是酸",
+          "from": "author",
+          "quotes": [
+            {
+              "text": "浅烘我现在烧到 94 度",
+              "state": "found"
+            }
+          ],
+          "on_tree": true
+        },
+        {
+          "claim": "q0000000002",
+          "entry": "q0000000002",
+          "title": "手冲总是酸，我只改了一样就好了",
+          "item": "x/9000000000000000101",
+          "relation": "adds",
+          "text": "浅烘的豆子 92 度就够",
+          "from": "author",
+          "quotes": [
+            {
+              "text": "92 度就够了",
+              "state": "found"
+            }
+          ],
+          "on_tree": true,
+          "was": true
+        }
+      ],
+      "checked": [],
+      "edited_fields": [],
+      "row": true,
+      "label": "浅烘水温",
+      "short": "先烧到 94 度",
+      "holds": "浅烘的豆子",
+      "since": "2026-12",
+      "until": "2027-03-01",
+      "doubt": "两份说的度数差两度",
+      "over": "wechat/2247480001_1",
+      "was": [
+        "sk3m7qz0010"
+      ],
+      "also": [
+        {
+          "id": "n0000000312",
+          "name": "浅烘怎么冲"
+        }
+      ]
+    },
+    {
+      "id": "sk3m7qz0012",
+      "facet": "f0000000003",
+      "kind": "做法",
+      "text": "15 克豆子一共冲 240 克水",
+      "mark": "single",
+      "why": "手动标记",
+      "supports": [],
+      "checked": [],
+      "edited_fields": [
+        "text",
+        "mark"
+      ],
+      "ai": {
+        "text": "15 克豆子一共冲 250 克水"
+      },
+      "row": true,
+      "label": "水量",
+      "newer": {
+        "why": "新的一张表写的是 260 克",
+        "claim": "sk3m7qz0005"
+      },
+      "over": "wechat/2247480001_1",
+      "whole": true
+    }
+  ],
+  "past": [
+    {
+      "id": "sk3m7qz0010",
+      "facet": "f0000000002",
+      "label": "浅烘水温",
+      "text": "浅烘的豆子手冲，水温 92 度就够",
+      "short": "92 度就够",
+      "mark": "single",
+      "state": "changed",
+      "until": "2026-12-18",
+      "why": "92 度偶尔还是酸",
+      "became": "sk3m7qz0009",
+      "over": "wechat/2247480001_1",
+      "support": {
+        "claim": "q0000000002",
+        "entry": "q0000000002",
+        "title": "手冲总是酸，我只改了一样就好了",
+        "item": "x/9000000000000000101",
+        "relation": "same",
+        "text": "浅烘的豆子 92 度就够",
+        "from": "author",
+        "quotes": [
+          {
+            "text": "92 度就够了",
+            "state": "found"
+          }
+        ],
+        "on_tree": true
+      },
+      "day": "2026-11-30"
+    },
+    {
+      "id": "sk3m7qz0011",
+      "facet": "f0000000002",
+      "text": "冲煮协会的水温表写着 90 度起",
+      "mark": "single",
+      "state": "ended",
+      "until": "2026-10",
+      "why": "那张表已经撤下"
+    },
+    {
+      "id": "sk3m7qz0013",
+      "facet": "f0000000002",
+      "label": "冷水",
+      "text": "先用冷水泡一分钟能去酸",
+      "short": "冷水先泡一分钟",
+      "mark": "single",
+      "state": "wrong",
+      "why": "泡过的反而更淡、更酸",
+      "over": "youtube/sample00001"
+    }
+  ],
+  "timeline": [
+    {
+      "on": "2026-12-18",
+      "text": "浅烘改成先烧到 94 度",
+      "claims": [
+        "sk3m7qz0009"
+      ],
+      "olds": [
+        "sk3m7qz0010"
+      ],
+      "who": [
+        "每日一杯"
+      ],
+      "item": "wechat/2247480001_1"
+    },
+    {
+      "on": "2026-11-30",
+      "published": true,
+      "text": "有人说 92 度就够",
+      "claims": [
+        "sk3m7qz0009"
+      ],
+      "olds": [],
+      "who": [
+        "豆子记录员"
+      ],
+      "item": "x/9000000000000000101"
+    },
+    {
+      "on": "2026-10",
+      "text": "那张表已经撤下",
+      "claims": [],
+      "olds": [
+        "sk3m7qz0011"
+      ],
+      "who": []
     }
   ],
   "paragraphs": [

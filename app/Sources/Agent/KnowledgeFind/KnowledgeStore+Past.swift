@@ -69,11 +69,11 @@ extension KnowledgeStore {
         WHERE f.parent = ? AND f.gone_at IS NULL ORDER BY f.position, p.position, p.rowid
         """
 
-    /// 这几条各有哪几处出处；「不给其他 AI 看」的不算
+    /// 这几条各有哪几处出处，直接这么说的在前；「不给其他 AI 看」的不算
     static func voices(_ count: Int) -> String {
         """
         SELECT o.claim, COALESCE(o.who, k.author), k.saved_at, o.text FROM kb_sources o JOIN kb_items k ON k.id = o.item
-        WHERE o.claim IN (\(marks(count))) AND k.withheld = 0 ORDER BY o.claim, o.position, o.id
+        WHERE o.claim IN (\(marks(count))) AND k.withheld = 0 ORDER BY o.claim, o.relation != 'same', o.position, o.id
         """
     }
 

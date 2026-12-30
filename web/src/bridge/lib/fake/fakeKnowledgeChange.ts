@@ -5,7 +5,7 @@ interface Own {
   edited_fields: string[];
   ai?: Record<string, string>;
 }
-type Claim = Own & { id: string; facet: string; text: string; mark: string };
+type Claim = Own & { id: string; facet: string; text: string; mark: string; row?: boolean; label?: string; short?: string };
 interface Paragraph {
   id: string;
   facet?: string;
@@ -21,6 +21,7 @@ export type HeldTopic = Own & {
   starred: boolean;
   path: { id: string; name: string }[];
   claims: Claim[];
+  facets: { id: string; name: string }[];
   paragraphs: Paragraph[];
   uses?: { rows: { id: string; title: string }[] }[];
   history: { turn: string; at: string; text: string }[];
@@ -98,6 +99,13 @@ function apply(change: TopicChange, topic: HeldTopic, pathTo: (node: string) => 
         return { said: `改名为「${change.text}」` };
       }
       const said = claim(change.id);
+      if (said && change.field === 'short') {
+        // 照一行写的：这一页一个字不差，整句先拼上页名、小名字
+        keep(said, said as unknown as Record<string, unknown>, 'text', `${topic.name}，${said.label}：${change.text}`);
+        said.ai = { ...said.ai, short: said.ai?.short ?? said.short ?? '' };
+        said.short = change.text;
+        return { said: '修改一条说法' };
+      }
       if (said) {
         keep(said, said as unknown as Record<string, unknown>, change.field, change.text);
         if (change.field === 'text') {
@@ -121,8 +129,15 @@ function apply(change: TopicChange, topic: HeldTopic, pathTo: (node: string) => 
       const written = one?.ai?.[change.field];
       if (!one || written === undefined) return null;
       (one as unknown as Record<string, unknown>)[change.field] = written;
+      if (change.field === 'text' && one.ai?.short !== undefined) Object.assign(one, { short: one.ai.short, ai: undefined });
       one.edited_fields = one.edited_fields.filter((field) => field !== change.field);
       return { said: '恢复为 AI 写的内容' };
+    }
+    case 'layout': {
+      const kept = new Set(topic.facets.filter((one) => ['结论', '常见误解', '有争议'].includes(one.name)).map((one) => one.id));
+      topic.paragraphs = topic.paragraphs.filter((one) => one.by !== 'ai' || !one.facet || kept.has(one.facet));
+      for (const one of topic.claims) one.row = true;
+      return { said: '换成新的排法' };
     }
     case 'star':
       topic.starred = change.on;

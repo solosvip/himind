@@ -8,6 +8,7 @@ import { parseBlocks, type MdBlock } from '../../markdown';
 import { textWidth } from '../../tweet';
 import { marked, marker, markersAfterFence } from './marker';
 import { citedIn, join, pieces, runs, type Line, type Piece } from './prose';
+import type { Rows } from './rows/rows';
 import { readTable, type Table } from './tables';
 import { LONGEST_MYTH, type Choices, type Myths } from './verdict/read';
 
@@ -52,7 +53,7 @@ export interface Clash {
   reads: readonly Line[];
 }
 
-export type Block = Plain | Grid | Pairs | Clash | Table | Choices | Myths;
+export type Block = Plain | Grid | Pairs | Clash | Table | Choices | Myths | Rows;
 
 const CELL = /^\*\*([^*]+)\*\*\s*[｜|]\s*(.+)$/;
 /** 冒号写在加黑里面、外面都算；中间是名字自己挂着的记号 */
@@ -187,6 +188,7 @@ export function readBlocks(text: string, shape: Shape = null): Block[] {
 
 /** 一块里引到的说法，按出现的先后，不重复 */
 export function cited(block: Block): string[] {
+  if (block.kind === 'rows') return block.rows.map((one) => one.claim);
   if (block.kind === 'grid') return [...new Set(block.cells.flatMap((one) => one.claims))];
   if (block.kind === 'choices') return [...new Set(block.rows.flatMap((one) => one.claims))];
   if (block.kind === 'pairs' || block.kind === 'myths') return [...new Set(block.rows.flatMap((one) => [...one.wrong, ...citedIn([one.line])]))];

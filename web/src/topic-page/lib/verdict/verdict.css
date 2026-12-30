@@ -66,14 +66,14 @@
   .tp-when i { display: none; }
 }
 
-/* 写了结论的一页，正文一行一件事：左边讲的是什么，右边一句话，和上面的结论同一条竖线；挨着几行讲同一样东西的靠近一点 */
-.tp-art[data-judged] .tp-pairs {
+/* 写了结论的一页、照表排的一节（rows/），正文一行一件事：左边讲的是什么，右边一句话，和上面的结论同一条竖线；挨着几行讲同一样东西的靠近一点 */
+:is(.tp-art[data-judged] .tp-pairs, .tp-pairs.tp-rows) {
   grid-template-columns: var(--kb-when) minmax(0, 1fr); gap: var(--sp-6) var(--kb-s14); font: var(--type-kb-more); text-wrap: wrap;
 }
-.tp-art[data-judged] .tp-pairs li:not([data-more], :first-child) { margin-top: var(--sp-6); }
-.tp-art[data-judged] .tp-pairs b { font-weight: 400; color: var(--c-text-2); }
+:is(.tp-art[data-judged] .tp-pairs, .tp-pairs.tp-rows) li:not([data-more], :first-child) { margin-top: var(--sp-6); }
+:is(.tp-art[data-judged] .tp-pairs, .tp-pairs.tp-rows) b { font-weight: 400; color: var(--c-text-2); }
 /* 几乎每句都只有一处来源：底下的点线去掉，看叶子和后面写的是谁 */
-.tp-art[data-judged] .tp-say[data-mark='single'] { text-decoration: none; }
+:is(.tp-art[data-judged], .tp-rows) .tp-say[data-mark='single'] { text-decoration: none; }
 .tp-art[data-judged] .tp-note { text-wrap: wrap; }
 /* 步骤下面写着谁说的，离自己那一步近，离下一步远 */
 .tp-art[data-judged] .tp-part > ol > li:not(:last-child):has(> .tp-by) { margin-bottom: var(--sp-8); }

@@ -4,9 +4,9 @@ import Foundation
 extension Knowledge {
     struct Change: Codable, Sendable, Equatable {
         enum Action: String, Codable, Sendable, CaseIterable {
-            /// 改一栏：id、field，字写 text，开关写 on
+            /// 改一栏：id、field，字写 text，开关写 on。field 是 short 的是在一页（to）上改一行：那一页照这几个字写，整句和别的页跟着改意思
             case edit
-            /// 换回 AI 写的：id、field
+            /// 换回 AI 写的：id、field。说法的 text 换回去，各页上改过的短句一起换回
             case reset
             /// 标星：id、on
             case star
@@ -31,6 +31,8 @@ extension Knowledge {
             case place
             /// 想添的主干点头：id，name、takes、excludes 可以改
             case accept
+            /// 以前写成一段段正文的主题，换成一行一件事的排法：id
+            case layout
             /// 退回一回：turn
             case undo
         }

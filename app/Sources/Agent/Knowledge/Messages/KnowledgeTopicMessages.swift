@@ -1,6 +1,7 @@
 import Foundation
 
 // 一个主题的一页（样例 topic）：一行里那几样，加上段落、说法、撑着它们的条目、还缺的、相关、更新记录。
+// 不算数了的旧说法、时间线在 KnowledgePastMessages。
 extension Knowledge {
     typealias Topic = Joined<TopicRowHead, TopicPage>
 
@@ -17,7 +18,13 @@ extension Knowledge {
     }
 
     struct TopicPage: Codable, Sendable, Equatable {
+        /// 主干、分支；上面还有主题的写在 above
         var path: [Ref]
+        /// 归在哪几页下面，从上往下；自己下面又有哪几页
+        var above: [Ref]?
+        var below: [Ref]?
+        /// 别的叫法
+        var aliases: [String]?
         var facets: [Facet]
         /// 来自哪几条收藏
         var sources: [Item]
@@ -26,6 +33,10 @@ extension Knowledge {
         /// 其中查证过的，各能信多少
         var verdicts: [Verdict]?
         var claims: [Claim]
+        /// 以前写在这一页、现在不算数了的，新的在前（Claim.was、Moment.olds 指着这里）
+        var past: [Past]?
+        /// 这件事是怎么走到今天的，最近的在前；没有变化可写的不写
+        var timeline: [Moment]?
         var paragraphs: [Paragraph]
         /// 能直接拿去用的条目（相关资源）；一个都没有的不写
         var uses: [Uses]?
@@ -44,6 +55,8 @@ extension Knowledge {
         var id: String
         var name: String
         var updatedAt: Date
+        /// 收着的时候写的那一句：这一节讲了什么。还没写的没有
+        var line: String?
     }
 
     /// 树上的一句说法
@@ -63,6 +76,33 @@ extension Knowledge {
         var ai: [String: String]?
         /// 没写进正文：为什么
         var unused: String?
+        /// 在自己那一节里照一行写，不等 AI 写成正文（知识库第 35 张）
+        var row: Bool?
+        /// 一行左边的小名字、右边的短句。整句改了、短句没跟着改的不给短句：页上写整句
+        var label: String?
+        var short: String?
+        /// 只在什么条件下算数；从哪天起、到哪天为止（2026-08-15、2026-08）
+        var holds: String?
+        var since: String?
+        var until: String?
+        /// 现在说不准：为什么
+        var doubt: String?
+        /// 用户自己定过的一句，AI 不动它；后来有收藏说得不一样，写在旁边
+        var newer: Newer?
+        /// 哪条收藏一来说不准了、有了新的说法（Item.key）
+        var over: String?
+        /// 整份留着的（表、步骤、诗），原样看原文
+        var whole: Bool?
+        /// 原来是哪几句，新的在前
+        var was: [String]?
+        /// 还放在哪几页
+        var also: [Ref]?
+    }
+
+    /// 有了新的说法：为什么，新的是页上哪一句
+    struct Newer: Codable, Sendable, Equatable {
+        var why: String
+        var claim: String?
     }
 
     /// 撑着一句说法的一处：哪个条目里的哪一句
@@ -88,6 +128,8 @@ extension Knowledge {
         var removed: Bool?
         /// 这个条目没有自己的一页，它的话都长在知识树上：要看它，看那条收藏的原文
         var onTree: Bool?
+        /// 他说的是原来那句，改成现在这样时跟过来的：不算撑着现在这句
+        var was: Bool?
     }
 
     struct Paragraph: Codable, Sendable, Equatable {

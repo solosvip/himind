@@ -27,12 +27,9 @@ test('写最近一回是哪天查的；一处都没查过的是空的', () => {
   expect(on([], [])).toBeNull();
 });
 
-test('叶子那一排末尾写哪天查证的；没翻过网页、有总评的不写「未查证」（防：写着「大体可信」，旁边又说没查过）', () => {
-  const words = (entries: Entry[], notes: ReturnType<typeof note>[]) =>
-    checkedWords({ entries, notes } as unknown as Parameters<typeof checkedWords>[0], new Date(2026, 11, 30));
-  expect(words([entry('甲')], [note('甲', '水温', ['2026-12-20'])])).toBe('12月20日查证');
-  expect(words([entry('甲')], [note('甲', '水温')])).toBe('未查证');
-  expect(words([entry('甲', '大体可信')], [note('甲', '水温')])).toBeNull();
-  expect(words([entry('甲'), entry('乙', '大体可信')], [note('甲', '水温')])).toBeNull();
-  expect(words([entry('甲')], [])).toBeNull();
+test('叶子那一排末尾写哪天查证的；没翻过网页的什么都不写（防：现在不上网查，每一条都写着「未查证」，像是哪里没做完）', () => {
+  const words = (...notes: ReturnType<typeof note>[]) => checkedWords({ notes } as unknown as Parameters<typeof checkedWords>[0], new Date(2026, 11, 30));
+  expect(words(note('甲', '水温', ['2026-12-20']), note('甲', '水温'))).toBe('12月20日查证');
+  expect(words(note('甲', '水温'))).toBeNull();
+  expect(words()).toBeNull();
 });
