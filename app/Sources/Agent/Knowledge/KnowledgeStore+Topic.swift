@@ -76,7 +76,7 @@ extension KnowledgeStore {
         return found.isEmpty ? nil : order.compactMap { found[$0] }
     }
 
-    /// 几处来源：转述的算他转的那一位，别的算作者；没写是谁的网页，一条算一处
+    /// 几处来源：转述的算他转的那一位，别的算作者；没写是谁的，一条算一处
     static func voices(_ claims: [Knowledge.Claim], _ items: [Int64: Knowledge.Item]) -> Int {
         let authors = Dictionary(items.values.map { ($0.key, $0.author) }, uniquingKeysWith: { a, _ in a })
         return Set(claims.flatMap(\.supports).map { voice($0.from, $0.who, author: authors[$0.item] ?? "", item: $0.item) }).count
@@ -84,8 +84,8 @@ extension KnowledgeStore {
 
     /// 算谁说的：两处写出来一样，就算一个来源
     static func voice(_ from: Knowledge.Origin?, _ who: String?, author: String, item: String) -> String {
-        let name = ((from == .relayed ? who : nil) ?? author).lowercased().filter { $0.isLetter || $0.isNumber }
-        return name.isEmpty ? item : name
+        let who = (from == .relayed ? who : nil) ?? author, name = Speaker.name(who).lowercased().filter { $0.isLetter || $0.isNumber }
+        return name.isEmpty || Speaker.isUnknown(who) ? item : name
     }
 
     /// 并进别处的跟过去；拿掉了、没有这个号是 nil

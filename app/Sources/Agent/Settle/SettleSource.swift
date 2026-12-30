@@ -37,6 +37,9 @@ struct SettleSource: Sendable, Equatable {
         return name.isEmpty ? nil : name
     }
 
+    /// 转的是「网友」「有人」这种，没写是谁的：说不定和别的几处是同一个人，拿它证明不了又有一个人这么说
+    var isHearsay: Bool { from == .relayed && who.map(Speaker.isUnknown) == true }
+
     /// 自己夸自己的不算数
     var fair: Bool { stake?.isEmpty ?? true }
 

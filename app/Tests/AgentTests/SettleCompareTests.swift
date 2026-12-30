@@ -191,6 +191,17 @@ import Testing
         #expect(try await Self.compare(claim, "记号：单一来源").verdict == nil)
     }
 
+    @Test("两处转述的是同一个人，或者有一处没写是谁：标成已证实也不收；转述的是两个人的收") func retold() async throws {
+        let agreed = "记号：已证实\n为什么：两处都这么说"
+        for (first, second, mark) in [("老周", "老周（评论里）", nil), ("老周", "有人", nil), ("网友", "一位用户", nil), ("老周", "小米", .confirmed)]
+            as [(String, String, Knowledge.Mark?)] {
+            var claim = Self.claim(.old("s9"), mark: .single)
+            claim.supports.append(Self.amu)
+            for (index, who) in [first, second].enumerated() { (claim.supports[index].from, claim.supports[index].who) = (.relayed, who) }
+            #expect(try await Self.compare(claim, agreed, agreed).verdict?.mark == mark, "\(first) \(second)")
+        }
+    }
+
     @Test("其中一个人在卖别的东西：他量的数照样算一处，页上不再写着只有一个人说；两个都是卖家的不算") func seller() async throws {
         var claim = Self.claim(.old("s9"), mark: .single), agreed = "记号：已证实\n为什么：小林和阿木各自量过，数对得上"
         claim.supports.append(Self.amu)

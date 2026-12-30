@@ -169,7 +169,14 @@ struct StudyCheck {
             return nil
         }
         (one.since, one.until) = (Self.day(one.since), Self.day(one.until))
+        callNames(what, [one.text] + one.spots.map(\.short))
         return one
+    }
+
+    /// 拿「作者」「我」当说话的人的：退回去换成名字。换不成的照收
+    private mutating func callNames(_ what: String, _ texts: [String]) {
+        guard round == .read, let found = texts.lazy.compactMap(Speaker.faceless).first else { return }
+        troubles.append("\(what)写着「\(found)」，离开这一份就看不出是谁：换成名字，原文没写是谁的，写「没写是谁」")
     }
 
     private static func lost(_ text: String, _ why: String) -> String { "「\(KnowledgeWording.head(of: text))」：\(why)" }
@@ -201,6 +208,7 @@ struct StudyCheck {
         }
         one.from = Self.day(one.from)
         one.spots = one.spots.filter { isPage($0.page) }.map { tidy($0, basics: false) }
+        if how == .changed { callNames("\(one.id) 改成的那句", [one.text] + one.spots.map(\.short)) }
         return one
     }
 
