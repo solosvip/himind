@@ -148,12 +148,28 @@ for size in 760x900 520x800; do
   expect "窗口 ${size%x*} 宽：题目写全，下面的小名字照样写着（防：右边空着却截成「…」；看不出它底下还有几页）" "$narrow === '水温多少合适,浅烘怎么冲,几个例子' || $narrow"
   ab screenshot "$shots/知识库-分支-归在下面的-${size%x*}.png" >/dev/null 2>&1
 done
+# 再窄一点，一行写不下九个字
+ab set viewport 700 900 >/dev/null
+expect "窗口 700 宽：题目一行放不下的折成两行写全，不压着下一行（防：截成「…」，看不出讲的是什么）" "(() => {
+  const titles = [...document.querySelectorAll('.kt-limb .kt-row:not(.kt-more) b')];
+  const cut = titles.filter((one) => one.scrollWidth > one.clientWidth || one.scrollHeight > one.clientHeight + 1);
+  const all = [...document.querySelectorAll('.kt-limb .kt-row')].map((one) => one.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+  const near = all.slice(1).filter((one, i) => one.top < all[i].bottom + 4);
+  return (!cut.length && !near.length && titles.some((one) => one.clientHeight > 40)) || JSON.stringify([cut.map((one) => one.textContent), near.length]); })()"
+ab screenshot "$shots/知识库-分支-归在下面的-700.png" >/dev/null 2>&1
 ab set viewport 1440 900 >/dev/null
 expect "（又是宽窗口）" "$row.getBoundingClientRect().left > 700"
 ab eval "document.querySelector('.kt-limb .kt-scroll').style.width = '640px'" >/dev/null
 expect "放不下的那个小名字整个不写，键盘也不去（防：按 Tab 停在看不见的一个上）" "[...$row.querySelectorAll('.kt-row-below > button')].map((one) => one.inert).join() === 'false,false,true'"
 ab eval "document.querySelector('.kt-limb .kt-scroll').style.width = ''" >/dev/null
 expect "拉宽了又写出来" "![...$row.querySelectorAll('.kt-row-below > button')].some((one) => one.inert)"
+ab eval "[...$row.querySelectorAll('.kt-row-below > button')][1]
+  .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 900, clientY: 300 }))" >/dev/null
+ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) [role^=menuitem]')" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.menu:not([data-leaving]) [role^=menuitem]')].find((one) => one.textContent.includes('改名')).click()" >/dev/null
+expect "小名字上点右键：出来的是它自己的菜单（防：改名改到上面那一页头上）" "document.querySelector('$open_panel .name-panel input')?.value.includes('浅烘怎么冲')"
+ab press Escape >/dev/null
+expect "（框收掉了）" "!document.querySelector('$open_panel')"
 ab eval "[...$row.querySelectorAll('.kt-row-below > button')][0].click()" >/dev/null
 expect "点小名字：直接进那一页，工具栏写着它归在谁下面（防：点了进的是上面那一页）" "$steps === '知识树 › 咖啡 › 冲煮 › 手冲 › 手冲发酸怎么调' && !document.querySelector('.kb-walk')"
 ab eval "document.querySelector('.tp-facts .tp-links button').click()" >/dev/null

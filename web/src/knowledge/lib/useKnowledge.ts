@@ -1,7 +1,7 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
 import type {
-  Changed, Directions, Entry, IdeaState, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Original, Result, Topic, TreeNode, WindowShell,
+  Changed, Directions, Entry, EntryRow, IdeaState, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Original, Result, Topic, TreeNode, WindowShell,
 } from '../../bridge';
 import { pangu } from '../../shared';
 import { createAsk, type Ask, type Asked } from './asked';
@@ -169,13 +169,14 @@ export function useEntryDirection(shell: WindowShell, id: string | undefined): s
   return held?.phase === 'ready' ? held.value.direction.id : undefined;
 }
 
-/** 同一个方向里排在它前面、后面的那一条（↑↓ 换着看），照列表要过的那些算；它刚离开那张列表的，照离开以前的 */
-export function neighbours(shell: WindowShell, direction: string, id: string): Beside {
+/** 同一个方向里排在它前面、后面的那一条（↑↓ 换着看），照列表要过的那些算；它刚离开那张列表的，照离开以前的。
+    shows：列表上正挑着看哪些，只在这些里换；它自己不在里面（刚取消了星）也从它原来的地方接着走 */
+export function neighbours(shell: WindowShell, direction: string, id: string, shows: (row: EntryRow) => boolean): Beside {
   const { lists, beside } = heldOf(shell);
   for (const [key, pages] of lists) {
     const list = key.startsWith(`${direction} `) ? pages.get() : undefined;
     if (list?.phase !== 'ready') continue;
-    const rows = list.value.sections.flatMap((section) => section.rows);
+    const rows = list.value.sections.flatMap((section) => section.rows).filter((row) => row.id === id || shows(row));
     const at = rows.findIndex((row) => row.id === id);
     if (at < 0) continue;
     const found = { prev: rows[at - 1]?.id, next: rows[at + 1]?.id };

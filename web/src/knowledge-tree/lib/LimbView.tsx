@@ -5,6 +5,7 @@ import { useBarSeat } from '../../assistant';
 import type { KnowledgeBranch, Ref } from '../../bridge';
 import { Icon } from '../../icons';
 import { navBeforeChange } from '../../nav';
+import { Words } from '../../parts';
 import { fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
 import { layLimb, type LimbName, type LimbRow } from './limb';
@@ -56,7 +57,7 @@ function GroupName({ name: { node, count, left, y }, onOpen, onMenu }: Acts & { 
 }
 
 /** 归在它下面的几页：一排小名字。放不下的整个不写，键盘也不走到那儿去 */
-function Below({ pages, onOpen }: Pick<Acts, 'onOpen'> & { pages: LimbTopic['below'] }) {
+function Below({ pages, onOpen, onMenu }: Acts & { pages: LimbTopic['below'] }) {
   const ref = useRef<HTMLSpanElement>(null);
   // 每回画完都看一遍：窗口拉宽拉窄，放得下几个跟着变
   useLayoutEffect(() => {
@@ -71,6 +72,7 @@ function Below({ pages, onOpen }: Pick<Acts, 'onOpen'> & { pages: LimbTopic['bel
           type="button"
           className="part-focus"
           onClick={(event) => (event.stopPropagation(), onOpen({ kind: 'topic', id: one.id }))}
+          onContextMenu={(event) => (event.stopPropagation(), onMenu(one, event))}
         >
           <span data-walk={one.id}>{one.short ?? one.name}</span>
         </button>
@@ -105,7 +107,9 @@ function Row({ row, left, reach, onOpen, onMenu }: Acts & { row: LimbRow; left: 
     >
       <button type="button" className="kt-row-open part-focus">
         <span className="kt-row-text">
-          <b data-walk={topic.id}>{topic.name}</b>
+          <b data-walk={topic.id}>
+            <Words text={topic.name} />
+          </b>
           {topic.line && <i>{topic.line}</i>}
         </span>
         <span className="kt-row-count">
@@ -115,7 +119,7 @@ function Row({ row, left, reach, onOpen, onMenu }: Acts & { row: LimbRow; left: 
           {topic.doubts > 0 && <span data-wrong>{`说不准 ${topic.doubts}`}</span>}
         </span>
       </button>
-      {topic.below.length > 0 && <Below pages={topic.below} onOpen={onOpen} />}
+      {topic.below.length > 0 && <Below pages={topic.below} onOpen={onOpen} onMenu={onMenu} />}
     </div>
   );
 }

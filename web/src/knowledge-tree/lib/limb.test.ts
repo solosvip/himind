@@ -150,6 +150,18 @@ describe('一层那一页', () => {
     expect(new Set(steps({ width: 700, height: 760 })).size).toBe(1);
   });
 
+  it('窄窗口里题目一行放不下的那一行高出一行字，放得下的、宽窗口都不变（防：题目截成「…」；折成两行压着下一行）', () => {
+    const one = page(3, []), group = one.groups[0]!;
+    const rows = group.rows.map((topic, i) => ({ ...topic, name: i === 1 ? '编出来的一个很长的题目怎么办' : '短题目' }));
+    const steps = (width: number) => {
+      const ys = lay({ ...one, groups: [{ ...group, rows }] }, { width, height: 760 }).rows.map((row) => row.y);
+      return ys.slice(1).map((y, i) => y - ys[i]!);
+    };
+    // 行高算在各行中间：高出来的 27 上下各分一半
+    expect(steps(464).map((step) => step.toFixed(1))).toEqual(['89.5', '89.5']);
+    expect(steps(1100).map((step) => step.toFixed(1))).toEqual(['76.0', '76.0']);
+  });
+
   it('列出来的下面还归着几个时，「还有 N 个」那一股不把它们的收藏全算上（防：两个主题的那一股比四个的还粗）', () => {
     const full = page(0, [6]), group = full.groups[0]!;
     const rows = group.rows.map((one) => ({ ...one, below: ['一', '二'].map((name) => ({ id: `${one.id}${name}`, name, short: null })) }));

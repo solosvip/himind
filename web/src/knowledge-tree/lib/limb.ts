@@ -24,9 +24,10 @@ const NAME_CLEAR = { wide: 100, narrow: 48 };
 const NARROW = 760;
 /** 页面最矮按这么高排 */
 const LOWEST = 360;
-/** 组名、它后面那个数的字号（样式里同一档） */
+/** 组名、它后面那个数的字号；一行题目的字号、行高，它右边空出来的（样式里同一档） */
 const NAME_SIZE = 18;
 const COUNT_SIZE = 12;
+const TITLE = { size: 19, line: 27, right: 24 };
 /** 窄窗口里，最靠右的叶子到字留多少 */
 const CLEAR = 28;
 
@@ -147,8 +148,13 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
   const step = scale < 1 ? 15 : 19;
   const groups = groupsOf(page);
   const count = groups.reduce((sum, group) => sum + group.rows.length, 0);
-  // 题目、一句话、小名字三样都有的才加高；窄了不写一句话，也不用
-  const more = ({ topic }: Draft) => (width > NARROW && topic?.line && topic.below.length ? BELOW : 0);
+  // 字从哪开始：宽的照最多几片叶子留，每一页都在同一条竖线上；窄的照这一页真有几片，省下的给题目
+  const ends = (draft: Draft) => leavesOf(draft, '', faceX, step, 0, since).map((leaf) => leaf.x + leaf.radius);
+  const tip = Math.max(faceX, ...groups.flatMap((group) => group.rows.flatMap(ends)));
+  const textLeft = Math.min(faceX + MOST_LEAVES * step + 10, width > NARROW ? Infinity : Math.round(tip) + CLEAR);
+  // 宽的：题目、一句话、小名字三样都有的加高。窄的不写一句话：题目一行放不下、折成两行的加高
+  const folds = (name: string) => measure(name, TITLE.size, true) > width - TITLE.right - textLeft;
+  const more = ({ topic }: Draft) => (width > NARROW ? (topic?.line && topic.below.length ? BELOW : 0) : topic && folds(topic.name) ? TITLE.line : 0);
   const room = GAP * Math.max(0, groups.length - 1) + groups.reduce((sum, group) => sum + group.rows.reduce((some, row) => some + more(row), 0), 0);
   const rowHeight = clamp((h - TOP - FOOT - room) / Math.max(1, count), ROW.low, ROW.high);
   const height = Math.max(h, TOP + rowHeight * count + room + FOOT);
@@ -256,8 +262,5 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
   }
 
   const rows = placed.flatMap((one) => one.rows.map((row) => row.row));
-  // 字从哪开始：宽的照最多几片叶子留，每一页都在同一条竖线上；窄的照这一页真有几片，省下的给名字
-  const tip = Math.max(...rows.flatMap((row) => row.leaves.map((leaf) => leaf.x + leaf.radius)), faceX);
-  const textLeft = Math.min(faceX + MOST_LEAVES * step + 10, width > NARROW ? Infinity : Math.round(tip) + CLEAR);
   return { width, height, faceX, textLeft, rows, names, strands, per };
 }
