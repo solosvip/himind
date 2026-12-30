@@ -81,6 +81,7 @@ extension Library {
         try database.setSetting(Self.settleStopped, why ?? "")
         // 每一件上都写着：说一件的名字，窗口就把整串重取一回
         if let job = try database.extracts.listed().first { changes.recordKnowledge([job.name]) }
+        if try studySince() != nil { studySaid() }
     }
 
     // MARK: - 做完一件
@@ -100,6 +101,7 @@ extension Library {
 
     /// 做到一件、做完一件：跟窗口说一声
     func settleStepped(_ what: String) throws {
+        if studied(what) != nil { return studySaid() }
         if let job = try settleJob(what) { changes.recordKnowledge([job.name]) }
     }
 

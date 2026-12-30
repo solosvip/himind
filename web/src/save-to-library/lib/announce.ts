@@ -4,6 +4,7 @@ import type { ExtractJob, WindowShell } from '../../bridge';
 import { jobsOf } from '../../knowledge';
 import { showToast } from '../../parts';
 import { createBatches } from './batches';
+import { createHeld } from './held';
 import { announcement, batchSaid, justFinished, type Announcement } from './progress';
 import { openProgress } from './saveStore';
 import { unsee } from './seen';
@@ -48,9 +49,20 @@ export function useAnnounceDone(shell: WindowShell, openTopic: (id: string) => v
     look();
     // himind 自己读了一条收藏、写进了知识树
     const studied = createStudied(shell, (text, topic) => say({ text, topic, failed: false }));
+    // 一次存入太多，等着确认读不读
+    const decide = async (action: 'start' | 'skip') => {
+      const done = await shell.study.act({ action });
+      if (!done.ok) showToast(done.reason === 'offline' ? '无法连接后台，操作未完成' : done.message, { icon: 'alert' });
+    };
+    const held = createHeld(shell, (count) =>
+      showToast(`新存入 ${count} 条，是否读取`, {
+        icon: null,
+        actions: [{ label: '不读取', onClick: () => void decide('skip') }, { label: '开始读取', onClick: () => void decide('start') }],
+      }));
     return () => {
       leave();
       studied();
+      held();
     };
   }, [shell]);
 }

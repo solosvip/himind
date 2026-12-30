@@ -269,7 +269,7 @@ struct AgentService: Sendable {
             let settings = SettingsRoutes(library: library, downloads: downloads, storage: storage, bundledPlugin: bundledPlugin)
             let marks = MarkRoutes(library: library)
             let categories = CategoryRoutes(library: library)
-            let knowledge = KnowledgeRoutes(library: library, finder: knowledgeFinder)
+            let knowledge = KnowledgeRoutes(library: library, finder: knowledgeFinder, settler: settler)
             let knowledgeFind = KnowledgeFindRoutes(finder: knowledgeFinder)
             let extracts = ExtractRoutes(desk: desk, trials: ExtractTrials(library: library, models: ai))
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
@@ -321,7 +321,7 @@ struct AgentService: Sendable {
                 if MarkAPI.paths.contains(request.path) { return await marks.handle(request) }
                 if CategoryAPI.paths.contains(request.path) { return await categories.handle(request) }
                 if request.path == KnowledgeAPI.find { return await knowledgeFind.handle(request) }
-                if KnowledgeAPI.paths.contains(request.path) || request.path == KnowledgeAPI.study { return await knowledge.handle(request) }
+                if KnowledgeAPI.paths.contains(request.path) { return await knowledge.handle(request) }
                 if KnowledgeAPI.extracts.contains(request.path) { return await extracts.handle(request) }
                 if TrashAPI.paths.contains(request.path) { return await trash.handle(request) }
                 if AuthorAPI.paths.contains(request.path) { return await authors.handle(request) }

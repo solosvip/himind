@@ -26,6 +26,8 @@ actor Settler {
         var retries: [TimeInterval] = [3600, 86400]
         /// 读不出密钥时隔多久再试
         var keyless: TimeInterval = 600
+        /// 刚存进来的歇多久再自己读
+        var calm: TimeInterval = Library.studyCalm
     }
 
     /// 窗口要写在进度上的
@@ -82,6 +84,8 @@ actor Settler {
     private var shelved: [String: Date] = [:]
     /// 归着的时候知识树动过，各重来了几回
     private var moved: [String: Int] = [:]
+    /// 上回跟窗口说的：等着自己读的几条、停住等用户点头的几条
+    private var line: [Int] = []
 
     init(library: Library, models: AIModelBook, web: WebQuotes, near: @escaping @Sendable (String) async -> [SemanticSearch.Near],
          finder: KnowledgeFinder, pictures: any PictureReading = PictureReader(), online: Bool, pace: Pace = Pace()) {
@@ -200,7 +204,8 @@ actor Settler {
     private func pickStudy() async throws -> Pick {
         if let topic = wanted.first { return .work(.top(topic)) }
         let again: Date?
-        switch try await library.nextToStudy() {
+        try await sayLine()
+        switch try await library.nextToStudy(calm: pace.calm) {
         case .ready(let one): return .work(.study(one))
         case .none(let next): again = next
         }
@@ -219,6 +224,14 @@ actor Settler {
             if waits { later.append(pace.rest - edited) }
         }
         return .rest(later.min().map { max($0, 1) })
+    }
+
+    /// 又存进来几条、一次进来太多停住了：跟窗口说一声
+    private func sayLine() async throws {
+        let now = try await library.studyLine()
+        guard now != line else { return }
+        line = now
+        await library.studySaid()
     }
 
     private func carry(_ work: Work, _ asker: any AIAsker, _ chosen: [String?]) async throws {

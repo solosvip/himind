@@ -1,0 +1,7 @@
+/* 「读取以前的收藏」：来源、分类各一列，一行一个勾；数字靠右对齐。勾那几行往两边伸出自己的内边距，勾选框对齐窗口标题 */
+.study-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-32); }
+.study-pick > div { display: flex; flex-direction: column; gap: var(--sp-2); margin-inline: calc(-1 * var(--sp-8)); }
+.study-line > .icon { display: flex; flex: none; justify-content: center; width: var(--lead-w); color: var(--c-icon); }
+.study-line-name { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.study-line-count { flex: none; font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.study-line[data-under] { padding-left: calc(var(--sp-8) + var(--sp-24)); }

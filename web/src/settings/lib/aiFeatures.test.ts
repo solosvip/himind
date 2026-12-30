@@ -15,7 +15,7 @@ describe('功能分配里列哪几样', () => {
     };
     const desc = (key: string, id: string, more: AIModels['uses'] = {}) =>
       chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { ...more, [key]: id } });
-    for (const id of ['claude', 'm1']) expect(desc('knowledgeSettle', id)).toBe('将提取的内容归入知识树，核对后写成正文');
+    for (const id of ['claude', 'm1']) expect(desc('knowledgeSettle', id)).toBe('将收藏中的说法核对后写进知识树');
     expect(desc('knowledgeSplit', 'm1')).toBe('按拆解方向，从收藏中提取内容');
     expect(desc('quickDecide', 'm1')).toContain('准确度不如专门的决策模型');
     expect(desc('quickDecide', 'm2')).toBe('新收藏自动归类，有把握的才放进分类');

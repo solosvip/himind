@@ -1,7 +1,7 @@
 {
   "_说明": "「拆」的接口（/v1/knowledge/extract…）问的答的。内容全是编的",
   "plan": [
-    { "checked": ["d0000000001"], "thinking": true },
+    { "checked": ["d0000000001"], "thinking": true, "unread": 2 },
     {
       "checked": ["d0000000001", "d0000000002"],
       "why": "讲了能照做的步骤",

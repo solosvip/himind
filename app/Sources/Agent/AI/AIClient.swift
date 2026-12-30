@@ -107,6 +107,19 @@ struct AIClient: Sendable {
         var cost: Int64?
         /// 上网查过的：搜了哪些词、打开了哪些网址。这一问没有上网的工具是 nil
         var looked: Looked?
+        /// 用的是订阅里的额度，它说了用掉多少；别的是 nil
+        var plan: Plan?
+
+        /// 没有真收钱，照接口价折合多少（一美元的百万分之几）；这一周的额度用到几成（0～1）、什么时候重新算
+        struct Plan: Sendable, Equatable {
+            struct Week: Sendable, Equatable {
+                var used: Double
+                var resets: Date
+            }
+
+            var worth: Int64?
+            var week: Week?
+        }
 
         struct Looked: Sendable, Equatable {
             var searched: [String] = []

@@ -206,13 +206,21 @@ no_page_errors "存到知识库：进度和结果"
 # 开着「每存一条，自己读一遍」
 open_save '&kbstudy=1'
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
-expect "开着自动读：小窗里不列「长到知识树」，别的几个照列（防：自己会读的还要用户挑，花两回钱）" \
-  "$K.title() === '存到知识库' && $K.checks().length === 4 && !$K.checks().some((one) => one.includes('长到知识树')) && $K.checked() === '提示词'"
+expect "开着自动读：小窗里不列「长到知识树」，没读过的多一行「读进知识树」，先勾着（防：自己会读的还要用户挑，花两回钱）" \
+  "$K.title() === '存到知识库' && $K.checks().length === 5 && !$K.checks().some((one) => one.includes('长到知识树')) && $K.checked() === '读进知识树,提示词'"
+snap save-read-1440
+ab eval "$S.\$\$('.sheet .save-row')[1].click()" >/dev/null
+expect "一个方向都不拆，只读也能开始" "$K.checked() === '读进知识树' && !$K.start().disabled"
+ab eval "$K.start().click()" >/dev/null
+expect "开始：只叫后台读这一条，没有拆（防：没勾的方向也花了钱）" "$K.toasts().join() === '已开始读取' && $K.fake().started.length === 0 \
+  && window.__fakeShell.study.acts.map((one) => one.action + one.keys?.length).join() === 'read1' || $K.toasts().join()"
+ab eval "$S.hit('KeyL', 'l')" >/dev/null
+expect "读过的再开：没有这一行了" "$K.title() === '存到知识库' && $K.checks().length === 4"
 ab eval "$K.esc()" >/dev/null
 ab eval "window.__fakeShell.kbChanged(['n0000000301'])" >/dev/null
 ab eval "window.__fakeShell.kbChanged(['n0000000301', 'r8000000002'])" >/dev/null
 expect "读完一条写进了三页：右下角说一句写到了哪，什么都没点过（防：自己写了东西，用户不知道）" \
-  "$K.toasts().join() === '已补充到「手冲发酸怎么调」等 3 页'"
+  "$K.toasts().at(-1) === '已补充到「手冲发酸怎么调」等 3 页'"
 snap save-studied-1440
 ab eval "$K.toastAct('已补充到', '查看')" >/dev/null
 expect "「查看」：打开头一页" "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调'"

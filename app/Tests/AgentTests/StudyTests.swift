@@ -28,10 +28,11 @@ import Testing
         var settler: Settler { agent.agent.settler }
     }
 
-    /// 新的资料库里先有一根主干「咖啡」，开着「每存一条，自己读一遍」。rest 是用户改完多久才接着写
-    static func start(_ model: Model = Model(facts, pages: pages), on: Bool = true, settles: Bool = true, rest: TimeInterval = 0) async throws -> Run {
+    /// 新的资料库里先有一根主干「咖啡」，开着「每存一条，自己读一遍」。rest 是用户改完多久才接着写，calm 是刚存的歇多久再读
+    static func start(_ model: Model = Model(facts, pages: pages), on: Bool = true, settles: Bool = true, rest: TimeInterval = 0,
+                      calm: TimeInterval = 0) async throws -> Run {
         let clock = TestClock()
-        let agent = try await TestAgent.start(clock: clock, localAskers: { id, _ in id == "fake0" ? model : nil }, settlePace: .init(rest: rest))
+        let agent = try await TestAgent.start(clock: clock, localAskers: { id, _ in id == "fake0" ? model : nil }, settlePace: .init(rest: rest, calm: calm))
         let run = Run(agent: agent, model: model, clock: clock)
         for feature in settles ? ["knowledgeSplit", "knowledgeSettle"] : ["knowledgeSplit"] { try await use(run, feature, "fake0") }
         _ = try await run.library.withKnowledge { try $0.change(.init(op: .create, kind: .trunk, name: "咖啡"), at: clock.date).reply }
@@ -45,8 +46,21 @@ import Testing
     }
 
     static func turn(_ run: Run, _ on: Bool) async throws {
-        let reply = try await run.agent.post(KnowledgeAPI.study, .object(["on": .bool(on)]), origin: nil)
-        #expect(reply.status == 200 && reply.body["on"] == .bool(on), "\(reply.body)")
+        let state = try await act(run, .init(action: on ? .on : .off))
+        #expect(state.on == on, "\(state)")
+    }
+
+    /// 窗口点的那几样；回点完以后的样子
+    @discardableResult
+    static func act(_ run: Run, _ act: Knowledge.StudyAct) async throws -> Knowledge.StudyState {
+        let asked = try JSONDecoder().decode(JSONValue.self, from: WindowAPI.encoder.encode(act))
+        let reply = try await run.agent.post(KnowledgeAPI.study, asked, origin: nil)
+        #expect(reply.status == 200, "\(reply.body)")
+        return try WindowAPI.decoder.decode(Knowledge.StudyState.self, from: reply.data)
+    }
+
+    static func state(_ run: Run) async throws -> Knowledge.StudyState {
+        try WindowAPI.decoder.decode(Knowledge.StudyState.self, from: try await run.agent.get(KnowledgeAPI.study).data)
     }
 
     /// 存一条，等它读完

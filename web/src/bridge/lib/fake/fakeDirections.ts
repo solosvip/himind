@@ -6,6 +6,7 @@ import { countOf, ideaCounts } from './fakeLibrary';
 import { DIRECTIONS, GROUPS } from './fakeLibraryWords';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_DIRECTIONS_PATH } from '../knowledge/api';
 import { EXTRACT_TRY_PATH } from '../knowledge/extractApi';
+import { fakeStudy } from './fakeStudy';
 import { later } from './pace';
 
 interface Held {
@@ -58,7 +59,8 @@ const splitWords = (text: string) => text.split(/[、\n]/).map((word) => word.tr
 const no = (status: number, error: string): FakeReply => ({ status, body: { error } });
 const done = (id?: string): FakeReply => ({ status: 200, body: { turn: 't0000000001', topics: [], ...(id ? { id } : {}) } });
 
-export function fakeDirections() {
+export function fakeDirections(push: (ids: string[]) => void) {
+  const study = fakeStudy(push);
   const [onTree] = DIRECTIONS;
   let list: Held[] = DIRECTIONS.map((d) => ({
     id: d.id, name: d.name, icon: d.icon, when: WROTE[d.id]?.when ?? '', ...(WROTE[d.id]?.whenNot ? { when_not: WROTE[d.id]!.whenNot } : {}), use: d.use,
@@ -144,7 +146,10 @@ export function fakeDirections() {
   });
 
   return {
+    study: study.controls,
     answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
+      const read = study.answer(method, path, query, raw);
+      if (read) return read;
       if (path === KNOWLEDGE_DIRECTIONS_PATH && method === 'GET') {
         const none = { unwritten: 0, written: 0, passed: 0 };
         const grows = (d: Held) => d.id === onTree!.id && d.settles;
@@ -155,8 +160,7 @@ export function fakeDirections() {
           ...(d.builtin && d.body !== WROTE[d.id]!.body ? { edited: true } : {}),
           ...(d.use === 'pick' ? { ideas: d.builtin ? ideaCounts() : none } : {}),
         }));
-        const studies = new URLSearchParams(globalThis.location?.search ?? '').has('kbstudy') ? { studies: true } : {};
-        return { status: 200, body: { directions: marked, words, ...studies } };
+        return { status: 200, body: { directions: marked, words, ...(study.controls.on ? { studies: true } : {}) } };
       }
       if (path === KNOWLEDGE_CHANGE_PATH && method === 'POST') return apply(JSON.parse(raw || '{}') as Change);
       if (path !== EXTRACT_TRY_PATH) return null;

@@ -1,0 +1,166 @@
+{
+  "_说明": "自己读收藏的接口（/v1/knowledge/study…）问的答的。钱的单位是美元：paid 是接口报的、真要付的，worth 是用订阅里的额度问的、照接口价折合多少。内容全是编的",
+  "states": [
+    {
+      "on": false,
+      "offered": true,
+      "today": 0,
+      "waiting": 0,
+      "filling": 0,
+      "held": 0,
+      "failed": 0,
+      "older": 420,
+      "month": {
+        "items": 0
+      }
+    },
+    {
+      "on": true,
+      "offered": true,
+      "today": 4,
+      "waiting": 2,
+      "filling": 0,
+      "held": 0,
+      "failed": 0,
+      "older": 420,
+      "month": {
+        "items": 38,
+        "money": {
+          "worth": 4.56
+        }
+      },
+      "each": {
+        "worth": 0.12
+      },
+      "week": {
+        "used": 0.37,
+        "resets": "2026-11-13T01:00:00Z"
+      }
+    },
+    {
+      "on": true,
+      "offered": true,
+      "today": 12,
+      "waiting": 61,
+      "filling": 60,
+      "held": 200,
+      "failed": 1,
+      "older": 310,
+      "month": {
+        "items": 96,
+        "money": {
+          "paid": 1.25
+        }
+      },
+      "each": {
+        "paid": 0.013
+      },
+      "paused": "模型繁忙，稍后自动继续",
+      "until": "2026-11-10T01:05:00Z"
+    },
+    {
+      "on": true,
+      "offered": true,
+      "today": 0,
+      "waiting": 3,
+      "filling": 0,
+      "held": 0,
+      "failed": 0,
+      "older": 0,
+      "month": {
+        "items": 5,
+        "money": {
+          "paid": 0.02,
+          "worth": 0.4
+        }
+      },
+      "each": {
+        "paid": 0.01,
+        "worth": 0.1
+      },
+      "stopped": "Claude Code 未登录或登录已过期，请在终端中运行 claude auth login"
+    }
+  ],
+  "older": [
+    {
+      "count": 420,
+      "sources": [
+        {
+          "id": "x",
+          "count": 300
+        },
+        {
+          "id": "xhs",
+          "count": 80
+        },
+        {
+          "id": "file",
+          "count": 40
+        }
+      ],
+      "categories": [
+        {
+          "id": 1,
+          "count": 120
+        },
+        {
+          "id": 3,
+          "count": 45
+        }
+      ],
+      "picked": {
+        "sources": [
+          "x"
+        ],
+        "categories": [
+          1
+        ]
+      }
+    },
+    {
+      "count": 0,
+      "sources": [],
+      "categories": []
+    }
+  ],
+  "acts": [
+    {
+      "action": "on"
+    },
+    {
+      "action": "off"
+    },
+    {
+      "action": "start"
+    },
+    {
+      "action": "skip"
+    },
+    {
+      "action": "fill"
+    },
+    {
+      "action": "fill",
+      "sources": [
+        "x"
+      ],
+      "categories": [
+        1,
+        3
+      ]
+    },
+    {
+      "action": "stop"
+    },
+    {
+      "action": "read",
+      "keys": [
+        "x/101",
+        "xhs/abc"
+      ]
+    },
+    {
+      "action": "retry"
+    }
+  ]
+}

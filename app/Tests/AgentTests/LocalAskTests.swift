@@ -82,6 +82,25 @@ import Testing
                 "防：上网时顺手把读写文件、跑命令也放开了：\(differs)")
     }
 
+    @Test("它报的折合多少钱、这一周的额度用到几成，跟着回话带回来；没报、报得离谱的当没有") func plan() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func result(_ cost: String) -> String {
+            #"{"type":"result","subtype":"success","is_error":false,"result":"好","num_turns":1,"total_cost_usd":\#(cost)}"#
+        }
+        func limit(_ used: String) -> String {
+            #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.5,"resetsAt":1796000000},"#
+                + #""seven_day":{"utilization":\#(used),"resetsAt":1796400000}}}}"#
+        }
+        let week = AIClient.Reply.Plan.Week(used: 0.25, resets: Date(timeIntervalSince1970: 1_796_400_000))
+        let cases: [([String], AIClient.Reply.Plan?)] = [([limit("0.25"), result("0.1234567")], .init(worth: 123_457, week: week)),
+                                                         ([limit("0.25"), result("null")], .init(week: week)), ([result("0.02")], .init(worth: 20_000)),
+                                                         ([limit("25"), result("1e30")], nil)]
+        for (index, (lines, expected)) in cases.enumerated() {
+            let fake = try FakeClaude(in: folder.appending(path: String(index)), reply: FakeClaude.lines(lines))
+            #expect(try await asker(fake).askLong(Self.messages, web: false).get() == .init(text: "好", plan: expected), "\(lines)")
+        }
+    }
+
     @Test("出错说成人话：没登录、订阅用量到上限（写恢复时间）、用密钥的额度用完、模型不存在、输入太长、网络断了、版本太旧、它自己报的、异常退出、没回内容")
     func failures() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -51,6 +51,7 @@ enum ClaudePrint {
         var started: Bool { stream.result.characters > 0 || stream.result.looked != .init() }
 
         var looked: AIClient.Reply.Looked? { web ? stream.result.looked : nil }
+        var plan: AIClient.Reply.Plan? { stream.result.plan }
 
         func finish(_ output: ProgramRun.Output) -> Result<String, AIClient.Failure> {
             let reply = stream.result
@@ -75,6 +76,8 @@ enum ClaudePrint {
         var tooLong = false
         /// 用它自带的工具搜过、打开过的
         var looked = AIClient.Reply.Looked()
+        /// 用掉多少订阅里的额度：它随口报的，没报就没有
+        var plan: AIClient.Reply.Plan?
         /// 这一句答完了（result 那一行来了）
         var ended = false
     }
@@ -122,10 +125,18 @@ enum ClaudePrint {
                 if info?["status"] as? String == "rejected", let seconds = info?["resetsAt"] as? Double {
                     heard.resetsAt = Date(timeIntervalSince1970: seconds)
                 }
+                let week = (info?["unifiedWindows"] as? [String: Any])?["seven_day"] as? [String: Any]
+                if let used = week?["utilization"] as? Double, (0...1).contains(used), let seconds = week?["resetsAt"] as? Double {
+                    heard.plan = .init(worth: heard.plan?.worth, week: .init(used: used, resets: Date(timeIntervalSince1970: seconds)))
+                }
                 return .nothing
             case "result":
                 let text = object["result"] as? String
                 heard.ended = true
+                // 不像个价钱的当没报（太大的数换成整数时后台会退出）
+                if let dollars = object["total_cost_usd"] as? Double, (0...1000).contains(dollars) {
+                    heard.plan = .init(worth: Int64((dollars * 1_000_000).rounded()), week: heard.plan?.week)
+                }
                 if object["is_error"] as? Bool == true {
                     heard.failed = true
                     heard.said = heard.said ?? text

@@ -39,9 +39,12 @@ public enum KnowledgeAPI {
     public static let extractHeard = "/v1/knowledge/extract/heard"
     /// 试跑：POST 开始、GET 看拆成什么样，什么都不存
     public static let extractTry = "/v1/knowledge/extract/try"
-    /// 每存一条自己读一遍，开没开：GET、POST {"on": true}（知识库第 15 张）。只有本机程序叫得到，外框不转
+    /// 每存一条自己读一遍：GET 开没开、读到哪了、花了多少，POST {"action": …} 开关、补读以前的（样例 study.json）
     public static let study = "/v1/knowledge/study"
+    /// ?sources=&categories= 以前收的、还没读过的有多少条，每个来源、分类各几条；挑几样用逗号隔开，不写是都要
+    public static let studyOlder = "/v1/knowledge/study/older"
     public static let extracts: Set<String> = [extract, extractPlan, extractCancel, extractRetry, extractHeard, extractTry]
 
-    public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, original, waiting, recent, change, find]
+    public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, original, waiting, recent, change, find, study,
+                                             studyOlder]
 }

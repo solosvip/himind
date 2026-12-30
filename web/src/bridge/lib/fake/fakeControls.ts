@@ -8,6 +8,7 @@ import type { Command, Outgoing, WireItem } from '../protocol';
 import type { FakeAIControls } from './fakeAI';
 import type { FakeBackupControls } from './fakeBackup';
 import type { FakeExtractControls } from './fakeExtract';
+import type { FakeStudyControls } from './fakeStudy';
 import type { FakeDetailBackupFiles } from './fakeDetailBackup';
 import type { FakeFilingControls } from './fakeFiling';
 import type { FakeLocalControls } from './fakeLocal';
@@ -126,6 +127,8 @@ export interface FakeShellControls {
   local: FakeLocalControls;
   /** 知识库的拆解（fakeExtract.ts） */
   extract: FakeExtractControls;
+  /** 自动读取（fakeStudy.ts） */
+  study: FakeStudyControls;
   /** 沉淀在后台把正开着的主题的段落重写了；回原来的字 */
   rewriteTopic(): Record<string, string>;
   /** 沉淀更新最后打开的那个主题，没做成 */

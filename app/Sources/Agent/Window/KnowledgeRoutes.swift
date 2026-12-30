@@ -6,6 +6,7 @@ import Shared
 struct KnowledgeRoutes: Sendable {
     let library: Library
     let finder: KnowledgeFinder
+    let settler: Settler
 
     /// 一页没说要几个时给多少、最多给多少
     private static let page = 50, most = 200
@@ -18,13 +19,16 @@ struct KnowledgeRoutes: Sendable {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
         do {
             switch (request.method, request.path) {
-            case ("GET", KnowledgeAPI.study): return .json(.object(["on": .bool(try await library.studySince() != nil)]))
+            case ("GET", KnowledgeAPI.study): return try await study()
             case ("POST", KnowledgeAPI.study):
-                guard case .bool(let on)? = try RequestBody.fields(request.body, known: ["on"])["on"] else {
-                    throw Rejection(status: 400, message: "要带上 on")
+                _ = try RequestBody.fields(request.body, known: ["action", "sources", "categories", "keys"])
+                guard let act = try? WindowAPI.decoder.decode(Knowledge.StudyAct.self, from: request.body) else {
+                    throw Rejection(status: 400, message: "读不懂要做什么")
                 }
-                try await library.setStudies(on)
-                return .json(.object(["on": .bool(on)]))
+                try await library.study(act)
+                // 停住的整队也接上：用户点的就是接着读
+                if ![.off, .stop, .skip].contains(act.action) { await settler.carryOn() }
+                return try await study()
             case ("GET", _): return try await read(request)
             case ("POST", KnowledgeAPI.change):
                 _ = try RequestBody.fields(request.body, known: Self.changeFields)
@@ -41,6 +45,13 @@ struct KnowledgeRoutes: Sendable {
             AgentLog.write("\(request.method) \(request.path) 出错：\(error)")
             return .rejected("知识库出错了，详细信息已记录在后台日志中", status: 500)
         }
+    }
+
+    private func study() async throws -> Response {
+        var state = try await library.studyState()
+        let now = await settler.status
+        if state.on, state.stopped == nil { (state.paused, state.until) = (now.waits, now.until) }
+        return .encoded(state)
     }
 
     private func read(_ request: Request) async throws -> Response {
@@ -88,6 +99,13 @@ struct KnowledgeRoutes: Sendable {
             let (source, sourceId) = try key()
             return .encoded(try await library.knowledgeOriginal(source: source, sourceId: sourceId))
         case KnowledgeAPI.waiting: return .encoded(try await finder.waiting(offset: offset, limit: limit))
+        case KnowledgeAPI.studyOlder:
+            func list(_ name: String) -> [String] { (query[name] ?? "").split(separator: ",").map(String.init) }
+            let categories = try list("categories").map { one in
+                guard let id = Int64(one) else { throw Rejection(status: 400, message: "categories 要写分类的编号，逗号隔开") }
+                return id
+            }
+            return .encoded(try await library.studyOlder(list("sources"), categories))
         case KnowledgeAPI.recent: return .encoded(try await library.withKnowledge { try $0.recent(offset: offset, limit: limit) })
         default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
         }

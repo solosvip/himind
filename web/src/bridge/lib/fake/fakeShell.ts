@@ -139,8 +139,8 @@ export function fakeTransport(): Transport {
   const wechatVideos = fakeWechatVideo((id, file) => mediaFiles.oneState(id, file));
   const setItems = (items: WireItem[]) => void (controls.items = items);
   const kbChanged = (ids: string[] = []) => void (controls.online && deliver({ type: 'kb', ids }));
-  const extract = fakeExtract({ items: () => controls.items, push: kbChanged });
-  const directions = fakeDirections();
+  const extract = fakeExtract({ items: () => controls.items, push: kbChanged, unread: (keys) => directions.study.unread(keys) });
+  const directions = fakeDirections(kbChanged);
   const detailBackups = fakeDetailBackup({ items: () => controls.items, setItems, custom, tidy: () => backup.controls.tidy, changed });
   const mediaFiles = fakeMediaFiles(
     {
@@ -225,7 +225,7 @@ export function fakeTransport(): Transport {
     stars: stars.controls, higithub: higithub.controls, intros: intros.controls, prompts: prompts.controls, ...shown,
     backup: backup.controls,
     local: models.controls, kbChanged,
-    extract: extract.controls,
+    extract: extract.controls, study: directions.study,
     rewriteTopic: () => {
       const was = rewriteParagraphs();
       deliver({ type: 'kb', ids: [] });

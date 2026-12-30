@@ -37,7 +37,7 @@ struct TestAgent {
     /// 向量服务用假的（工具/全链路检查/假向量服务.py），闲 embeddingIdle 就退出；speechSources、speechIdle 是本地语音识别的那两样
     /// （视频转文字第 03 张，下载的检查给 FakeModelServer.startSpeech 的），语音识别服务用假的（工具/全链路检查/假语音识别服务.py）
     /// coverShot：网页的原版怎么拍成封面，默认当拍不出封面（不开窗口）；看截图封面的检查给假的
-    /// settleWeb：归进知识树查证时打开的网页，不写就打不开（不上网），查证的检查给 FakeWebsite 的；settlePace：隔多久再来，默认用户刚改过也不歇
+    /// settleWeb：归进知识树查证时打开的网页，不写就打不开（不上网），查证的检查给 FakeWebsite 的；settlePace：隔多久再来，默认用户刚改过、刚存进来也不歇
     /// bili：假的哔哩哔哩视频服务器和接口（FakeBiliServer）；biliPages、biliPace：手机发来的哔哩哔哩链接去哪问（FakeBiliPages）、歇多久；
     /// insPages、insPace：Instagram 的（FakeInsPages）
     /// translates：新的临时资料库开着「自动翻译」（待定第 274 张）。默认关着：选了翻译模型的检查各查各的，不多出几问来；translatePace 隔多久再来；
@@ -66,7 +66,7 @@ struct TestAgent {
                       bundledPlugin: String? = nil, youtubeTools: FakeYouTubeTools? = nil,
                       liveTrial: @escaping LivePages.Trial = { _, _ in nil },
                       coverShot: @escaping CoverShot.Take = { _ in .blank },
-                      settleWeb: WebQuotes? = nil, settleOnline: Bool = Settler.online, settlePace: Settler.Pace = .init(rest: 0),
+                      settleWeb: WebQuotes? = nil, settleOnline: Bool = Settler.online, settlePace: Settler.Pace = .init(rest: 0, calm: 0),
                       introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(pause: .milliseconds(5)),
                       shotPace: ShotFinder.Pace = .init(),
                       bili: FakeBiliServer? = nil, biliPages: PublicPages.Endpoints = .nobody,

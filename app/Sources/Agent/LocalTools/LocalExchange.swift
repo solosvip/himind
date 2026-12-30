@@ -17,10 +17,13 @@ protocol LocalExchange: Sendable {
     func finish(_ output: ProgramRun.Output) -> Result<String, AIClient.Failure>
     /// 开着上网的那一问，它搜过、打开过什么；没开的是 nil
     var looked: AIClient.Reply.Looked? { get }
+    /// 这一问用掉多少订阅里的额度；它不说的是 nil
+    var plan: AIClient.Reply.Plan? { get }
 }
 
 extension LocalExchange {
     var looked: AIClient.Reply.Looked? { nil }
+    var plan: AIClient.Reply.Plan? { nil }
 }
 
 enum LocalExchangeWords {
