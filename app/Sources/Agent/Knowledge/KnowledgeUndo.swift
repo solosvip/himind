@@ -97,15 +97,24 @@ final class KnowledgeUndo {
         added = try changes.filter { try $0.before == nil && turn.row($0.spot.table, key: $0.spot.key) != nil }.map(\.spot)
         let perches = try perches()
         try own()
+        // 退的是一次「退回」：它删掉的几处树上的先放回来，别的才有地方退。上一层还没回来的不抢先：现在放，会挂到更上面去
+        let nested = nesting(changes.compactMap { $0.after == nil && $0.spot.table == .nodes ? $0.before : nil })
+        let gone = Self.sorted(changes.filter { $0.after == nil }, by: { Self.order($0.spot.table, $0.before ?? [:]) * 100 + (nested[$0.spot.key[0]] ?? 0) })
+        var early: Set<Spot> = []
+        for change in gone where change.spot.table == .nodes {
+            guard let before = change.before, try turn.row(.nodes, key: change.spot.key) == nil,
+                  try before["parent"]?.text.map({ try home(of: $0) == $0 }) ?? true else { continue }
+            try bringBack(change.spot, before)
+            early.insert(change.spot)
+        }
         // 改了的退回去：先树上面几层，再里面的。条目里的几句放最后，照树上剩下什么定
         let late: Set<KnowledgeTable> = [.sources, .sayings]
         for change in try Self.sorted(changes.filter { !late.contains($0.spot.table) }, by: level) {
             if let before = change.before, let after = change.after { try revert(change.spot, before, after) }
         }
         try stayUp(perches)
-        let nested = nesting(changes.compactMap { $0.after == nil && $0.spot.table == .nodes ? $0.before : nil })
-        for change in Self.sorted(changes, by: { Self.order($0.spot.table, $0.before ?? [:]) * 100 + (nested[$0.spot.key[0]] ?? 0) }) {
-            if let before = change.before, change.after == nil { try bringBack(change.spot, before) }
+        for change in gone where !early.contains(change.spot) {
+            if let before = change.before { try bringBack(change.spot, before) }
         }
         for change in changes where change.spot.table == .sources {
             // 用户改过的那一句还靠它撑着，不退

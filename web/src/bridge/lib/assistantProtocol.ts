@@ -1,6 +1,6 @@
 // 和助手说话用的路和回话的格式（助手第 05 张），照后台的 app/Sources/Shared/AssistantAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 说一句记下就回，它在后台接着答；正在答的写到哪了隔一会儿问一次（line）。说完、停下、换了一段，外框推一声「assistant」，整段再要一遍。
-import { every, known, words } from './assistantRead';
+import { every, known, parseRef, words, type AssistantRef } from './assistantRead';
 import { parseEditSummary, type EditSummary } from './editProtocol';
 import type { ImportWire } from './importProtocol';
 import { isFields, isInteger, parseTime } from './protocol';
@@ -26,6 +26,8 @@ export interface AssistantPlace {
   item?: number;
   /** 知识库的主题、条目 */
   topic?: string;
+  /** 主题页上点着的那一句 */
+  claim?: string;
   prompt?: number;
   /** 助手写的一份报告 */
   report?: number;
@@ -37,18 +39,6 @@ export interface AssistantPlace {
   quote?: string;
   /** 选中的字在报告里的：那一段开头的几十个字。改的是哪一段照它认 */
   passage?: string;
-}
-
-const KINDS = ['item', 'topic', 'entry', 'prompt', 'report', 'edit'] as const;
-/** 答里指着的一样；后来删了的不在里面 */
-export interface AssistantRef {
-  key: string;
-  kind: (typeof KINDS)[number];
-  title: string;
-  /** 收藏、提示词、报告、改过的一批的编号 */
-  id: number | null;
-  author: string | null;
-  source: string | null;
 }
 
 /** 指着一批改动里的一处写的一句：row 是哪一处（EditRow），title 是那条收藏、那一类叫什么 */
@@ -160,12 +150,6 @@ function parseDoing(raw: unknown): AssistantDoing | null {
     kind, what: words(what), report: isInteger(report) ? report : null,
     ...(isInteger(edit) && isInteger(seen) && isInteger(total) && { sort: { edit, seen, total } }),
   };
-}
-
-function parseRef(raw: unknown): AssistantRef | null {
-  if (!isFields(raw) || typeof raw.key !== 'string' || typeof raw.title !== 'string') return null;
-  const kind = known(KINDS, raw.kind);
-  return kind && { key: raw.key, kind, title: raw.title, id: isInteger(raw.id) ? raw.id : null, author: words(raw.author), source: words(raw.source) };
 }
 
 export const parsePast = (body: unknown) =>

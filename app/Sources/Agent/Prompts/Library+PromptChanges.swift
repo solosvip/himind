@@ -14,7 +14,7 @@ extension Library {
     }
 
     /// 题目只占一行，头尾的空白去掉
-    private static func promptTitle(_ text: String) throws(Rejection) -> String {
+    static func promptTitle(_ text: String) throws(Rejection) -> String {
         let title = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !title.isEmpty else { throw .badRequest("题目不能为空") }
         guard title.count <= PromptAPI.maxTitle else { throw .badRequest("题目最多 \(PromptAPI.maxTitle) 个字") }
@@ -89,7 +89,7 @@ extension Library {
     }
 
     /// 告诉窗口哪几条变了（分类每回都跟着给）；写着题目、分类的 提示词.md 照新的重写，没写成的不挡着
-    private func promptsChanged(_ ids: [Int64], rewriting: [Int64]) {
+    func promptsChanged(_ ids: [Int64], rewriting: [Int64]) {
         for id in rewriting {
             do { try writePromptFile(id) } catch { AgentLog.write("提示词：第 \(id) 条的 \(Self.promptFile) 没重写成：\(error)") }
         }

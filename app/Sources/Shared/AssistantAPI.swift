@@ -51,6 +51,8 @@ public enum AssistantAPI {
         /// 打开着的收藏、知识库的主题或条目（n、e 开头）、提示词、报告、改过的一批
         public var item: Int64?
         public var topic: String?
+        /// 在知识库的一页上点着的那一句（s 开头）
+        public var claim: String?
         public var prompt: Int64?
         public var report: Int64?
         public var edit: Int64?
@@ -61,9 +63,9 @@ public enum AssistantAPI {
         /// 选中的字在报告里的：那一段开头的几十个字。只选了两三个字时，别处也会有一样的
         public var passage: String?
 
-        public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, prompt: Int64? = nil, report: Int64? = nil, edit: Int64? = nil,
-                    picked: [Int64]? = nil, quote: String? = nil, passage: String? = nil) {
-            (self.page, self.item, self.topic, self.prompt, self.report, self.edit) = (page, item, topic, prompt, report, edit)
+        public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, claim: String? = nil, prompt: Int64? = nil, report: Int64? = nil,
+                    edit: Int64? = nil, picked: [Int64]? = nil, quote: String? = nil, passage: String? = nil) {
+            (self.page, self.item, self.topic, self.claim, self.prompt, self.report, self.edit) = (page, item, topic, claim, prompt, report, edit)
             (self.picked, self.quote, self.passage) = (picked, quote, passage)
         }
     }

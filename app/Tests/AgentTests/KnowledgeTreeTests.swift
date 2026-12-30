@@ -139,7 +139,7 @@ import Testing
         try await library.withKnowledge { try KnowledgeCheck.problems($0.database) }
     }
 
-    @Test("随手乱改几百下：树一下没断过；一步步全退回去，和改之前一模一样", arguments: [UInt64(7), 2026]) func undoAll(seed: UInt64) async throws {
+    @Test("随手乱改几百下：树一下没断过；一步步全退回去，和改之前一模一样；再一步步改回来，又是改完的样子", arguments: [UInt64(7), 2026]) func undoAll(seed: UInt64) async throws {
         let library = try await Self.tree()
         let before = try await Self.snapshot(library)
         #expect(try await Self.broken(library) == [])
@@ -151,13 +151,46 @@ import Testing
             try #require(broken == [], "第 \(step) 下（\(change.op.rawValue)）把树弄断了 \(broken)：\(change)")
         }
         #expect(turns.count > 100, "做成的太少，试不出什么")
+        let changed = try await Self.snapshot(library)
+        var backs: [String] = []
         for turn in turns.reversed() {
-            try await Self.change(library, .init(op: .undo, turn: turn))
+            backs.append(try await Self.change(library, .init(op: .undo, turn: turn)).turn)
             let broken = try await Self.broken(library)
             try #require(broken == [], "退回时把树弄断了 \(broken)：\(turn)")
         }
         let after = try await Self.snapshot(library)
         #expect(after.subtracting(before).sorted() == [] && before.subtracting(after).sorted() == [])
+        // 防：退的时候删掉的一节、一页还没放回来，要放到它们里面的就当成「后来又改过」留在原处
+        for back in backs.reversed() {
+            let kept = try await Self.change(library, .init(op: .undo, turn: back)).kept ?? []
+            try #require(kept == [], "再改一次时没改回去：\(back)")
+        }
+        let again = try await Self.snapshot(library)
+        #expect(again.subtracting(changed).sorted() == [] && changed.subtracting(again).sorted() == [])
+    }
+
+    @Test("撤了再改一次：分出去的一节又在新的那一页；和上一层一起回来的一页还挂在它下面，不挂到更上面去") func redoes() async throws {
+        let library = try await Self.tree(), ids = try await Self.ids(library)
+        let trunk = try #require(ids["trunk"]?.first), facet = try #require(ids["facet"]?.first)
+        func redone(_ turn: String) async throws {
+            let changed = try await Self.snapshot(library), back = try await Self.change(library, .init(op: .undo, turn: turn))
+            #expect(try await Self.snapshot(library) != changed)
+            #expect(try await Self.change(library, .init(op: .undo, turn: back.turn)).kept == nil)
+            let again = try await Self.snapshot(library)
+            #expect(again.subtracting(changed).sorted() == [] && changed.subtracting(again).sorted() == [])
+            #expect(try await Self.broken(library) == [])
+        }
+        try await redone(Self.change(library, .init(op: .divide, ids: [facet], name: "分出来的一页")).turn)
+
+        // 拿掉过的一页回来，同一回里又在它下面新开一页
+        let above = try #require(try await Self.change(library, .init(op: .create, to: trunk, kind: .topic, name: "上面那页")).id)
+        try await Self.change(library, .init(op: .remove, id: above))
+        try await redone(library.withKnowledge { store in
+            try store.turn(.user, at: TestAgent.now) { turn in
+                try turn.update(.nodes, above, ["gone_at": .null])
+                _ = try turn.grow(.topic, under: above, name: "下面那页")
+            }.id
+        })
     }
 
     /// 用户定过的几处现在什么样：改过的字、挪过的位置、拿掉的东西

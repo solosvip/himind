@@ -75,7 +75,7 @@ AgentTests.KnowledgePastTests	7	1.76	6/7
 AgentTests.KnowledgeRestoreTests	1	3.43	5/7
 AgentTests.KnowledgeSamplesTests	5	0.21	6/7
 AgentTests.KnowledgeScaleTests	2	0.00	6/7
-AgentTests.KnowledgeTreeTests	7	4.12	1/7
+AgentTests.KnowledgeTreeTests	8	4.12	1/7
 AgentTests.KnowledgeTurnTests	1	0.86	5/7
 AgentTests.KnowledgeUpgradeTests	4	0.88	7/7
 AgentTests.KnowledgeWriteTests	14	12.68	3/7
@@ -301,7 +301,7 @@ AgentTests.KnowledgeTablesTests	5	23.96	7/7
 AgentTests.AssistantTests	9	0.87	2/7
 AgentTests.LocalTalkTests	6	3.98	2/7
 AgentTests.AssistantFindTests	7	1.06	1/7
-AgentTests.AssistantOrderTests	2	0.01	1/7
+AgentTests.AssistantOrderTests	4	0.01	1/7
 AgentTests.StudyTests	7	1.39	1/7
 AgentTests.StudyDeskTests	6	7.34	3/7
 AgentTests.StudyQueueTests	11	4.10	3/7
@@ -319,6 +319,8 @@ AgentTests.AssistantReviseTests	7	1.67	2/7
 AgentTests.AssistantEditTests	5	-	2/7
 AgentTests.AssistantSortTests	5	-	1/7
 AgentTests.AssistantNoteTests	6	-	1/7
+AgentTests.AssistantKnowledgeTests	8	-	1/7
+AgentTests.AssistantPromptTests	3	-	2/7
 AgentTests.AIEffortTests	6	4.34	3/7
 AgentTests.BiliCaptionsTests	7	1.45	7/7
 AgentTests.BiliCommentsTests	6	0.66	1/7

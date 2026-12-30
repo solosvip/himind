@@ -53,4 +53,30 @@ extension WindowMessageSamplesTests {
         let pointed = try WindowAPI.decoder.decode(AssistantAPI.Saying.self, from: Data(noting.utf8))
         #expect(pointed == .init(text: "", place: .init(edit: 8), notes: [.init(row: 83, text: "放进折纸"), .init(row: 82, text: "叫船坞")]))
     }
+
+    @Test("改了知识库、提示词的一批，后台写出来的和样例一样，没有的不写；点着主题页上的一句说话，外框转得过去、后台读得出来") func knownEdits() throws {
+        typealias API = EditAPI
+        let began = Date(timeIntervalSince1970: 1_794_273_060), page = "n0000000011"
+        let line = AssistantAPI.Line(id: 18, said: "这里写的不对", askedAt: began, state: .done, answer: "改好了，原文说的是第二遍。", undo: .can,
+                                     edit: .init(id: 10, kind: .change, title: "改知识库", state: .done, beganAt: began, done: 1,
+                                                 at: .init(topic: page, claim: "s0000000012")))
+        #expect(try written(line) == json(sample("assistantKnown")))
+        let item = AssistantAPI.Ref(key: "x/7", kind: .item, title: "纸船怎么防水", id: 7, source: "x")
+        let batch = API.Batch(id: 11, kind: .change, title: "改知识库和提示词", state: .done, beganAt: began, rows: [
+            .init(id: 91, kind: .worded, state: .done, text: "第二遍水等两分钟", was: "第一遍水等两分钟",
+                  known: .init(topic: page, name: "折纸船", claim: "s0000000012"), quote: .init(item: item, text: "第二遍等两分钟再下水"),
+                  mine: true, why: "原文说的是第二遍"),
+            .init(id: 92, kind: .worded, state: .undone, text: "", was: "大概", known: .init(topic: nil, name: "折纸船", section: "结论"),
+                  quote: .init(item: nil, text: "原文没有了")),
+            .init(id: 93, kind: .marked, state: .done, text: "wrong", was: "single",
+                  known: .init(topic: page, name: "折纸船", claim: "s0000000013", said: "蜡纸不能折")),
+            .init(id: 94, kind: .moved, state: .done, text: "图片 › 插画", was: "图片 › 其他", prompt: .init(id: 3, title: "漂着的纸船")),
+            .init(id: 95, kind: .trashed, state: .done, on: true, prompt: .init(id: nil, title: "窗台上的纸船")),
+        ])
+        #expect(try written(batch) == json(sample("assistantEditKnown")))
+        let saying = #"{"text":"这里写的不对","place":{"page":"主题","topic":"n0000000011","claim":"s0000000012"}}"#
+        #expect(BridgeMessage.parse(try sample("webToShell", "sayAtClaim")) == .request(id: 1064, method: "POST", path: AssistantAPI.say, body: saying))
+        let asked = try WindowAPI.decoder.decode(AssistantAPI.Saying.self, from: Data(saying.utf8))
+        #expect(asked == .init(text: "这里写的不对", place: .init(page: "主题", topic: page, claim: "s0000000012")))
+    }
 }

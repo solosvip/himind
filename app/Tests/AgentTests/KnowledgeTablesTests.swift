@@ -6,6 +6,7 @@ import Testing
 
 // 知识库第 33 张：树上的说法从「一句只在一处」搬成「说法、放在哪、出处」三张表。搬以前的库、它每一页的样子、从新到旧一回回撤下去是什么样，
 // 是拿搬以前的后台（v0.4.882）、编的内容乱改一通录下来的（Samples/knowledge/before-tables-*.json）：搬完要一样。
+// 往回撤到「撤回」那一回，以前有一节放不回去；v0.4.922 放得回去了，从那一回往后照新的重录（3 号第 65 回、11 号第 55 回起），前面的没动。
 @Suite struct KnowledgeTablesTests {
     /// 库里的一格
     enum Cell: Codable, Equatable {

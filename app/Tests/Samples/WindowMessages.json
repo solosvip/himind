@@ -1609,6 +1609,13 @@
       "path": "/v1/assistant/say",
       "body": "{\"text\":\"第二条撤回来\",\"place\":{\"page\":\"整理尚未归类的\",\"edit\":8}}"
     },
+    "sayAtClaim": {
+      "type": "request",
+      "id": 1064,
+      "method": "POST",
+      "path": "/v1/assistant/say",
+      "body": "{\"text\":\"这里写的不对\",\"place\":{\"page\":\"主题\",\"topic\":\"n0000000011\",\"claim\":\"s0000000012\"}}"
+    },
     "sayWithNotes": {
       "type": "request",
       "id": 1063,
@@ -3910,6 +3917,88 @@
     "batches": [
       { "id": 9, "kind": "change", "title": "标星", "state": "done", "began_at": "2026-11-10T01:09:00Z", "done": 2, "undone": 0, "unsure": 0 },
       { "id": 8, "kind": "sort", "title": "整理尚未归类的", "state": "stopped", "began_at": "2026-11-10T01:08:00Z", "done": 20, "undone": 1, "unsure": 4 }
+    ]
+  },
+  "assistantKnown": {
+    "id": 18,
+    "said": "这里写的不对",
+    "asked_at": "2026-11-10T01:11:00Z",
+    "state": "done",
+    "answer": "改好了，原文说的是第二遍。",
+    "undo": "can",
+    "refs": [],
+    "edit": {
+      "id": 10,
+      "kind": "change",
+      "title": "改知识库",
+      "state": "done",
+      "began_at": "2026-11-10T01:11:00Z",
+      "done": 1,
+      "undone": 0,
+      "unsure": 0,
+      "at": { "topic": "n0000000011", "claim": "s0000000012" }
+    }
+  },
+  "assistantEditKnown": {
+    "id": 11,
+    "kind": "change",
+    "title": "改知识库和提示词",
+    "state": "done",
+    "began_at": "2026-11-10T01:11:00Z",
+    "total": 0,
+    "seen": 0,
+    "unsorted": 0,
+    "counts": [],
+    "rows": [
+      {
+        "id": 91,
+        "kind": "worded",
+        "state": "done",
+        "from": [],
+        "to": [],
+        "options": [],
+        "text": "第二遍水等两分钟",
+        "was": "第一遍水等两分钟",
+        "known": { "topic": "n0000000011", "name": "折纸船", "claim": "s0000000012" },
+        "quote": { "item": { "key": "x/7", "kind": "item", "title": "纸船怎么防水", "id": 7, "source": "x" }, "text": "第二遍等两分钟再下水" },
+        "mine": true,
+        "why": "原文说的是第二遍"
+      },
+      {
+        "id": 92,
+        "kind": "worded",
+        "state": "undone",
+        "from": [],
+        "to": [],
+        "options": [],
+        "text": "",
+        "was": "大概",
+        "known": { "name": "折纸船", "section": "结论" },
+        "quote": { "text": "原文没有了" }
+      },
+      {
+        "id": 93,
+        "kind": "marked",
+        "state": "done",
+        "from": [],
+        "to": [],
+        "options": [],
+        "text": "wrong",
+        "was": "single",
+        "known": { "topic": "n0000000011", "name": "折纸船", "claim": "s0000000013", "said": "蜡纸不能折" }
+      },
+      {
+        "id": 94,
+        "kind": "moved",
+        "state": "done",
+        "from": [],
+        "to": [],
+        "options": [],
+        "text": "图片 › 插画",
+        "was": "图片 › 其他",
+        "prompt": { "id": 3, "title": "漂着的纸船" }
+      },
+      { "id": 95, "kind": "trashed", "state": "done", "from": [], "to": [], "options": [], "on": true, "prompt": { "title": "窗台上的纸船" } }
     ]
   },
   "assistantEditDone": {

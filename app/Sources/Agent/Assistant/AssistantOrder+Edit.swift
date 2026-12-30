@@ -94,8 +94,6 @@ extension AssistantOrder {
         - tidy 写他要的：「没分类的」是把它们归好，「放错的」是把分好的看一遍，两样都要就都写。只看一部分的加 "where":{"in":"影像","source":"X"}。\
         他还交代了怎么归，原样写进 "ask"。
         - himind 会一条条另外看，看完告诉他，这一回别的都不用写。
-
-        知识库里的说法、提示词、收藏的原文，你现在还改不了，他要改就直说。
         """
 
     // MARK: - 认
@@ -105,9 +103,13 @@ extension AssistantOrder {
         if one["list"] != .null { return .list(try filter(one["list"], "list")) }
         if one["categories"] == .bool(true) { return .categories }
         if one["change"] != .null { return .change(try change(one)) }
+        // 提示词的也写着 category（挪到哪一类），先认它
+        if one["prompt"] != .null { return .prompts(try prompts(one)) }
         if one["category"] != .null { return .category(try shelf(one)) }
         if one["undo"] != .null { return .undo(try undo(one, "undo")) }
         if one["redo"] != .null { return .undo(try undo(one, "redo")) }
+        if one["claim"] != .null { return .claims(try claims(one)) }
+        if one["topic"] != .null { return .page(try page(one)) }
         return nil
     }
 
@@ -171,17 +173,17 @@ extension AssistantOrder {
     }
 
     /// 一个名字，或者一串
-    private static func names(_ value: JSONValue) -> [String] {
+    static func names(_ value: JSONValue) -> [String] {
         var had: Set<String> = []
         return (value.array ?? [value]).compactMap(text).filter { had.insert($0).inserted }
     }
 
-    private static func text(_ value: JSONValue) -> String? {
+    static func text(_ value: JSONValue) -> String? {
         let text = (value.string ?? value.int.map(String.init) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
     }
 
-    private static func bool(_ value: JSONValue) -> Bool? {
+    static func bool(_ value: JSONValue) -> Bool? {
         if case .bool(let on) = value { on } else { nil }
     }
 }

@@ -14,7 +14,8 @@ const { draftsIn, keepNote, notes, typeNote, writeNote } = await import('./notes
 const cook: EditPlace = { id: 1, name: '做菜', up: null }, photo: EditPlace = { id: 2, name: '影像', up: null };
 const shelf = (id: number, name: string, parent: number | null = null) => ({ id, name, parent, icon: null, source: null }) as unknown as Category;
 const row = (id: number, item: number, change: Partial<EditRow> = {}): EditRow => ({
-  id, kind: 'filed', state: 'done', item, place: null, from: [], to: [cook], options: [], on: false, text: null, mine: false, why: null, note: null, ...change,
+  ...{ id, kind: 'filed', state: 'done', item, place: null, from: [], to: [cook], options: [], on: false, text: null, was: null },
+  ...{ known: null, prompt: null, quote: null, mine: false, why: null, note: null, ...change },
 });
 const batch = (rows: EditRow[], change: Partial<EditBatch> = {}): EditBatch => ({
   id: 3, kind: 'sort', title: '整理尚未归类的', state: 'done', problem: null, beganAt: new Date(0), total: 9, seen: 9, unsorted: 9, counts: new Map(), rows, ...change,

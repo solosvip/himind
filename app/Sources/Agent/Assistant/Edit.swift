@@ -20,6 +20,9 @@ enum Edit: Codable, Equatable, Sendable {
     case moved(ItemCategories.Moved)
     case merged(ItemCategories.Merged)
     case removed(Place, ItemCategories.Snapshot)
+    /// 知识库的一处、提示词的一处
+    case known(KnownEdit)
+    case prompted(PromptEdit)
 
     /// 在不在废纸篓：核心库里那两栏原样
     struct Stowed: Codable, Equatable, Sendable {
@@ -46,7 +49,7 @@ enum Edit: Codable, Equatable, Sendable {
         case .moved(let moved): moved.place
         case .merged(let merged):
             .init(id: merged.snapshot.id, name: merged.snapshot.name, up: nil, born: merged.snapshot.createdAt)
-        case .filed, .starred, .read, .stowed, .reason: nil
+        case .filed, .starred, .read, .stowed, .reason, .known, .prompted: nil
         }
     }
 }

@@ -27,10 +27,10 @@ struct AssistantHands: Sendable {
     let library: Library
     let tools: ReaderTools
 
-    /// 用户刚说完，先拿他的原话找一遍：多数「是哪条」这一趟就答得出。收藏最多列 most 条
-    func look(for said: String, most: Int) async -> (text: String, did: [Did]) {
-        let (text, did) = await run(.search(String(said.prefix(500)), source: nil, from: nil, to: nil), limit: most)
-        return (Self.wrapped(["# 先拿用户的话找了一遍\n" + text]), [did])
+    /// 用户刚说完，先拿他的原话找一遍：多数「是哪条」这一趟就答得出。收藏最多列 most 条。他在知识库里点着一句的，那一句凭什么一起给
+    func look(for said: String, at place: String? = nil, most: Int) async -> (text: String, did: [Did]) {
+        let (text, did) = await run(.search(String(said.prefix(500)), source: nil, from: nil, to: nil), limit: most), proof = await proof(for: place)
+        return (Self.wrapped([proof, "# 先拿用户的话找了一遍\n" + text].compactMap(\.self)), [did])
     }
 
     /// 照单子做，做一样说一声
@@ -54,17 +54,27 @@ struct AssistantHands: Sendable {
             await tools.search.warm()
             let found = await tools.run(.search, .object(asked)).text
             return (found, .init(kind: .search, what: words, seen: await seen(Self.keys(in: found))))
+        case .read(let id, _) where KnowledgeID.isValid(id, .claim):
+            let found = await proof(of: id)
+            return (found?.text ?? "知识库里没有 \(id) 这一句", .init(kind: .read, what: found?.topic ?? id, seen: await seen([found?.topic].compactMap(\.self))))
         case .read(let id, let from):
-            let own = Self.own(id), asked: [String: JSONValue] = ["id": .string(id), "from": .int(Int64(from))]
-            let reply = own ? await written(id, from: from) : await tools.run(.read, .object(asked))
-            return (reply.text, .init(kind: .read, what: id, seen: reply.failed ? [] : await seen([id])))
+            // 知识库的一页写成名字也行：记下来的是它的编号
+            let page = Self.own(id) ? nil : try? await self.page(id), key = page?.topic.id ?? id
+            let reply = await read(id, page?.page, from: from)
+            return (reply.text, .init(kind: .read, what: key, seen: reply.failed ? [] : await seen([key])))
         case .tree: return (await tools.run(.tree, .object([:])).text, .init(kind: .tree))
-        case .list, .categories, .change, .category, .undo: return await edit(step, by: by)
+        case .list, .categories, .change, .category, .undo, .claims, .page, .prompts: return await edit(step, by: by)
         }
     }
 
     /// 助手自己写的报告、改过的一批：r12、b7
     private static func own(_ id: String) -> Bool { id.wholeMatch(of: /[rb][0-9]+/) != nil }
+
+    private func read(_ id: String, _ page: ReaderPages.Page?, from: Int) async -> ToolReply {
+        if let page, let part = try? ReaderTools.part(of: page, from: from) { return .init(text: part) }
+        if Self.own(id) { return await written(id, from: from) }
+        return await tools.run(.read, .object(["id": .string(id), "from": .int(Int64(from))]))
+    }
 
     /// 只有它自己读得到，给其他 AI 的那套里没有
     private func written(_ id: String, from: Int) async -> ToolReply {
@@ -97,7 +107,7 @@ struct AssistantHands: Sendable {
         case .read(let id, _): .init(kind: .read, what: await seen([id]).first?.title)
         case .tree: .init(kind: .tree)
         case .list, .categories: .init(kind: .search, what: "收藏和分类")
-        case .change, .category, .undo: .init(kind: .change)
+        case .change, .category, .undo, .claims, .page, .prompts: .init(kind: .change)
         }
     }
 
@@ -115,6 +125,9 @@ struct AssistantHands: Sendable {
         case .change: "# 改收藏"
         case .category(let one): "# 改分类「\(one.name)」"
         case .undo(let one): "# \(one.redo ? "再改一次" : "撤回") b\(one.batch)"
+        case .claims: "# 改知识库里的一句"
+        case .page(let one): "# 改知识库「\(one.name)」"
+        case .prompts: "# 改提示词"
         }
     }
 
