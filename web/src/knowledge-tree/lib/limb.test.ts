@@ -96,6 +96,36 @@ describe('一层那一页', () => {
     }
   });
 
+  it('组名、后面那个数都不碰自己那几行的叶子（防：窄窗口里数字压在叶子上）', () => {
+    for (const width of [464, 504, 700, 1100, 1440]) {
+      for (const name of ['冲煮', '名字很长的一处写了十几个字']) {
+        const one = page(0, [8, 3]);
+        const groups = one.groups.map((group) => ({ ...group, node: { ...group.node, name, topics: group.topics } }));
+        const out = lay({ ...one, groups }, { width, height: 900 });
+        for (const { left, y, count } of out.names) {
+          const to = left + 8 + measure(name, 18) + (count > 5 ? 8 + measure(String(count), 12) : 0);
+          for (const { x, y: at, radius } of out.rows.flatMap((row) => row.leaves)) {
+            // 字坐在落脚处往上 8；叶子从叶柄往上长一个半径多一点
+            const touching = x - radius < to && at - radius * 1.08 < y - 8 && at > y - 32;
+            expect(touching, `${width} ${name}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('窄窗口里字紧跟着这一页最长的那一排叶子，一片的省下的地方给名字；宽窗口每一页都从同一条竖线起（防：两边空着，名字却截成「…」）', () => {
+    const gap = (facets: number, width: number) => {
+      const one = page(4, []), group = one.groups[0]!;
+      const rows = group.rows.map((topic) => ({ ...topic, facets: Array.from({ length: facets }, () => topic.facets[0]!) }));
+      const out = lay({ ...one, groups: [{ ...group, rows }] }, { width, height: 760 });
+      return out.textLeft - Math.max(...out.rows.flatMap((row) => row.leaves.map((leaf) => leaf.x + leaf.radius)));
+    };
+    for (const width of [464, 504, 760]) for (const facets of [1, 3]) expect(gap(facets, width), `${width} ${facets}`).toBeCloseTo(28, 0);
+    expect(gap(7, 464)).toBeGreaterThan(0);
+    expect(gap(1, 1100)).toBeGreaterThan(100);
+  });
+
   it('左边竖写的名字那一竖条里没有线（防：线从名字上穿过去，读不清）', () => {
     for (const [box, clear] of [[{ width: 1440, height: 900 }, 100], [{ width: 820, height: 700 }, 100], [{ width: 520, height: 400 }, 48]] as const) {
       const out = lay(page(40, [], 30), box);

@@ -191,6 +191,9 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp[data-columns='3'][data-fit='tight'] .tp-proof { left: auto; right: var(--sp-20); width: var(--kb-proof-mid); }
 .tp[data-columns='2'] .tp-proof { position: absolute; right: var(--sp-24); width: var(--kb-proof-mid); }
 .tp[data-columns='1'] .tp-proof { margin: 0 0 var(--sp-24); padding: var(--sp-16); border-radius: var(--r-side); background: var(--c-group); }
+/* 灰框里上下空得一样多：头一行自带的行高往上收一点，末一样的下边距不要 */
+.tp[data-columns='1'] .tp-proof > header:first-child { margin-top: calc(-1 * var(--sp-2)); }
+.tp[data-columns='1'] .tp-proof > :last-child { margin-bottom: 0; }
 /* 有误那一组底下有一根线，依据那一块离开它一点 */
 .tp[data-columns='1'] .tp-wrong + .tp-proof { margin-top: var(--sp-16); }
 .tp-proof header { display: flex; gap: var(--kb-s7); align-items: center; height: var(--kb-head); }

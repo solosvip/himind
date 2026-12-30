@@ -38,5 +38,6 @@
 button.tp-event { cursor: pointer; }
 button.tp-event:hover { background: color-mix(in srgb, var(--c-kb-silk-2) 12%, transparent); }
 .tp-time [data-on] .tp-event { background: var(--c-kb-mark); }
-.tp-time .tp-by { margin-left: var(--sp-6); }
+/* 空档留在那句话的末尾：「谁说的」折到下一行时，和上一行左边对齐 */
+.tp-time .tp-event { margin-right: var(--sp-6); }
 .tp-time .tp-old { margin-top: var(--sp-2); }

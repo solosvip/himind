@@ -120,6 +120,21 @@ check "多写了一行小名字，也不压着下一行；说不准的写着几�
     const bad = all.slice(1).filter((one, i) => one.top < all[i].bottom - 1);
     return (bad.length === 0 && /说不准 \\d/.test(document.querySelector('.kt-limb').textContent)) || bad.length; })()"
 ab screenshot "$shots/知识库-分支-归在下面的.png" >/dev/null 2>&1
+# 每一行的题目都写全；归在下面的那几个，看得见的每个都整个看得见
+narrow="(() => {
+  const cut = [...document.querySelectorAll('.kt-limb .kt-row b')].filter((one) => one.scrollWidth > one.clientWidth);
+  if (cut.length) return '截断了 ' + cut.map((one) => one.textContent).join('、');
+  const line = $row.querySelector('.kt-row-below'), box = line.getBoundingClientRect();
+  const names = [...line.children].map((one) => [one.textContent, one.getBoundingClientRect()]).filter(([, at]) => at.top < box.bottom - 1);
+  const half = names.filter(([, at]) => at.right > box.right + 0.5 || at.bottom > box.bottom + 1);
+  return half.length ? '露了半个 ' + half.map(([name]) => name).join('、') : names.map(([name]) => name).join(); })()"
+for size in 760x900 520x800; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  expect "窗口 ${size%x*} 宽：题目写全，下面的小名字照样写着（防：右边空着却截成「…」；看不出它底下还有几页）" "$narrow === '水温多少合适,浅烘怎么冲,几个例子' || $narrow"
+  ab screenshot "$shots/知识库-分支-归在下面的-${size%x*}.png" >/dev/null 2>&1
+done
+ab set viewport 1440 900 >/dev/null
+expect "（又是宽窗口）" "$row.getBoundingClientRect().left > 700"
 ab eval "[...$row.querySelectorAll('.kt-row-below > span')][0].click()" >/dev/null
 expect "点小名字：直接进那一页，工具栏写着它归在谁下面（防：点了进的是上面那一页）" "$steps === '知识树 › 咖啡 › 冲煮 › 手冲 › 手冲发酸怎么调' && !document.querySelector('.kb-walk')"
 ab eval "document.querySelector('.tp-facts .tp-links button').click()" >/dev/null

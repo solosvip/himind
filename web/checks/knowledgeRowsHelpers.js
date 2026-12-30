@@ -31,6 +31,14 @@ window.__rows = (() => {
     });
     return wrong.length === 0 || `点压着 ${wrong.map(text).join('、')}`;
   };
+  /** 时间线上「谁说的」单独成一行的，从那句话的左边起；一个折下来的都没有就没查着 */
+  const hung = () => {
+    const under = all('.tp-time li').map((one) => [q('.tp-event', one), q('.tp-by', one)]).filter(([, who]) => who)
+      .map(([say, who]) => [box(say), who.getClientRects()[0], text(who)]).filter(([say, who]) => who.top > say.bottom - 6);
+    if (!under.length) return '没有折下来的';
+    const off = under.filter(([say, who]) => !near(say.left, who.left));
+    return off.length === 0 || off.map(([say, who, name]) => `${name} 差 ${who.left - say.left}`).join('、');
+  };
   const time = () => all('.tp-time > li').map((one) => [text(q('.tp-event', one)), ...all('s', one).map(text)].join(' ← ')).join('；');
   const act = (word, root = document) => all('.tp-row-act', root).find((one) => text(one).startsWith(word));
   /** 点「改过」「已划掉几句」：开着的时候列着哪几句，收着是空的 */
@@ -86,5 +94,5 @@ window.__rows = (() => {
   };
   /** 正文各段写着的字 */
   const body = () => all('.tp-part').map((one) => one.textContent).join('⏎');
-  return { q, all, text, body, under, rows, lined, dots, time, toggle, red, proof, pick, toTime, event, box1, tucked, out, act, round };
+  return { q, all, text, body, under, rows, lined, dots, time, toggle, red, proof, pick, toTime, event, box1, tucked, out, act, round, hung };
 })();
