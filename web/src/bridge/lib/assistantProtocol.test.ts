@@ -9,7 +9,7 @@ const [done, failed, asked] = samples.assistantTalk.lines;
 describe('和助手说话', () => {
   test('说过的读得懂：答完的带着指到的几样，没答成的带着原因，正在答的带着在做哪一步、说的时候选中的字', () => {
     const [first, second, third] = parseTalk(samples.assistantTalk)!;
-    expect(first).toMatchObject({ id: 10, state: 'done', problem: null, quote: null, doing: null, askedAt: new Date(done!.askedAt) });
+    expect(first).toMatchObject({ id: 10, state: 'done', problem: null, quote: null, doing: null, askedAt: new Date(done!.asked_at) });
     expect(first!.refs).toEqual([
       { key: 'x/101', kind: 'item', title: '纸船遇见纸鲸', id: 7, author: '编的画师', source: 'x' },
       { key: 'n0000000301', kind: 'topic', title: '纸船怎么折', id: null, author: null, source: null },

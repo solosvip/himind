@@ -103,7 +103,7 @@ ab eval "$P.key('Escape')" >/dev/null
 expect "Esc 收起来，光标不留在框里（防：背后的列表、详情也跟着关了）" "!$P.panel() && !document.activeElement.closest('.askbar') && $S.detail() === 'split'"
 
 # —— 直接点进框里；只按收藏时间搜；光标在最前面按删除键
-check "收着时写着「搜索或提问」和 ⌘J" "$S.\$('.askbar input').placeholder === '搜索或提问' && $S.\$('.askbar .keycap')?.textContent === '⌘J'"
+check "收着时写着「搜索或提问」和 ⌘J" "$S.\$('.askbar input').placeholder === '搜索或提问' && $S.\$('.askbar-line .keycap')?.textContent === '⌘J'"
 ab eval "$S.\$('.askbar input').focus()" >/dev/null
 expect "点进去：搜全部" "!!$P.panel() && $P.chips().length === 0 && document.activeElement === $P.input()"
 ab eval "$P.type('sgy')" >/dev/null

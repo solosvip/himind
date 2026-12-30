@@ -115,7 +115,7 @@ export const parseTalk = (body: unknown) => (isFields(body) ? every(body.lines, 
 
 export function parseLine(raw: unknown): AssistantLine | null {
   if (!isFields(raw) || !isInteger(raw.id) || typeof raw.said !== 'string' || typeof raw.answer !== 'string') return null;
-  const askedAt = parseTime(raw.askedAt), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
+  const askedAt = parseTime(raw.asked_at), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
   if (!askedAt || !state || !refs) return null;
   const kind = isFields(raw.doing) ? known(DOINGS, raw.doing.kind) : null;
   return {

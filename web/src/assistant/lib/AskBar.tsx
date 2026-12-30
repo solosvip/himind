@@ -169,7 +169,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
     if (isComposing(event.nativeEvent)) return;
     const { selectionStart, selectionEnd } = event.currentTarget, way = { ArrowDown: 1, ArrowUp: -1 }[event.key] as 1 | -1 | undefined;
     if (way && only) stay(null, cycle(here.n, way, list.length));
-    else if (way) stay(stepTo(here.at, way, hints.map(suggestionKey), [...rows.map((one) => one.key), ...says.map(sayKey), ...(other ? [OTHER] : [])]));
+    else if (way) stay(stepTo(here.at, way, hints.map(suggestionKey), [...rows.map((one) => one.key), ...says.map(sayKey)], other ? [OTHER] : []));
     else if (event.key === 'Enter') void (event.metaKey ? swap() : submit());
     else if (event.key === 'Escape') {
       event.stopPropagation();

@@ -22,7 +22,7 @@ interface WireRef {
 interface WireLine {
   id: number;
   said: string;
-  askedAt: string;
+  asked_at: string;
   state: 'running' | 'done' | 'stopped' | 'failed';
   answer: string;
   problem?: string;
@@ -117,15 +117,15 @@ export function fakeAssistant({ items, ready, moved }: FakeAssistantAround) {
       return line ? yes(line) : no(404, '没有这一句');
     }
     if (method === 'GET' && path === ASSISTANT_PAST_PATH) {
-      return yes({ talks: controls.past.map(({ id, lines }) => ({ id, said: lines[0]!.said, at: lines.at(-1)!.askedAt })) });
+      return yes({ talks: controls.past.map(({ id, lines }) => ({ id, said: lines[0]!.said, at: lines.at(-1)!.asked_at })) });
     }
     if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
     if (path === ASSISTANT_SAY_PATH) {
       if (!body.text?.trim()) return no(400, 'text 不能是空的');
       if (running()) return no(409, '上一句还没有答完');
       if (!ready()) return no(428, '未选择模型，请在设置的「AI 功能」中为「助手」选择');
-      const place = body.place ?? {}, askedAt = new Date().toISOString();
-      const line: WireLine = { id: nextLine++, said: body.text.trim(), askedAt, state: 'running', answer: '', doing: { kind: 'think' }, refs: [] };
+      const place = body.place ?? {}, asked_at = new Date().toISOString();
+      const line: WireLine = { id: nextLine++, said: body.text.trim(), asked_at, state: 'running', answer: '', doing: { kind: 'think' }, refs: [] };
       if (place.quote) line.quote = place.quote;
       controls.places.push(place);
       controls.talk.push(line);

@@ -50,11 +50,11 @@ export function suggestionKey(one: Suggestion): string {
   return one.kind === 'time' ? `time-${one.time}` : `source-${one.source.id}`;
 }
 
-/** ↑↓：up 是上面那一排（从左到右），down 是下面一行行的；都没停着是 null。↓ 先到第一行，从第一行再往上到那一排，两头接着光标在框里 */
-export function stepTo(at: string | null, way: 1 | -1, up: readonly string[], down: readonly string[]): string | null {
-  const line = [...up].reverse().concat(down);
+/** ↑↓：up 是上面那一排（从左到右），down 是下面一行行的，end 是最末尾回车以外的另一种用法；都没停着是 null。↓ 先到第一行，从第一行再往上到那一排，两头接着光标在框里；一行都没有时先到那一排 */
+export function stepTo(at: string | null, way: 1 | -1, up: readonly string[], down: readonly string[], end: readonly string[] = []): string | null {
+  const line = [...up].reverse().concat(down, end);
   if (!line.length) return null;
-  if (at === null || !line.includes(at)) return way < 0 ? line.at(-1)! : line[down.length ? up.length : up.length - 1]!;
+  if (at === null || !line.includes(at)) return way < 0 ? line.at(-1)! : line[down.length || !up.length ? up.length : up.length - 1]!;
   return line[line.indexOf(at) + way] ?? null;
 }
 

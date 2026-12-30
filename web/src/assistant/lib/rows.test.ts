@@ -48,6 +48,9 @@ describe('↑↓ 怎么走', () => {
   test('没有行、什么都没有、停着的那一样没了', () => {
     expect(stepTo(null, 1, up, [])).toBe('a');
     expect(stepTo(null, 1, [], [])).toBeNull();
+    // 防：打「sgy」按 ↓，挑中的是「向助手提问」，不是上面那颗「上个月」
+    expect([stepTo(null, 1, up, [], ['问']), stepTo('a', 1, up, [], ['问'])]).toEqual(['a', '问']);
+    expect([stepTo('2', 1, up, down, ['问']), stepTo(null, 1, [], [], ['问'])]).toEqual(['问', '问']);
     expect(stepTo('没了', 1, up, down)).toBe('1');
   });
   test('挑条件时头尾接上', () => {

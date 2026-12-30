@@ -83,12 +83,12 @@ check "组名右边的三角平时不露；主干前面的三角和上面三个�
   "(() => { const mid = (el) => { const b = el.getBoundingClientRect(); return b.left + b.width / 2; };
      return getComputedStyle(document.querySelector('.sb-pack > .icon')).opacity === '0'
        && Math.abs(mid(document.querySelector('.sb-fold > .icon')) - mid(document.querySelector('.sb-fix .nav-row .icon'))) < 1; })()"
-asked="getComputedStyle(document.querySelector('.askbar-go')).backgroundColor"
-quiet=$(ab eval "$asked" 2>/dev/null)
 ab eval "document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]').click()" >/dev/null
 expect "右上角的放大镜：光标进底下的框，放着「知识库」（防：点了没反应，搜的不是知识库）" \
   "document.activeElement === document.querySelector('.askbar input') && document.querySelector('.askbar-chip')?.textContent === '知识库'"
 check "框里没字：右边那颗按不动（防：空着也能搜）" "document.querySelector('.askbar-go').disabled"
+asked="getComputedStyle(document.querySelector('.askbar-go')).backgroundColor"
+quiet=$(ab eval "$asked" 2>/dev/null)
 ab keyboard type "水温" >/dev/null
 expect "框里有字了，右边那颗才亮成主色（防：空着就比框里的字还抢眼）" "$asked !== $quiet && !document.querySelector('.askbar-go').disabled"
 ab eval "document.activeElement.select()" >/dev/null

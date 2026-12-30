@@ -232,7 +232,7 @@ expect "答完：自己打开它指着的那条，抄的那句标黄，框还收
   "(() => { const line = $B.last(), ref = line.refs[0], quote = line.answer.split('|')[1]?.split(']]')[0];
     return line.state === 'done' && $B.opened() === ref.id && ref.id !== window.__was && !!quote && $B.marked() === quote && !$B.on() && !$B.talk()
       && $B.grey().startsWith('是') && !$B.grey().includes('[[') || JSON.stringify([$B.opened(), ref.id, quote, $B.marked(), $B.grey()]); })()"
-check "收着的框右边换成「展开说过的话」" "!!$S.\$('.askbar-more') && !$S.\$('.askbar .keycap')"
+check "收着的框右边换成「展开说过的话」" "!!$S.\$('.askbar-more') && !$S.\$('.askbar-line .keycap')"
 
 # 答到一半人走开了
 ab eval "$B.go('reddit')" >/dev/null
