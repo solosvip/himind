@@ -21,12 +21,15 @@ import Testing
         page.view.loadHTMLString(Self.blinking, baseURL: nil)
         // 系统过一会儿才通知窗口「看不见了」
         try await Task.sleep(for: .seconds(2))
-        var frames: [LiveFrame] = []
-        for _ in 0..<6 {
-            frames.append(try #require(await page.shot().flatMap(LiveFrame.init), "没拍成"))
-            try await Task.sleep(for: .milliseconds(180))
+        let first = try #require(await page.shot().flatMap(LiveFrame.init), "没拍成")
+        var moved = false
+        // 每张隔的时候都不一样：机器忙时拍一张要大半秒，隔得一样就可能正好一秒一张，张张赶上同一半，看着像没动
+        for turn in 0..<30 {
+            try await Task.sleep(for: .milliseconds(120 + turn * 30))
+            moved = try #require(await page.shot().flatMap(LiveFrame.init), "没拍成").difference(first) > 90
+            if moved { break }
         }
-        #expect(zip(frames, frames.dropFirst()).contains { $0.difference($1) > 90 }, "画布没动")
+        #expect(moved, "画布没动")
     }
     #endif
 }
