@@ -56,11 +56,18 @@ struct StudyAnswer: Sendable, Equatable {
         var spots: [Spot] = []
     }
 
+    /// 一页开头那句「是什么」改成
+    struct Head: Sendable, Equatable {
+        var id: String
+        var what: String
+    }
+
     var things: [Thing] = []
     var aliases: [More] = []
     var joins: [Join] = []
     var claims: [Said] = []
     var turned: [Turned] = []
+    var heads: [Head] = []
 
     var isEmpty: Bool { self == StudyAnswer() }
 
@@ -70,7 +77,7 @@ struct StudyAnswer: Sendable, Equatable {
     init?(_ answer: String) {
         guard let from = answer.firstIndex(of: "{"), let to = answer.lastIndex(of: "}"), from < to,
               let json = try? JSONValue.parse(Data(answer[from...to].utf8)),
-              ["东西", "补别名", "合并", "说法", "动旧的"].contains(where: { json[$0].array != nil }) else { return nil }
+              ["东西", "补别名", "合并", "说法", "动旧的", "页头"].contains(where: { json[$0].array != nil }) else { return nil }
         func text(_ value: JSONValue) -> String { (value.string ?? value.int.map(String.init) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
         func texts(_ value: JSONValue) -> [String] { (value.array ?? []).map(text).filter { !$0.isEmpty } }
         func yes(_ value: JSONValue) -> Bool { value == .bool(true) || value.string == "true" || value.string == "是" }
@@ -96,5 +103,6 @@ struct StudyAnswer: Sendable, Equatable {
             .init(id: text($0["id"]), how: How(rawValue: text($0["怎样"])), text: text($0["内容"]), holds: text($0["条件"]), from: text($0["从"]),
                   by: text($0["凭"]), quote: text($0["原话"]), why: text($0["为什么"]), spots: spots($0["放在"]))
         }
+        heads = rows("页头").map { .init(id: text($0["id"]), what: text($0["是什么"])) }.filter { !$0.id.isEmpty && !$0.what.isEmpty }
     }
 }

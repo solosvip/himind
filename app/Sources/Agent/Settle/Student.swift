@@ -1,7 +1,7 @@
 import Foundation
 
 /// 读一份收藏（知识库第 15 张）：先找库里可能有关的旧页，连全文问一回，核对，不对的退一回；长的分段，一段一问，后一段看得到前一段写了什么。
-/// 都读完，拿新写的几条再找一遍旧的，有没给它看过的，再问一回。写进知识树是 KnowledgeStore+Study 的事。
+/// 都读完，拿新写的几条再找一遍旧的，有没给它看过的，再问一回；旧的变了，靠着它的跟着改（Student+Follow）。写进知识树是 KnowledgeStore+Study 的事。
 struct Student: Sendable {
     struct Read: Sendable {
         var draft = StudyDraft()
@@ -34,6 +34,7 @@ struct Student: Sendable {
             try await self.read(source, head + part, pages, quotes, &read)
         }
         try await glance(source, quotes, &read)
+        try await follow(source, quotes, &read)
         return read
     }
 
@@ -132,26 +133,28 @@ struct Student: Sendable {
             # 库里的几条
             \(Self.lines(rows.map(draft.placedLine)))
             """
-        let check: StudyCheck
+        if let check = try await look(.glance, material, source, draft, quotes) { take(check, quotes, source, &read) }
+    }
+
+    /// 头一遍以后的那几问：核对，不对的退一回。没问成、回答认不得的记一笔，回 nil，照已经读出来的写
+    func look(_ round: StudyCheck.Round, _ material: String, _ source: Library.StudySource, _ draft: StudyDraft,
+              _ quotes: QuoteFinder) async throws -> StudyCheck? {
+        let (guide, what) = round == .glance ? (StudyGuide.glance, "再看一眼") : (StudyGuide.follow, "跟着改")
+        func checked(_ text: String) -> StudyCheck? { StudyAnswer(text).map { StudyCheck($0, draft: draft, finder: quotes, names: [:], round: round) } }
         do {
-            guard let done = try await look(material, draft, quotes) else { return AgentLog.write("读收藏：「\(source.key)」再看一眼的回答认不得，照头一遍的写") }
-            check = done
+            let first = try await ask(SettleText.question(guide, material), false), check = checked(first.text)
+            if let check, check.troubles.isEmpty { return check }
+            let wrong = check?.troubles ?? ["没有交成上面写的那个 JSON"]
+            let second = try await ask(SettleText.question(guide, material, again: .wrong(first.text, wrong)), false)
+            if let kept = checked(second.text) ?? check { return kept }
+            AgentLog.write("读收藏：「\(source.key)」\(what)的回答认不得，照已经读出来的写")
         } catch let failure as AIClient.Failure where failure.spares {
-            return AgentLog.write("读收藏：「\(source.key)」再看一眼没问成，照头一遍的写：\(failure.message)")
+            AgentLog.write("读收藏：「\(source.key)」\(what)没问成，照已经读出来的写：\(failure.message)")
         }
-        take(check, quotes, source, &read)
+        return nil
     }
 
-    private func look(_ material: String, _ draft: StudyDraft, _ quotes: QuoteFinder) async throws -> StudyCheck? {
-        func checked(_ text: String) -> StudyCheck? { StudyAnswer(text).map { StudyCheck($0, draft: draft, finder: quotes, names: [:], round: .glance) } }
-        let first = try await ask(SettleText.question(StudyGuide.glance, material), false), check = checked(first.text)
-        if let check, check.troubles.isEmpty { return check }
-        let wrong = check?.troubles ?? ["没有交成上面写的那个 JSON"]
-        let second = try await ask(SettleText.question(StudyGuide.glance, material, again: .wrong(first.text, wrong)), false)
-        return checked(second.text) ?? check
-    }
-
-    private static func lines(_ lines: [String]) -> String { lines.isEmpty ? "（没有）" : lines.joined(separator: "\n") }
+    static func lines(_ lines: [String]) -> String { lines.isEmpty ? "（没有）" : lines.joined(separator: "\n") }
 }
 
 extension AIClient.Failure {

@@ -14,6 +14,8 @@ struct StudyDraft: Sendable {
         var aliases: [String] = []
         var added: [String] = []
         var what = ""
+        /// 库里的那一页，「是什么」这次换了
+        var retold = false
         /// 归在哪下面：编的号，或者几个字
         var under = ""
         /// 可能和哪一页是同一样（编的号）
@@ -42,6 +44,8 @@ struct StudyDraft: Sendable {
         var became: String?
         /// 从哪一条改成的（编的号）
         var was: String?
+        /// 这一份没直接说到它，是跟着别的一条变的
+        var follows = false
 
         var isNew: Bool { said.id.isEmpty }
         /// 还算数的、说不准的
@@ -83,6 +87,9 @@ struct StudyDraft: Sendable {
     var shown: Set<String> { Set(claims.lazy.map(\.said.id).filter { !$0.isEmpty }) }
     /// 整页给它看过的旧页（库里的号）
     var opened: Set<String> { Set(pages.lazy.filter { $0.left != nil }.compactMap(\.id)) }
+
+    /// 不算数了、换掉了的旧说法（第几条）：靠着它们的要跟着看一遍。用户自己定过的不会真动，不算
+    var struck: [Int] { claims.indices.filter { !claims[$0].isNew && !claims[$0].isLive && !claims[$0].said.own } }
 
     /// 这回写过、动过的几页（第几页）：新开的，和有新写的、动过的说法的
     var busy: [Int] {
@@ -176,6 +183,14 @@ struct StudyDraft: Sendable {
         return line(at) + (pages.isEmpty ? "" : "　在：" + pages.joined(separator: "、"))
     }
 
+    /// 刚变的一条：原来怎么说、现在怎样
+    func turnedLine(_ at: Int) -> String {
+        let one = claims[at], now = one.became.flatMap(claim).map { "，" + line($0) } ?? ""
+        let notes = [one.why.orNil, one.from.orNil.map { $0 + " 起" }].compactMap { $0.map { SettleText.line($0) } }
+        return "- \(Self.claimCode(at)) 原来：\(SettleText.line(one.said.line))\n  现在：\(one.how?.rawValue ?? "")\(now)"
+            + (notes.isEmpty ? "" : "（" + notes.joined(separator: "；") + "）")
+    }
+
     // MARK: - 收下它交回来的
 
     struct Taken: Sendable {
@@ -183,9 +198,9 @@ struct StudyDraft: Sendable {
         var claims: [Int] = []
     }
 
-    /// answer 是核对过的（StudyCheck）；saved 是这份哪天存的。回新开了哪几页、新写了哪几条
+    /// answer 是核对过的（StudyCheck）；saved 是这份哪天存的；follows 是跟着别的一条改的那一问。回新开了哪几页、新写了哪几条
     @discardableResult
-    mutating func take(_ answer: StudyAnswer, _ finder: QuoteFinder, saved: String) -> Taken {
+    mutating func take(_ answer: StudyAnswer, _ finder: QuoteFinder, saved: String, follows: Bool = false) -> Taken {
         var taken = Taken(), ids: [String: String] = [:]
         for thing in answer.things {
             pages.append(.init(name: thing.name, aliases: thing.aliases, added: thing.aliases, what: thing.what, left: 0))
@@ -205,7 +220,12 @@ struct StudyDraft: Sendable {
             taken.claims.append(claims.count - 1)
             if !one.id.isEmpty { ids[one.id] = Self.claimCode(claims.count - 1) }
         }
-        for one in answer.turned { if let at = claim(code(one.id)), let new = turn(at, one, finder, saved, code) { taken.claims.append(new) } }
+        for one in answer.turned {
+            guard let at = claim(code(one.id)) else { continue }
+            if follows { claims[at].follows = true }
+            if let new = turn(at, one, finder, saved, code) { taken.claims.append(new) }
+        }
+        for head in answer.heads { if let at = page(code(head.id)) { (pages[at].what, pages[at].retold) = (head.what, true) } }
         for join in answer.joins { if let keep = page(code(join.keep)), let gone = page(code(join.gone)) { merge(gone, into: keep, join.why) } }
         return taken
     }
@@ -230,7 +250,11 @@ struct StudyDraft: Sendable {
     /// 动一条。改成的另写一条，回它是第几条；这次刚写的那条就地改，不留旧的
     private mutating func turn(_ at: Int, _ one: StudyAnswer.Turned, _ finder: QuoteFinder, _ saved: String, _ code: (String) -> String) -> Int? {
         guard claims[at].isLive, let how = one.how else { return nil }
-        let by = claim(code(one.by)), quote = finder.kept(one.quote) ?? by.flatMap { claims[$0].quote }
+        let follows = claims[at].follows
+        var by = claim(code(one.by))
+        // 跟着改的，凭的是刚变的那一条：它换成了新的，这一份的原话就在新的那条上
+        if follows { by = by.map { claims[$0].became.flatMap(claim) ?? $0 } }
+        let quote = finder.kept(one.quote) ?? by.flatMap { claims[$0].quote }
         switch how {
         case .same:
             claims[at].cited = true
@@ -239,7 +263,7 @@ struct StudyDraft: Sendable {
             (claims[at].how, claims[at].why, claims[at].said.unsure) = (.unsure, one.why, true)
         case .ended, .wrong:
             (claims[at].how, claims[at].why, claims[at].from) = (how, one.why, one.from)
-            claims[at].became = by.flatMap { $0 == at ? nil : Self.claimCode($0) }
+            claims[at].became = follows ? nil : by.flatMap { $0 == at ? nil : Self.claimCode($0) }
         case .changed:
             let wanted = placed(one.spots, code)
             var spots = claims[at].spots.map { old in
@@ -248,13 +272,15 @@ struct StudyDraft: Sendable {
                 return new
             }
             spots += wanted.filter { one in !spots.contains { $0.page == one.page } }
-            var said = Past(id: "", text: one.text, holds: one.holds.orNil, since: one.from.orNil, who: claims[at].said.who, saved: saved)
+            // 旧的那句是谁说的，和改过以后的不相干：凭这次哪一条改的，就是那一条的人；没写的就是这一份的作者
+            var said = Past(id: "", text: one.text, holds: one.holds.orNil, since: one.from.orNil, who: by.map { claims[$0].said.who } ?? [], saved: saved)
             guard !claims[at].isNew else {
                 if said.since == nil { said.since = claims[at].said.since }
+                if said.who.isEmpty { said.who = claims[at].said.who }
                 (claims[at].said, claims[at].spots) = (said, spots)
                 return nil
             }
-            claims.append(.init(said: said, spots: spots, cited: quote != nil, quote: quote, was: Self.claimCode(at)))
+            claims.append(.init(said: said, spots: spots, cited: quote != nil, quote: quote, was: Self.claimCode(at), follows: follows))
             (claims[at].how, claims[at].why, claims[at].from, claims[at].became) = (.changed, one.why, one.from, Self.claimCode(claims.count - 1))
             return claims.count - 1
         }

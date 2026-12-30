@@ -8,6 +8,8 @@ extension KnowledgeStore {
         var text: String
         var holds, since, until, dated: String?
         var unsure = false
+        /// 字或者标记是用户自己定的：AI 不动它
+        var own = false
         /// 谁说的，至多三个
         var who: [String] = []
         /// 头一处出处是哪天存的
@@ -99,7 +101,8 @@ extension KnowledgeStore {
             for row in try rows(.claims, "WHERE id IN (\(Self.marks(chunk.count)))", chunk.map(SQLite.Value.text)) {
                 guard let id = row["id"] else { continue }
                 found[id] = PastClaim(id: id, text: row["text"] ?? "", holds: row["holds"], since: row["since"], until: row["until"], dated: row["dated"],
-                                      unsure: row["state"] == "unsure", pages: (homes[id] ?? []).filter { !gate.hidden.contains($0) })
+                                      unsure: row["state"] == "unsure", own: !row.edited(["text", "mark"]).isEmpty,
+                                      pages: (homes[id] ?? []).filter { !gate.hidden.contains($0) })
             }
             for row in try database.rows(Self.voices(chunk.count), chunk.map(SQLite.Value.text)) {
                 guard let id = row[0].text, var claim = found[id] else { continue }

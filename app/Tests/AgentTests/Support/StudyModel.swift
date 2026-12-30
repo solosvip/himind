@@ -1,10 +1,10 @@
 import Foundation
 @testable import Agent
 
-/// 假的模型（每存一条自己读一遍的检查）：读收藏的那两问由它答，照说明书要的 JSON 交。拆和旧的归、查、写转给另一个（SettleModel）。
+/// 假的模型（每存一条自己读一遍的检查）：读收藏的那三问由它答，照说明书要的 JSON 交。拆和旧的归、查、写转给另一个（SettleModel）。
 /// 只看这一问的材料：收藏里有哪句（Fact.says），就照那一条写；要动的旧说法不在材料里，就当是新的写。
 final class StudyModel: AIAsker, @unchecked Sendable {
-    enum Kind: String, Sendable { case read = "读", glance = "看", other = "旧" }
+    enum Kind: String, Sendable { case read = "读", glance = "看", follow = "跟", other = "旧" }
 
     /// 收藏里的一句话，读到了怎么写
     struct Fact: Sendable {
@@ -24,6 +24,19 @@ final class StudyModel: AIAsker, @unchecked Sendable {
         var how = StudyAnswer.How.same
     }
 
+    /// 靠着别的一条才成立的：那一条在「刚变的」里，这一条就跟着动；head 是那一页的「是什么」改成
+    struct Tied: Sendable {
+        /// 靠着哪一条（那一条的字）
+        let to: String
+        /// 这一条的字；改页头的写页名
+        let old: String
+        var how = StudyAnswer.How.ended
+        var text = ""
+        var short = ""
+        var why = ""
+        var head = ""
+    }
+
     /// 要新开一页时怎么写
     struct Page: Sendable {
         let name: String
@@ -40,10 +53,11 @@ final class StudyModel: AIAsker, @unchecked Sendable {
         var joins: [JSONValue] = []
         var claims: [JSONValue] = []
         var turned: [JSONValue] = []
+        var heads: [JSONValue] = []
 
         var json: String {
             let value = JSONValue.object(["东西": .array(things), "补别名": .array(aliases), "合并": .array(joins), "说法": .array(claims),
-                                          "动旧的": .array(turned)])
+                                          "动旧的": .array(turned), "页头": .array(heads)])
             return "```json\n" + ((try? value.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "") + "\n```"
         }
     }
@@ -51,11 +65,15 @@ final class StudyModel: AIAsker, @unchecked Sendable {
     /// 这一问的材料
     struct Material: Sendable {
         let text: String
-        /// 新存的那一份（头一遍）、这次新写的（再看一眼）
+        /// 新存的那一份（头一遍）、这次新写的（再看一眼）、刚变的和这次新写的（跟着改）
         let fresh: String
 
         init(_ question: String) {
             text = question.components(separatedBy: "\n=====\n<材料>\n").last?.components(separatedBy: "\n</材料>").first ?? ""
+            if text.hasPrefix("# 刚变的") {
+                fresh = text.components(separatedBy: "\n# 其他说法").first ?? ""
+                return
+            }
             let head = text.contains("\n# 新存的") ? "\n# 新存的" : "\n# 这次新写的"
             let from = text.components(separatedBy: head).dropFirst().joined(separator: head)
             fresh = head.hasSuffix("新写的") ? from.components(separatedBy: "\n# ").first ?? "" : from
@@ -73,6 +91,16 @@ final class StudyModel: AIAsker, @unchecked Sendable {
             let old = fresh.isEmpty ? text : text.replacingOccurrences(of: fresh, with: "")
             return old.components(separatedBy: "\n").first { $0.contains(" " + said) && $0.hasPrefix("c") }?.components(separatedBy: " ").first
         }
+
+        /// 刚变的几条里，这一条编成了几号
+        func struck(_ said: String) -> String? {
+            fresh.components(separatedBy: "\n").first { $0.hasPrefix("- c") && $0.contains(" 原来：" + said) }.map { String($0.dropFirst(2).prefix { $0 != " " }) }
+        }
+
+        /// 列出来的几页「是什么」里，这一页编成了几号
+        func head(_ name: String) -> String? {
+            text.components(separatedBy: "\n").first { $0.hasPrefix("t") && $0.contains(" \(name)：") }?.components(separatedBy: " ").first
+        }
     }
 
     /// 这一问怎么答：照常、照常的改几处、答成这样、没答成、一直不答（等停下）
@@ -82,15 +110,15 @@ final class StudyModel: AIAsker, @unchecked Sendable {
     }
 
     let name = "假的读收藏的模型"
-    private let facts: [Fact], pages: [Page], others: SettleModel, cost: Int64?
+    private let facts: [Fact], pages: [Page], ties: [Tied], others: SettleModel, cost: Int64?
     private let lock = NSLock()
     private var questions: [(kind: Kind, text: String)] = []
     private var turn: @Sendable (Kind, Int) async -> Turn
 
     /// turn 拿到的是哪一种、那一种的第几问
-    init(_ facts: [Fact], pages: [Page] = [], others: SettleModel = SettleModel([]), cost: Int64? = nil,
+    init(_ facts: [Fact], pages: [Page] = [], ties: [Tied] = [], others: SettleModel = SettleModel([]), cost: Int64? = nil,
          _ turn: @escaping @Sendable (Kind, Int) async -> Turn = { _, _ in .usual }) {
-        (self.facts, self.pages, self.others, self.cost, self.turn) = (facts, pages, others, cost, turn)
+        (self.facts, self.pages, self.ties, self.others, self.cost, self.turn) = (facts, pages, ties, others, cost, turn)
     }
 
     /// 问过哪几种，照先后：「读看读」
@@ -102,14 +130,15 @@ final class StudyModel: AIAsker, @unchecked Sendable {
 
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let text = messages.last?.content ?? ""
-        let kind: Kind = text.hasPrefix(StudyGuide.read) ? .read : text.hasPrefix(StudyGuide.glance) ? .glance : .other
+        let guides: [(Kind, String)] = [(.read, StudyGuide.read), (.glance, StudyGuide.glance), (.follow, StudyGuide.follow)]
+        let kind = guides.first { text.hasPrefix($0.1) }?.0 ?? .other
         let (nth, turn) = lock.withLock {
             questions.append((kind, text))
             return (questions.filter { $0.kind == kind }.count, self.turn)
         }
         if kind == .other { return await others.askLong(messages, web: web) }
         let material = Material(text)
-        var reply = kind == .read ? read(material) : glance(material)
+        var reply = kind == .read ? read(material) : kind == .glance ? glance(material) : follow(material)
         switch await turn(kind, nth) {
         case .usual: break
         case .edits(let edit): edit(&reply, material)
@@ -154,6 +183,26 @@ final class StudyModel: AIAsker, @unchecked Sendable {
             guard let old = material.claim(fact.old) else { continue }
             let new = material.fresh.components(separatedBy: "\n").first { $0.contains(" " + (fact.text.isEmpty ? fact.says : fact.text)) }
             if let new { reply.turned.append(Self.turned(old, fact, by: new.components(separatedBy: " ").first ?? "")) }
+        }
+        return reply
+    }
+
+    /// 它靠着的那条刚变了，它自己又列在里头，就动
+    private func follow(_ material: Material) -> Reply {
+        var reply = Reply()
+        for tied in ties {
+            guard let to = material.struck(tied.to) else { continue }
+            if !tied.head.isEmpty {
+                if let page = material.head(tied.old) { reply.heads.append(.object(["id": .string(page), "是什么": .string(tied.head)])) }
+                continue
+            }
+            guard let old = material.claim(tied.old) else { continue }
+            let on = material.text.components(separatedBy: "\n").first { $0.hasPrefix(old + " ") }?.components(separatedBy: "　在：").last ?? ""
+            let spots = on.components(separatedBy: "、").compactMap { $0.components(separatedBy: " ").last }.map { page in
+                JSONValue.object(["页": .string(page), "短句": .string(tied.short)])
+            }
+            reply.turned.append(.object(["id": .string(old), "怎样": .string(tied.how.rawValue), "内容": .string(tied.text), "从": .string("2026-11"),
+                                         "凭": .string(to), "放在": .array(tied.short.isEmpty ? [] : spots), "为什么": .string(tied.why)]))
         }
         return reply
     }

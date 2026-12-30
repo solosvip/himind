@@ -68,6 +68,10 @@ extension Library {
 
     /// 找到的几页旧的、几条旧的，写成给 AI 看的
     func knowledgePast(pages: [String], best: [String]) throws -> [KnowledgeStore.PastPage] { try knowledge.past(pages: pages, best: best, timeZone) }
+    /// 整页都要：一页几百条的也装得下
+    func knowledgeWhole(pages: [String], best: [String]) throws -> [KnowledgeStore.PastPage] {
+        try knowledge.past(pages: pages, best: best, most: 400, room: 36_000, timeZone)
+    }
     func knowledgePast(claims: [String]) throws -> [KnowledgeStore.PastClaim] { try knowledge.past(claims, timeZone) }
 
     func knowledgeThings(_ numbers: [Int64]) throws -> [Int64: (key: KnowledgeIndex.Key, topic: String?)] {

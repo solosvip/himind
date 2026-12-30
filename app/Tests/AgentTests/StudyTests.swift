@@ -165,7 +165,8 @@ import Testing
             let claims = try #require(try await Self.page(run, "手冲咖啡")).claims
             #expect(claims.count == 3 && !claims.contains { $0.text == Self.warm.says }, "旧的划掉了：\(claims.map(\.text))")
             let new = try #require(claims.first { $0.text == Self.hotter.text })
-            #expect(new.supports.map { $0.quotes.map(\.text) } == [[Self.warm.says], [Self.hotter.says]], "旧的那份还在它下面，各有各的原话")
+            #expect(new.supports.map { $0.quotes.map(\.text) } == [[Self.hotter.says], [Self.warm.says]], "这一份在头一个，旧的那份还在下面，各有各的原话")
+            #expect(new.supports.map(\.relation) == [.same, .adds] && new.mark == .single && new.why == "仅阿木一处来源", "旧的那份没这么说，不算两处：\(new)")
             #expect(try run.agent.rows("SELECT state, until, became, because FROM kb_claims WHERE text = '\(Self.warm.says)'")
                     == [[.text("changed"), .text("2026-11-09"), .text(new.id), .text("新的这份说了")]])
             #expect(try run.agent.rows("SELECT label, short FROM kb_places WHERE claim = '\(new.id)'") == [[.text("水温"), .text("94 度才不酸")]], "小名字照旧")
@@ -177,7 +178,7 @@ import Testing
             #expect(try await Self.page(run, "手冲咖啡")?.claims.count == 4)
             #expect(try run.agent.rows("SELECT COUNT(*) FROM kb_claims WHERE text = '\(Self.both.says)'") == [[.integer(1)]], "一句话只有一份")
         }
-        #expect(run.model.asked == "读读读读", "\(run.model.asked)")
+        #expect(run.model.asked == "读读读跟读", "旧的改了，多看一遍靠着它的：\(run.model.asked)")
     }
 
     @Test("一份材料让它看出库里两页是同一样：合成一页，名字、别的叫法、说法都跟过去；撤掉以后还是两页") func joins() async throws {
@@ -266,7 +267,7 @@ import Testing
         run.clock.advance(seconds: 5)
         try await Self.turn(run, true)
         try await Self.keep(run, "101", [moved.says])
-        #expect(run.model.asked == "读看" && run.model.asked(.read).first?.contains(moved.old) == false, "\(run.model.asked)")
+        #expect(run.model.asked == "读看跟" && run.model.asked(.read).first?.contains(moved.old) == false, "\(run.model.asked)")
         #expect(try await run.library.knowledgeTopic(ids[0]).claims.contains { $0.text == moved.old } == false, "划掉了，页上不列")
         #expect(try run.agent.rows("SELECT state, because FROM kb_claims WHERE text = '\(moved.old)'") == [[.text("ended"), .text("新的这份说了")]])
         let did = try #require(try await Self.recent(run).first).did
@@ -282,6 +283,7 @@ import Testing
         try await Self.keep(run, "102", [Self.hotter.says, Self.paper.says], by: Walk.mu)
         let claims = try #require(try await Self.page(run, "手冲咖啡")).claims
         #expect(claims.map(\.text) == [Self.warm.says, Self.paper.says] && claims[0].mark == .disputed, "\(claims)")
+        #expect(run.model.asked == "读读", "没真动它，也就没有靠着它要改的")
         #expect(try await KnowledgeTreeTests.broken(run.library).isEmpty)
     }
 }

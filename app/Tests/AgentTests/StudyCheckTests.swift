@@ -79,6 +79,19 @@ import Testing
         #expect(try Self.check(#"{"动旧的":[{"id":"c1","怎样":"一样"}]}"#, .glance).kept.turned.isEmpty)
     }
 
+    @Test("跟着改：只认列给它的几条、几页；没有「说错了」；页头和原来一样的不算") func follows() throws {
+        let round = StudyCheck.Round.follow(claims: [0], pages: [0])
+        let check = try Self.check("""
+            {"动旧的":[{"id":"c1","怎样":"改成","内容":"水温看豆子","凭":"c1","为什么":"壶换了"}],"页头":[{"id":"t1","是什么":"一种咖啡"},{"id":"t2","是什么":"别的"}],
+             "合并":[{"留":"t1","并进来":"t2"}]}
+            """, round)
+        #expect(check.kept.turned.map(\.text) == ["水温看豆子"] && check.kept.heads.isEmpty && check.kept.joins.isEmpty)
+        #expect(check.troubles == ["「页头」里的 t2 不在给你的那几页里"], "\(check.troubles)")
+        #expect(try Self.check(#"{"动旧的":[{"id":"c1","怎样":"说错了"}]}"#, round).troubles == ["动 c1 的「怎样」只能是：不算了、改成、说不准"])
+        #expect(try Self.check(#"{"动旧的":[{"id":"c1","怎样":"不算了"}]}"#, .follow(claims: [], pages: [])).troubles == ["「动旧的」里的 c1 不在给你的那几条里"])
+        #expect(try Self.check(#"{"页头":[{"id":"t1","是什么":"一种冲法"}]}"#, round).kept.heads == [.init(id: "t1", what: "一种冲法")])
+    }
+
     @Test("收下以后，它起的号接着编下去，下一问指得着；刚写的那条又改，就地改") func drafts() throws {
         var draft = Self.draft
         let finder = QuoteFinder(Self.text)
@@ -92,7 +105,7 @@ import Testing
         let spots = draft.claims.map(\.spots)
         #expect(spots[1].map(\.page) == ["t2", "t1"] && spots[2] == [.init(page: "t1", section: "水温")], "\(spots)")
         #expect(draft.claims[0].how == .changed && draft.claims[0].became == "c3" && draft.claims[0].from == "2026-11")
-        #expect(draft.claims[2].said.who == ["老周"])
+        #expect(draft.claims[2].said.who.isEmpty, "改过以后是这一份说的，不再算老周说的")
         let page = draft.text(ofPage: 0)
         #expect(page.hasPrefix("## 手冲咖啡 [t1]　又叫：手冲\n是什么：一种咖啡\n节：") && page.contains("c3 水温要到 92 度") && !page.contains("90 度"), "\(page)")
 
