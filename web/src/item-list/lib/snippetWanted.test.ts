@@ -29,6 +29,11 @@ describe('推文那一行露不露搜到的那句', () => {
     expect(tweet(item({ lead: `第一句\nClaude ${long}` }), ['claude'])).toBe(false);
     expect(tweet(item({ lead: '看这个 https://claude.ai/new' }), ['claude'])).toBe(false);
   });
+  test('打的是一句话，没有词可标黄：那句行上看不全的露，整个看得见的不露（防：短推文下面又写一遍一样的）', () => {
+    const asked = ['旧雨伞换伞骨要花多少钱'];
+    expect(tweet(item({ lead: '本周读到的十件事', snippet: '…旧雨伞换伞骨一共花了十二块…' }), asked)).toBe(true);
+    expect(tweet(item({ lead: '旧雨伞换伞骨\n一共花了 十二块', snippet: '旧雨伞换伞骨 一共花了 十二块' }), asked)).toBe(false);
+  });
   test('不搜、后台没给那句：不露', () => {
     expect(tweet(item({}), undefined)).toBe(false);
     expect(tweet(item({}), [])).toBe(false);

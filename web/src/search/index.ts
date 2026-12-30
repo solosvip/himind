@@ -8,6 +8,6 @@ export { SearchAuthors } from './lib/SearchAuthors';
 export { closeSearch, openSearch } from './lib/panelStore';
 export { BLANK, queryHere } from './lib/panel';
 export type { PanelData, PanelNames, PanelQuery, PanelSource } from './lib/panel';
-export { NO_QUERY, readQuery, searchFilter, searchTitle, searchWords, TIMES, WHAT_WIRE, writeQuery } from './lib/query';
+export { isSentence, NO_QUERY, readQuery, searchFilter, searchTitle, searchWords, TIMES, WHAT_WIRE, writeQuery } from './lib/query';
 export type { SearchQuery, TimeName } from './lib/query';
 export { useDetailHits } from './lib/detailHits';

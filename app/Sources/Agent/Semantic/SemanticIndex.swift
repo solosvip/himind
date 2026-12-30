@@ -48,6 +48,8 @@ final class SemanticIndex {
     /// changes 记得到的最早那一回之前是第几回：问得比它还早的（或者整个删掉重建过）记不到，整块重读
     private var forgotten = 0
     static let changeLog = 2000
+    /// 照第几版的切法切的段，记在这个库的 user_version 里。改了切法就加一，旧的夜里重算
+    static let cut: Int64 = 1
 
     init(folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -98,6 +100,8 @@ final class SemanticIndex {
         if !Set(try database.rows("PRAGMA table_info(passages)").compactMap { $0[1].text }).contains("page") {
             try database.execute("ALTER TABLE passages ADD COLUMN page INTEGER")
         }
+        // 搜索第 10 张起一段切得短（Passages.shortened）：以前算的都当没算过，夜里照新的切法再算；算完以前旧的照样搜得到
+        let longer = try database.rows("PRAGMA user_version")[0][0].integer ?? 0 < cut
         // 数有几条能搜图片、视频用：新加的列在向量后面，不走索引就得把每段的向量都读一遍
         try database.execute("CREATE INDEX IF NOT EXISTS passages_media ON passages (kind, comment, item_id) WHERE kind > 0")
         let hadDone = try database.rows("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'done'").first != nil
@@ -111,7 +115,8 @@ final class SemanticIndex {
         // 第 05 张算好的：有段的就是算过的
         if !hadDone { try database.execute("INSERT OR IGNORE INTO done (item_id) SELECT DISTINCT item_id FROM passages") }
         // 第 07 张以前算过的只算了字：都当没算过，补队伍时排成不急的，夜里照新的再算一遍（字照用不重算，只现算本机已有的图片、视频）
-        if withoutMedia { try database.execute("DELETE FROM done") }
+        if withoutMedia || longer { try database.execute("DELETE FROM done") }
+        if longer { try database.execute("PRAGMA user_version = \(cut)") }
         return database
     }
 

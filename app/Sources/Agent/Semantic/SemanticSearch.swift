@@ -15,8 +15,10 @@ import Shared
 // 靠字搜到的，不框一张不相干的图），字的那段照旧写。
 // 字够不够像照 Likeness（待定第 260 张）：最像的也不像，按意思搜到的字都不算，只留一字不差的、作者对上的、画面搜到的，一条都不剩就回 looked（查过多少条）；
 // 说不准是不是的照排，回 near。
+// 打的是一句话（AskedWords，搜索第 10 张）：再拆开了按字找一遍。没按意思找时（没开、没起来、出错）全靠它；按意思找过的，只掺进来对得特别准的几条。
+// 给出来的那一段从答案前后截（excerpt）。
 // 没开语义搜索、一段都还没算好：只排关键词搜到的（照从新到旧），不起向量服务；向量服务这一回算不成（出错、起不来）也一样，只记日志。
-// 向量服务还没起来、网页没说等（wait）：先叫它起来，回「正在准备」，网页再问一回时等它起好（EmbeddingService 只起一个）。
+// 向量服务还没起来、网页没说等（wait）：先叫它起来，回「正在准备」，网页再问一回时等它起好（EmbeddingService 只起一个）。其他 AI 来搜的先给按字找到的。
 // 先要照新的版本单补装库（本地模型统一管理第 02 张）：「正在准备」带 updating；带 wait 的最多等 hold，没补完照旧这么回，网页接着问。
 // 要用向量模型先腾地方（本地模型统一管理第 04 张）：内存不够时后台在做的转文字马上停下让路，回话带 paused（网页弹提示条）；
 // 算查询的那几句是 urgent：算完内存统筹再留一分钟，这一分钟里又搜了照常搜，让路的接着等。
@@ -27,6 +29,8 @@ actor SemanticSearch {
     static let candidates = 1000
     static let keywordHits = 200
     static let fusion = 60.0
+    /// 最前面几条到全文里截（长文几万字，条条都截要等）；跟在「意思上最像的那一小段」后面的那一截多长
+    static let excerpts = 40, beside = 150
 
     private let library: Library
     private let setup: SemanticSetup
@@ -75,24 +79,37 @@ actor SemanticSearch {
         var looked: SemanticAPI.Looked?
     }
 
+    /// 向量服务还没起来时怎么办（哪种都马上叫它起来）
+    enum Patience: Sendable {
+        /// 先回「正在准备」：窗口头一回问
+        case later
+        /// 等它起好再搜：窗口带 wait 的那一回
+        case hold
+        /// 先给按字找到的，带着 preparing：其他 AI 来搜，一回就要有东西
+        case words
+    }
+
     /// scope 里的 search 只用收藏时间（词照 q 拆）
-    func search(_ q: String, scope: ItemPages.Scope, what: SemanticAPI.What = .text, comments: Bool, wait: Bool) async throws -> SemanticAPI.Results {
+    func search(_ q: String, scope: ItemPages.Scope, what: SemanticAPI.What = .text, comments: Bool, patience: Patience) async throws -> SemanticAPI.Results {
         let words = ItemSearch.words(q)
         guard !words.isEmpty else { return SemanticAPI.Results(preparing: false, items: [], hits: []) }
         var plain = scope
         plain.search = ItemPages.Search(words: [], from: scope.search?.from, to: scope.search?.to)
         var meaning = await setup.usable()
         if meaning { meaning = try await library.semanticReady() }
-        if meaning, !wait, !(await setup.loaded) {
+        var early: SemanticAPI.Results?
+        if meaning, patience != .hold, !(await setup.loaded) {
             let updating = await setup.needsUpdate()
             // 在补装库的不腾：补完试一回才装模型，那时照常排（不为了等补装叫转文字停下）
             let paused = updating ? [] : await setup.makeRoom()
             let setup = self.setup
             Task { _ = try? await setup.vectors([q], instruction: Self.instruction, urgent: true) }
-            return SemanticAPI.Results(preparing: true, updating: updating ? true : nil, paused: Self.named(paused), items: [], hits: [])
+            let started = SemanticAPI.Results(preparing: true, updating: updating ? true : nil, paused: Self.named(paused), items: [], hits: [])
+            guard patience == .words else { return started }
+            (early, meaning) = (started, false)
         }
         // 先补装库（himind 升级以后头一回用，本地模型统一管理第 02 张）要几分钟：带 wait 的也最多等一会儿，没补完照旧回「在更新库」，网页接着问
-        if meaning, wait, !(await setup.updated(within: hold)) {
+        if meaning, patience == .hold, !(await setup.updated(within: hold)) {
             return SemanticAPI.Results(preparing: true, updating: true, items: [], hits: [])
         }
         let paused = meaning ? await setup.makeRoom() : []
@@ -101,9 +118,17 @@ actor SemanticSearch {
         let kinds = Kind.of(what)
         let withText = kinds.contains { $0.media == nil }
         let exact = withText ? try await library.page(keyword, at: .newest, limit: Self.keywordHits)?.items ?? [] : []
+        // 打的是一句话：拆开了再按字找一遍（AskedWords）
+        let sentence = withText ? AskedWords(q) : nil
+        var asked = if let sentence { try await library.asked(sentence, in: plain) } else { [ItemPages.Asked]() }
         let ranked = meaning ? await closest(q, kinds: kinds, scope: plain, comments: comments) : []
-        var results = try await merge(q: q, words: words, exact: exact, ranked: ranked)
-        results.paused = Self.named(paused)
+        // 按意思比过了，按字的只掺进来对得特别准的（多半是名字、型号）：别的掺进来，量过，排得更乱
+        if ranked.contains(where: { $0.kind.media == nil }) { asked = asked.filter { $0.words >= Likeness.apart && $0.score >= Likeness.sure } }
+        var results = try await merge(q: q, words: words, exact: exact, asked: asked, ranked: ranked)
+        if let sentence { try await excerpt(&results, sentence) }
+        results.preparing = early != nil
+        results.updating = early?.updating
+        results.paused = early?.paused ?? Self.named(paused)
         return results
     }
 
@@ -125,7 +150,7 @@ actor SemanticSearch {
         let matches = await closest(text, kinds: [.text], scope: .init(source: nil), comments: false, urgent: false).first?.matches ?? []
         var found: [Near] = []
         for match in matches.prefix(limit).prefix(while: { $0.score >= Likeness.least }) {
-            if let passage = try await library.semanticPassage(item: match.item, seq: match.seq) { found.append(.init(item: match.item, text: passage.text)) }
+            if let text = try await library.semanticAround(item: match.item, seq: match.seq) { found.append(.init(item: match.item, text: text)) }
         }
         return found
     }
@@ -144,7 +169,7 @@ actor SemanticSearch {
             return zip(kinds, queries).map { kind, query in
                 let matches = matrix.best(query, comments: comments, media: kind.media, among: allowed, limit: Self.candidates)
                 guard kind.media == nil else { return Ranked(kind: kind, matches: matches) }
-                let likeness = Likeness(matches.first?.score)
+                let likeness = Likeness(matches.first?.score, enough: Likeness.enoughOfItem)
                 guard likeness == .none else { return Ranked(kind: kind, matches: matches, likeness: likeness) }
                 let written = matrix.written(among: allowed).count
                 return Ranked(kind: kind, matches: matches, likeness: likeness, looked: .init(items: written, left: allowed.count - written))
@@ -156,12 +181,13 @@ actor SemanticSearch {
     }
 
     /// 几份名次合在一起排，取前 maxResults 条，补上列表要的那一行和搜到的那一段、那张图
-    private func merge(q: String, words: [String], exact: [WindowAPI.Item], ranked: [Ranked]) async throws -> SemanticAPI.Results {
+    private func merge(q: String, words: [String], exact: [WindowAPI.Item], asked: [ItemPages.Asked], ranked: [Ranked]) async throws -> SemanticAPI.Results {
         var score: [Int64: Double] = [:]
         for one in ranked {
             for (rank, match) in one.matches.enumerated() { score[match.item, default: 0] += 1 / (Self.fusion + Double(rank + 1)) }
         }
         for (rank, item) in exact.enumerated() { score[item.id, default: 0] += 1 / (Self.fusion + Double(rank + 1)) }
+        for (rank, one) in asked.enumerated() { score[one.item, default: 0] += 1 / (Self.fusion + Double(rank + 1)) }
         let matches = ranked.flatMap(\.matches)
         // 每条的作者要拿来比名字：意思上搜到的也要那一行（最多 candidates 条），排完前 maxResults 条照用
         var rows = Dictionary(exact.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -172,9 +198,10 @@ actor SemanticSearch {
         let similarity = Dictionary(matches.map { ($0.item, $0.score) }, uniquingKeysWith: max)
         let pictures = Self.firsts(ranked.filter { $0.kind.media != nil })
         let exactIds = Set(exact.map(\.id)), sure = exactIds.union(named)
-        // 字都不像：只是意思上最像的那几条不算
-        let meant = ranked.first { $0.kind.media == nil }, unlike = meant?.likeness == Likeness.none
-        let order = score.keys.filter { !unlike || sure.contains($0) || pictures[$0] != nil }.sorted { a, b in
+        // 字都不像，或者这一回没按意思找：意思上最像的、只对上零星几截的都不算
+        let meant = ranked.first { $0.kind.media == nil }, unlike = (meant?.likeness ?? Likeness.none) == Likeness.none
+        let worded = Set(asked.filter { Likeness($0) != .none }.map(\.item))
+        let order = score.keys.filter { !unlike || sure.contains($0) || worded.contains($0) || pictures[$0] != nil }.sorted { a, b in
             let (na, nb) = (named.contains(a), named.contains(b))
             if na != nb { return na }
             if score[a]! != score[b]! { return score[a]! > score[b]! }
@@ -201,9 +228,31 @@ actor SemanticSearch {
             items.append(rows[id]!)
             hits.append(hit)
         }
-        let doubtful = meant.map { $0.likeness != .clear } ?? false
+        // 说不准是不是：按意思、按字都没有明摆着对得上的
+        let doubtful = (meant.map { $0.likeness != .clear } ?? !asked.isEmpty) && Likeness(asked.first) != .clear
         return SemanticAPI.Results(preparing: false, near: doubtful && sure.isEmpty && !items.isEmpty ? true : nil,
                                    looked: items.isEmpty ? meant?.looked : nil, items: items, hits: hits)
+    }
+
+    /// 打的是一句话：每条给出来的换成答案前后那几句，列表那一行露的也是它（最多 ItemSearch.snippetLength 个字）。
+    /// 给其他 AI 的长一些：意思上最像的那一小段，再加全文里字对得上最多的那几句——答案有一成多只在后面这一截里
+    private func excerpt(_ results: inout SemanticAPI.Results, _ sentence: AskedWords) async throws {
+        let bodies = try await library.searchBodies(results.items.prefix(Self.excerpts).map(\.id))
+        for (index, item) in results.items.enumerated() {
+            let names: Set<String> = [item.authorName, "@" + item.authorHandle], close = results.hits[index].text
+            func cut(_ text: String?, _ length: Int) -> String? { text.flatMap { sentence.excerpt(of: $0, length: length, skipping: names) } }
+            if item.snippet == nil { results.items[index].snippet = cut(close ?? bodies[item.id], ItemSearch.snippetLength) }
+            guard results.hits[index].part != .comment else { continue }
+            guard let close else {
+                results.hits[index].text = cut(bodies[item.id], Passages.short)
+                results.hits[index].part = results.hits[index].text == nil ? nil : .body
+                continue
+            }
+            let near = cut(close, Passages.short) ?? close
+            guard let far = cut(bodies[item.id], Self.beside) else { continue }
+            // 两截是同一处的只给一截：后一截中间那几个字，前一截里就有
+            results.hits[index].text = near.contains(far.dropFirst(far.count / 3).prefix(20)) ? near : near + "\n" + far
+        }
     }
 
     /// 每条收藏排得最前的那一回和它的名次（图片、视频都比了时，哪种里名次靠前用哪种的那张）

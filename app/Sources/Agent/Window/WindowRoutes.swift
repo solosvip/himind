@@ -112,7 +112,8 @@ struct WindowRoutes: Sendable {
             guard let what = SemanticAPI.What(rawValue: text) else { throw BadQuery(message: "what 只能写 text、image、video、all") }
             return what
         } ?? .text
-        let results = try await semantic.search(q, scope: try Self.scope(query), what: what, comments: query["comments"] == "1", wait: query["wait"] == "1")
+        let results = try await semantic.search(q, scope: try Self.scope(query), what: what, comments: query["comments"] == "1",
+                                                patience: query["wait"] == "1" ? .hold : .later)
         return .encoded(results, using: WindowAPI.listEncoder)
     }
 

@@ -1,8 +1,13 @@
 // 搜索条件：写进地址、读回来一样；收藏时间那几段从哪天到哪天；结果页的标题
 import { describe, expect, test } from 'vitest';
-import { NO_QUERY, readQuery, searchFilter, searchTitle, timeRange, TIMES, writeQuery, type SearchQuery } from './query';
+import { isSentence, NO_QUERY, readQuery, searchFilter, searchTitle, timeRange, TIMES, writeQuery, type SearchQuery } from './query';
 
 const ymd = (date: Date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+
+test('打的是不是一句话：和后台 AskedWords 一样认（AskedWordsTests 里是同一组例子）；一两个词、人名、@账号不算，照时间排', () => {
+  for (const q of ['旧自行车改电动要花多少钱', 'how to fix an old bike', '周老师 讲长记忆那篇', '机器学习入门']) expect(isSentence(q), q).toBe(true);
+  for (const q of ['提示词工程', '自行车 电动', '@zhou_note', 'GPT-4o 价格', '人工智能', '', '？！']) expect(isSentence(q), q).toBe(false);
+});
 
 describe('写进地址、读回来', () => {
   test('几样条件写进去读回来一样；字去掉头尾空白；没写的不写进去', () => {

@@ -3,11 +3,12 @@
 // 搜索结果页（第 18 张）：条件里的分类、作者和分类页、作者页一样交给后台，字和收藏时间放在 search 里；收藏时间照打开这一页时的日子算。
 // 文件（第 33 张）：工具栏上换了按文件名排，各个文件列表都照它要（搜索结果照旧按时间）。
 // 按意思搜（搜索第 05 张）：条件里写了搜什么（打开了语义搜索时面板写的）就交 meaning，有字时列表是后台排好的一串。
+// 没打开语义搜索，打的是一句话时也交：照时间排的那条路要一字不差，一句话哪条里都没有（搜索第 10 张）。
 import { useMemo, useRef, useState } from 'react';
 import type { Binned, Filter } from '../../bridge';
 import type { FeedScope } from '../../item-list';
 import { authorOf, categoryOf, inArchive, inTrash, inUnsorted, pageKey, searchText, type Page } from '../../nav';
-import { readQuery, searchFilter, WHAT_WIRE, type SearchQuery } from '../../search';
+import { isSentence, readQuery, searchFilter, WHAT_WIRE, type SearchQuery } from '../../search';
 import { sourceById } from '../../sources';
 import { useFileSort } from './fileSort';
 
@@ -46,7 +47,9 @@ export function useListPage(page: Page, listed: boolean): ListPage {
       trash: trash || undefined,
       search: search ? searchFilter(search, new Date()) : undefined,
       order: byName ? ('name' as const) : undefined,
-      meaning: search?.what ? { comments: search.comments, what: WHAT_WIRE[search.what] } : undefined,
+      meaning: search?.what
+        ? { comments: search.comments, what: WHAT_WIRE[search.what] }
+        : search && isSentence(search.q) ? { comments: false, what: 'text' as const } : undefined,
     }),
     [filter, category, author, trash, search, byName],
   );

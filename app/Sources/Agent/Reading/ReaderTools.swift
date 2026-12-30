@@ -58,27 +58,24 @@ struct ReaderTools: Sendable {
         var kept = try await items(query, in: scope, limit: limit)
         if kept.looked != nil { kept.newest = try await library.page(scope, at: .newest, limit: 1)?.items.first?.savedAt }
         // 指定了平台、日子的，是在找某条收藏，知识库不跟着列
-        let known = query.isEmpty || source != nil || scope.search != nil ? nil : try await finder.search(query, wait: true)
+        let known = query.isEmpty || source != nil || scope.search != nil ? nil : try await finder.search(query, wait: false)
         let listed = kept.items.map(\.item.id), reviews = try await library.withKnowledge { try $0.reviews(of: listed) }
         let gate = try await gate()
         for index in kept.items.indices { kept.items[index].review = reviews[kept.items[index].item.id].map(gate.review) }
         let prompts = try await library.promptsForReader(.init(query, source: source?.id, from: from, to: to),
                                                          beside: kept.items.map { ($0.item.id, $0.passage) })
+        kept.early = kept.early || known?.thinking == true
         return ReaderPages.found(kept, known.map(gate.found), prompts, timeZone: library.timeZone) { library.source($0)?.folder ?? $0 }
     }
 
-    /// 收藏：按意思和按字合着排；向量模型一时用不上，先给按字找到的
+    /// 收藏：按意思和按字合着排。向量模型还没起来的，这一回先给按字找到的（early），不让对方干等十几秒
     private func items(_ query: String, in scope: ItemPages.Scope, limit: Int) async throws -> ReaderPages.Search {
-        var scope = scope
-        if !query.isEmpty {
-            let found = try await search.search(query, scope: scope, comments: false, wait: true)
-            if !found.preparing {
-                let items = zip(found.items, found.hits).prefix(limit).map { ReaderPages.Kept(item: $0, passage: $1.text ?? $0.snippet) }
-                return .init(items: items, near: found.near == true, looked: found.looked)
-            }
-            scope.search = .init(words: ItemSearch.words(query), from: scope.search?.from, to: scope.search?.to)
+        guard !query.isEmpty else {
+            return .init(items: try await library.page(scope, at: .newest, limit: limit)?.items.map { .init(item: $0, passage: $0.snippet) } ?? [])
         }
-        return .init(items: try await library.page(scope, at: .newest, limit: limit)?.items.map { .init(item: $0, passage: $0.snippet) } ?? [])
+        let found = try await search.search(query, scope: scope, comments: false, patience: .words)
+        let items = zip(found.items, found.hits).prefix(limit).map { ReaderPages.Kept(item: $0, passage: $1.text ?? $0.snippet) }
+        return .init(items: items, near: found.near == true, looked: found.looked, early: found.preparing)
     }
 
     // MARK: - 读
