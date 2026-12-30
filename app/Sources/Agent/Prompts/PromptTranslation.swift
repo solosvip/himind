@@ -40,7 +40,7 @@ final class PromptTranslation: Sendable {
         // 整条都是参数、代号的
         guard !sheet.pieces.isEmpty else { throw Rejection(status: 409, message: "这条提示词没有需要翻译的文字") }
         let rest = left
-        switch await Self.translator.translate(rest, with: asker, resumed: rest.count < sheet.pieces.count, done: { self.keep([$0.id: $1]) }) {
+        switch await Self.translator.translate(rest, with: asker, already: rest.count < sheet.pieces.count ? 1 : 0, done: { self.keep([$0.id: $1]) }) {
         case .failure(let failure): throw failure
         case .success(let texts): keep(texts)
         }

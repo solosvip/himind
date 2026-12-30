@@ -6,6 +6,7 @@ import Shared
 // 模型一边写，这边一边认（PieceReader）：认出一段就叫一回 done，详情照它一段段换上中文；回来还是外文的不叫，等单独再问过。
 // 少回了几段的（多半是写到上限断了）只再问少的那几段，问满 rounds 回还不齐才算格式不对。
 // 模型爱在外面包一层 ```json 或者先说两句：取第一个 [ 到最后一个 ] 之间的来读。回成空的当没回。
+// 一段本身就超过 batchChars 个字的先切成几截（LongPieces，待定第 277 张）。
 // 回来还是外文的段（Untranslated，待定第 197 张）单独再问一回，还不行照 askAgain 定算不算没翻成。
 // 提示词（PromptTranslation）换一份说明书，也宽一些（lenient）：里面常有整段照原样留的英文。
 struct Translator: Sendable {
@@ -46,9 +47,14 @@ struct Translator: Sendable {
 
     private static let garbled = AIClient.Failure(message: "模型返回的格式不正确，请更换模型后重试", reach: .unsure)
 
-    /// resumed：这一条以前翻好过几段，这回只翻剩下的
-    func translate(_ pieces: [Piece], with asker: any AIAsker, resumed: Bool = false,
+    /// already：这一条以前翻好过几段、这回只翻剩下的，那几段的中文一共几个汉字
+    func translate(_ pieces: [Piece], with asker: any AIAsker, already: Int = 0,
                    done: @escaping Done = { _, _ in }) async -> Result<[String: String], AIClient.Failure> {
+        let cut = LongPieces(pieces)
+        return await run(cut.pieces, with: asker, already: already, cut.telling(done)).map(cut.joined)
+    }
+
+    private func run(_ pieces: [Piece], with asker: any AIAsker, already: Int, _ done: @escaping Done) async -> Result<[String: String], AIClient.Failure> {
         var out: [String: String] = [:]
         for batch in Self.batches(pieces) {
             switch await whole(batch, with: asker, done) {
@@ -56,8 +62,8 @@ struct Translator: Sendable {
             case .success(let texts): out.merge(texts) { $1 }
             }
         }
-        let failure = lenient ? await askOnce(pieces, into: &out, with: asker, resumed: resumed, done)
-            : await askAgain(pieces, into: &out, with: asker, resumed: resumed, done)
+        let failure = lenient ? await askOnce(pieces, into: &out, with: asker, already: already, done)
+            : await askAgain(pieces, into: &out, with: asker, already: already, done)
         return failure.map { .failure($0) } ?? .success(out)
     }
 
@@ -100,38 +106,42 @@ struct Translator: Sendable {
         return await asker.ask([.init(role: "system", content: system), .init(role: "user", content: question)], heard: heard)
     }
 
-    /// 回来还是外文的单独再问一回。还是外文：是一段长话、或者整回一段中文都没翻出来，就算没翻成；别的段翻成了、只剩几个碎句
-    /// （字幕里常有的产品名、口头语）的照模型回的收下，免得一个碎句让整篇翻不成。
+    /// 回来还是外文的单独再问一回。还是外文：整回一段中文都没翻出来，或者留着的长话比翻好的中文还多，就算没翻成；
+    /// 别的都翻好了、只剩几个碎句（字幕里常有的产品名、口头语）、一段敲命令的，照模型回的收下，免得一小段让整篇翻不成（待定第 277 张）。
     /// 长的先问：模型要是整个不听话，头一段就停，不一段段白花钱。
-    private func askAgain(_ pieces: [Piece], into out: inout [String: String], with asker: any AIAsker, resumed: Bool,
+    private func askAgain(_ pieces: [Piece], into out: inout [String: String], with asker: any AIAsker, already: Int,
                           _ done: Done) async -> AIClient.Failure? {
         let foreign = pieces.filter { Untranslated.isForeign(out[$0.id] ?? "", from: $0.text) }
-        var stuck = false
+        let still = Set(foreign.map(\.id))
+        var chinese = already + pieces.reduce(0) { $0 + (still.contains($1.id) ? 0 : Self.chinese(out[$1.id])) }, left = 0, stuck = false
         for piece in foreign.sorted(by: { $0.text.count > $1.text.count }) {
             switch await ask([piece], system: prompt + "\n" + Self.again, with: asker) {
             case .failure(let failure): return failure
             case .success(let said):
                 if let text = Self.read(said, expecting: [piece.id])?[piece.id], !Untranslated.isForeign(text, from: piece.text) {
                     out[piece.id] = text
+                    chinese += Self.chinese(text)
                     done(piece, text)
-                } else if Untranslated.weight(piece.text) >= Untranslated.paragraph {
-                    return Self.notChinese
                 } else {
                     stuck = true
+                    if Untranslated.weight(piece.text) >= Untranslated.paragraph { left += piece.text.count }
+                    if left > chinese { return Self.notChinese }
                 }
             }
         }
-        let translated = resumed || pieces.contains { piece in
+        let translated = already > 0 || pieces.contains { piece in
             let said = out[piece.id] ?? ""
             return ChineseText.hasHan(said) && !Untranslated.isForeign(said, from: piece.text)
         }
         return stuck && !translated ? Self.notChinese : nil
     }
 
+    private static func chinese(_ text: String?) -> Int { text.map { ChineseText.tally($0.unicodeScalars).han } ?? 0 }
+
     /// lenient 的：还是外文的合起来再问一回，翻成了的换上，别的照模型回的收下。一段中文都没翻出来才算没翻成
-    private func askOnce(_ pieces: [Piece], into out: inout [String: String], with asker: any AIAsker, resumed: Bool,
+    private func askOnce(_ pieces: [Piece], into out: inout [String: String], with asker: any AIAsker, already: Int,
                          _ done: Done) async -> AIClient.Failure? {
-        switch await redo(pieces.filter { Untranslated.isForeign(out[$0.id] ?? "", from: $0.text) }, saying: Self.again, with: asker) {
+        switch await askAll(pieces.filter { Untranslated.isForeign(out[$0.id] ?? "", from: $0.text) }, saying: Self.again, with: asker) {
         case .failure(let failure): return failure
         case .success(let texts):
             for piece in pieces {
@@ -140,11 +150,16 @@ struct Translator: Sendable {
                 done(piece, text)
             }
         }
-        return resumed || pieces.contains { ChineseText.hasHan(out[$0.id] ?? "") } ? nil : Self.notChinese
+        return already > 0 || pieces.contains { ChineseText.hasHan(out[$0.id] ?? "") } ? nil : Self.notChinese
     }
 
     /// 这几段再问一回，说明书后面多说一句上一回哪里不对。只回翻成了中文的
     func redo(_ pieces: [Piece], saying more: String, with asker: any AIAsker) async -> Result<[String: String], AIClient.Failure> {
+        let cut = LongPieces(pieces)
+        return await askAll(cut.pieces, saying: more, with: asker).map(cut.joined)
+    }
+
+    private func askAll(_ pieces: [Piece], saying more: String, with asker: any AIAsker) async -> Result<[String: String], AIClient.Failure> {
         var out: [String: String] = [:]
         for batch in Self.batches(pieces) {
             switch await ask(batch, system: prompt + "\n" + more, with: asker) {

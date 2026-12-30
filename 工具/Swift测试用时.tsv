@@ -205,7 +205,7 @@ AgentTests.TranscribeTranslateTests	3	1.00	3/7
 AgentTests.TranscribeWhenTests	6	1.53	5/7
 AgentTests.TranscriptionsRouteTests	5	0.00	4/7
 AgentTests.TranslateRoutesTests	8	0.98	4/7
-AgentTests.TranslateUntranslatedTests	10	0.28	3/7
+AgentTests.TranslateUntranslatedTests	14	0.28	3/7
 AgentTests.TrashRoutesTests	8	4.58	4/7
 AgentTests.TypesetStyleTests	8	0.79	3/7
 AgentTests.UncollectTests	3	0.23	7/7
