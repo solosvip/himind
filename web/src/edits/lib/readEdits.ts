@@ -156,6 +156,12 @@ export function changesOf({ rows }: Pick<EditBatch, 'rows'>): { own: EditRow[]; 
   return { own: rows.filter((one) => one.item === null), items };
 }
 
+/** 改的全是知识库里同一页、题目上写着是哪一页的：一行行不再重复它 */
+export function isTitled({ title, rows }: Pick<EditBatch, 'title' | 'rows'>): boolean {
+  const name = rows[0]?.known?.name;
+  return name !== undefined && title.includes(`「${name}」`) && rows.every((one) => one.known?.name === name);
+}
+
 /** 一格最上面那句。数跟着眼下的样子走：撤了几条、拿不准的放好了几条，都写在里面 */
 export function leadText(batch: Pick<EditBatch, 'state' | 'seen' | 'total' | 'problem' | 'unsorted'>, tab: Tab, sorted: Sorted): string {
   const { seen, total } = batch;
@@ -179,9 +185,9 @@ export function leadText(batch: Pick<EditBatch, 'state' | 'seen' | 'total' | 'pr
 }
 
 /** 一处改了什么，写成几个字；放进分类的另画（原来在哪、放进了哪） */
-export function didText(row: EditRow): string {
+export function didText(row: EditRow, titled = false): string {
   const { kind, on, text, from, to } = row, name = row.place?.name ?? '';
-  if (row.known) return knownText(row, row.known);
+  if (row.known) return knownText(row, row.known, titled);
   if (row.prompt) return promptText(row, row.prompt);
   if (kind === 'starred') return on ? '已标星' : '已取消标星';
   if (kind === 'read') return on ? '已标为已读' : '已标为未读';

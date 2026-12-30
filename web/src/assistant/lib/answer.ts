@@ -74,9 +74,9 @@ export const plainAnswer = (line: Pick<AssistantLine, 'answer' | 'refs'>) =>
   bareText(readable(line)).split('\n')
     .map((one) => one.replace(POINT, '').replace(/^#{1,6}\s+/, '').trim()).filter(Boolean).join(' ');
 
-/** 改过的一批，当成一样指着的东西 */
-export const batchRef = ({ id, title }: Pick<EditSummary, 'id' | 'title'>): AssistantRef =>
-  ({ key: `b${id}`, kind: 'edit', id, title, author: null, source: null });
+/** 改过的一批，当成一样指着的东西；只改了知识库里一处的，去的是那一处 */
+export const batchRef = ({ id, title, at }: Pick<EditSummary, 'id' | 'title' | 'at'>): AssistantRef =>
+  ({ key: `b${id}`, kind: 'edit', id, title, author: null, source: null, ...(at && { at }) });
 
 /** 正在答的那一句在做哪一步 */
 export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {

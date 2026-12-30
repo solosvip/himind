@@ -18,7 +18,7 @@ import { withDates } from './prose';
 import { Gone } from './rows/Gone';
 import { TimeLine } from './rows/TimeLine';
 import { Aka, Under } from './rows/Under';
-import type { Picking } from './Say';
+import { Pieces, type Picking } from './Say';
 import { Spelled } from './Spelled';
 import { lookOf, type Fresh } from './steps/steps';
 import { TitleInput } from './TitleInput';
@@ -55,6 +55,8 @@ interface ArticleProps {
   below: ReactNode;
   /** 上次更新没做成的那一行 */
   trouble: ReactNode;
+  /** 助手刚改过的一处，没有哪一句好跟着的：写在哪一段下面；说的是这一页自己的（part 是 null）写在题目下面 */
+  note: { part: string | null; card: ReactNode } | null;
   /** said：复制好了说哪句话 */
   onCopy(text: string, said?: string): void;
   onOpenTopic(id: string): void;
@@ -64,8 +66,13 @@ interface ArticleProps {
   onOpenUrl(url: string): void;
 }
 
+interface ListedProps extends Pick<Picking, 'picked' | 'fresh' | 'onPick' | 'onOpenUrl'>, Pick<TopicPlan, 'redrawn'> {
+  claims: readonly Claim[];
+  at: string;
+}
+
 /** 说法一条一条列出来的样子：正文没提到的、没写进正文的（后面带原因）、还没写成正文时的全部 */
-function Listed({ claims, at, picked, fresh, onPick }: Pick<Picking, 'picked' | 'fresh' | 'onPick'> & { claims: readonly Claim[]; at: string }) {
+function Listed({ claims, at, redrawn, picked, fresh, onPick, onOpenUrl }: ListedProps) {
   return (
     <ul className="tp-listed">
       {claims.map((claim, i) => (
@@ -81,7 +88,7 @@ function Listed({ claims, at, picked, fresh, onPick }: Pick<Picking, 'picked' | 
           >
             <ClaimMarkIcon mark={claim.mark} />
             <span>
-              <span><Spelled text={claim.text} /></span>
+              <span>{redrawn?.claim === claim.id ? <Pieces pieces={redrawn.pieces} onOpenUrl={onOpenUrl} /> : <Spelled text={claim.text} />}</span>
               {claim.unused && <small><Spelled text={claim.unused} /></small>}
             </span>
           </button>
@@ -91,7 +98,7 @@ function Listed({ claims, at, picked, fresh, onPick }: Pick<Picking, 'picked' | 
   );
 }
 
-interface ParagraphProps extends Picking {
+interface ParagraphProps extends Picking, Pick<TopicPlan, 'redrawn'> {
   part: Part;
   /** 依据摆在第几块下面；不摆在这一段里的是 null */
   proof: { after: number; panel: ReactNode } | null;
@@ -100,7 +107,7 @@ interface ParagraphProps extends Picking {
   onCopy(text: string): void;
 }
 
-function Paragraph({ part, proof, told, onCopy, ...picking }: ParagraphProps) {
+function Paragraph({ part, proof, told, redrawn, onCopy, ...picking }: ParagraphProps) {
   // stale 说的是它引的说法后来变了，不是原文改过
   const waiting = part.by === 'user' ? '引用的说法有变化' : '说法有变化，待更新';
   const tags = picking.fresh ? '' : [part.by === 'user' && '已编辑', part.stale && waiting].filter(Boolean).join(' · ');
@@ -110,7 +117,7 @@ function Paragraph({ part, proof, told, onCopy, ...picking }: ParagraphProps) {
         <Chunk key={i} block={block} at={`${part.id}.${i}`} proof={proof?.after === i ? proof.panel : null} onCopy={onCopy} {...picking} />
       ))}
       {tags && <small className="tp-tag">{tags}</small>}
-      {part.more.length > 0 && <Listed claims={part.more} at={`${part.id}.more`} {...picking} />}
+      {part.more.length > 0 && <Listed claims={part.more} at={`${part.id}.more`} {...{ redrawn }} {...picking} />}
       {proof?.after === part.blocks.length && proof.panel}
     </div>
   );
@@ -118,7 +125,7 @@ function Paragraph({ part, proof, told, onCopy, ...picking }: ParagraphProps) {
 
 /** 页上从上到下的几样，先后照这一页有没有结论排 */
 export function Article(props: ArticleProps) {
-  const { topic, plan, by, ages, now, run, chosen, fresh, folds, onPick, onGo, onOpenUrl, inline, below } = props;
+  const { topic, plan, by, ages, now, run, chosen, fresh, folds, note, onPick, onGo, onOpenUrl, inline, below } = props, { redrawn } = plan;
   const renaming = useEditing('title', topic.id);
   const rename = async (name: string) => {
     await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id, draft: name }) });
@@ -148,9 +155,10 @@ export function Article(props: ArticleProps) {
     const { facet, name, use, parts, gone } = section;
     const body = [...parts.map((part) => {
       const told = folds && part === parts[0] ? toldIn(section) : -1;
-      const paragraph = <Paragraph key={part.id} part={part} proof={proofIn(part)} told={told} onCopy={props.onCopy} {...picking} />;
+      const paragraph = <Paragraph key={part.id} part={part} proof={proofIn(part)} {...{ told, redrawn }} onCopy={props.onCopy} {...picking} />;
       // 一行一件事的一句一句改，不整段改
-      return fresh || part.blocks[0]?.kind === 'rows' ? paragraph : <EditablePart key={part.id} {...{ part, topic, run }}>{paragraph}</EditablePart>;
+      const whole = fresh || part.blocks[0]?.kind === 'rows' ? paragraph : <EditablePart key={part.id} {...{ part, topic, run }}>{paragraph}</EditablePart>;
+      return note?.part === part.id ? <Fragment key={part.id}>{whole}{note.card}</Fragment> : whole;
     }), ages && gone.length > 0 && <Gone key="gone" olds={gone} ages={ages} />];
     return (
       <section key={facet ?? `own-${i}`} className="tp-sec" data-facet={facet ?? undefined} data-use={use ?? undefined}>
@@ -185,6 +193,7 @@ export function Article(props: ArticleProps) {
       <p className="tp-gist">
         <Words text={topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'} />
       </p>
+      {note?.part === null && note.card}
       {!fresh && <Under topic={topic} now={now} onTimeLine={props.onTimeLine} onOpenTopic={props.onOpenTopic} />}
       {!folds && <>{twig}{below}{wrong}</>}
       {props.trouble}
@@ -210,11 +219,11 @@ export function Article(props: ArticleProps) {
       )}
       {plan.sections.filter((one) => !judged.includes(one)).map(written)}
       {plan.loose.length > 0 && headed('loose', HEADS.loose, `${plan.loose.length} 句`, <>
-        <Listed claims={plan.loose} at="loose" {...picking} />
+        <Listed claims={plan.loose} at="loose" {...{ redrawn }} {...picking} />
         {panel('loose')}
       </>)}
       {plan.unused.length > 0 && headed('unused', HEADS.unused, `${plan.unused.length} 句`, <>
-        <Listed claims={plan.unused} at="unused" {...picking} />
+        <Listed claims={plan.unused} at="unused" {...{ redrawn }} {...picking} />
         {panel('unused')}
       </>)}
       {!topic.written && topic.sources.length > 0 && headed('raw', HEADS.raw, `${topic.sources.length} 条`, (

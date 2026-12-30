@@ -31,6 +31,8 @@ export interface PlaceInput {
   above: number;
   seat: Seat | null;
   moved: Moved | null;
+  /** 收着的那一行有话要说：在做哪一步、答了什么 */
+  telling?: boolean;
 }
 
 export interface Place {
@@ -42,6 +44,9 @@ export interface Place {
   round: boolean;
 }
 
+/** 收成一颗圆的有话要说时往右展开，少于这么宽写不下几个字，还是一颗圆 */
+const FEWEST = 240;
+
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value));
 
 /** 开着时多宽：上面列着的东西也照它排 */
@@ -49,11 +54,13 @@ export const wideOf = ({ sizes, lane }: Pick<PlaceInput, 'sizes' | 'lane'>) => M
 
 export function placeOf(input: PlaceInput): Place {
   const { sizes, lane, window, on, above, moved } = input, seat = moved ? null : input.seat;
-  const round = !on && seat?.round !== undefined;
-  const wide = wideOf(input), width = on ? wide : round ? sizes.height : Math.min(sizes.width, wide, seat?.width ?? Infinity);
+  const small = !on && seat?.round !== undefined, half = sizes.height / 2;
+  // 旁边那一条还在原处，只往没有东西的那一边展开
+  const spread = small && input.telling ? Math.min(sizes.width, lane.width - sizes.margin - (seat.x - half)) : 0, round = small && spread < FEWEST;
+  const wide = wideOf(input), width = on ? wide : round ? sizes.height : small ? spread : Math.min(sizes.width, wide, seat?.width ?? Infinity);
   const height = on ? sizes.tall + above : sizes.height;
   // 一颗圆的点开以后在旁边那一条的地方展开：它这时让开了
-  const home = lane.left + (seat ? (on ? (seat.round ?? seat.x) : seat.x) : lane.width / 2);
+  const home = lane.left + (seat ? (on ? (seat.round ?? seat.x) : small && !round ? seat.x - half + width / 2 : seat.x) : lane.width / 2);
   const middle = !moved ? home : moved.side === 'left' ? moved.x : window.width - moved.x;
   // 开着时不伸到旁边那一栏去；拖过的只管不出窗口
   const [from, to] = on && !moved ? [lane.left + sizes.margin, lane.left + lane.width - sizes.margin] : [sizes.edge, window.width - sizes.edge];

@@ -12,6 +12,12 @@ export const words = (value: unknown) => (typeof value === 'string' && value ? v
 export const known = <T extends string>(names: readonly T[], value: unknown) => names.find((one) => one === value) ?? null;
 
 const KINDS = ['item', 'topic', 'entry', 'prompt', 'report', 'edit'] as const;
+/** 知识库里的一处：哪一页、哪一句 */
+export interface EditSpot {
+  topic: string;
+  claim: string | null;
+}
+
 /** 答里指着的一样；后来删了的不在里面 */
 export interface AssistantRef {
   key: string;
@@ -21,6 +27,8 @@ export interface AssistantRef {
   id: number | null;
   author: string | null;
   source: string | null;
+  /** 改过的一批，一共只改了知识库里的一处：不去那一批的页，去这儿 */
+  at?: EditSpot;
 }
 
 export function parseRef(raw: unknown): AssistantRef | null {

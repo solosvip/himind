@@ -5,10 +5,11 @@ import { useSyncExternalStore } from 'react';
 import { createStore } from '../../parts';
 import { BLANK, type Conditions, type Kind } from '../../search';
 
-/** 选中的一段字；在报告正文里的，连那一段开头的字一起（页面在那一段上写了 data-passage） */
+/** 选中的一段字；在报告正文里的，连那一段开头的字一起（页面在那一段上写了 data-passage）；在主题页的一句里的，连是哪一句（data-claim） */
 export interface Quoted {
   text: string;
   passage?: string;
+  claim?: string;
 }
 
 export interface Bar {
@@ -61,7 +62,8 @@ function picked(): Quoted | null {
   if (!at?.rangeCount || !text) return null;
   const node = at.getRangeAt(0).startContainer, el = node instanceof Element ? node : node.parentElement;
   const passage = el?.closest('[data-passage]')?.textContent?.trim().slice(0, PASSAGE);
-  return { text, ...(passage && { passage }) };
+  const claim = el?.closest<HTMLElement>('[data-claim]')?.dataset.claim?.split(' ')[0];
+  return { text, ...(passage && { passage }), ...(claim && { claim }) };
 }
 
 /** 展开说过的话，光标放进去接着说 */

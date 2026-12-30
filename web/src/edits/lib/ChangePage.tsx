@@ -1,4 +1,5 @@
-// 点名改的一批（「给这几条标星」「把做菜的都放进新分类」）：改分类自己的几处写在最上面，下面照平常的列表一条一条排，每条底下写着原来在哪、改成了什么，一处处撤得回去。
+// 点名改的一批（「给这几条标星」「把做菜的都放进新分类」）：改分类、知识库、提示词的几处写在最上面，知识库、提示词的点了去看它；
+// 下面照平常的列表一条一条排，每条底下写着原来在哪、改成了什么，一处处撤得回去。
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import type { EditBatch, EditPlace, EditRow, Item } from '../../bridge';
 import { Icon } from '../../icons';
@@ -8,15 +9,15 @@ import { Lead } from './Lead';
 import { light } from './light';
 import { NoteLine } from './NoteLine';
 import type { EditPageProps } from './props';
-import { changesOf, didText, keyOf, turnsOf } from './readEdits';
+import { changesOf, didText, isTitled, keyOf, turnsOf } from './readEdits';
 import { NewTag } from './rows';
 import { shelvesOf, type Shelves } from './shelves';
 import { titleOf } from './titleOf';
 import { Turn } from './Turn';
 
-export function ChangePage({ feed, batch, categories, opened, onOpen, onMenu, ...list }: EditPageProps & { batch: EditBatch }) {
+export function ChangePage({ feed, batch, categories, opened, onOpen, onMenu, onSpot, ...list }: EditPageProps & { batch: EditBatch }) {
   const shelves = useMemo(() => shelvesOf(categories), [categories]), { own, items } = useMemo(() => changesOf(batch), [batch]);
-  const rows = useRef<ItemListHandle>(null), { done, undone } = turnsOf(batch);
+  const rows = useRef<ItemListHandle>(null), { done, undone } = turnsOf(batch), titled = isTitled(batch);
   useLayoutEffect(() => {
     feed.reveal = (id) => rows.current?.reveal(id);
     return () => void (feed.reveal = null);
@@ -33,8 +34,8 @@ export function ChangePage({ feed, batch, categories, opened, onOpen, onMenu, ..
   const said = [done > 0 && `改了 ${done} 处`, undone > 0 && `撤销了 ${undone} 处`].filter(Boolean).join('，');
   const header = (
     <div className="ed-head">
-      <Lead {...{ feed, batch }}>{`${said || '这里改过的收藏已经删除'}。`}</Lead>
-      {own.length > 0 && <ul className="ed-own">{own.map((row) => <OwnRow key={row.id} {...{ feed, row, shelves }} />)}</ul>}
+      <Lead {...{ feed, batch }}>{`${said || '这里改过的已经删除'}。`}</Lead>
+      {own.length > 0 && <ul className="ed-own">{own.map((row) => <OwnRow key={row.id} {...{ feed, row, shelves, titled, onSpot }} />)}</ul>}
     </div>
   );
   if (!state.items.length) return <div className="ed">{header}</div>;
@@ -54,13 +55,16 @@ export function ChangePage({ feed, batch, categories, opened, onOpen, onMenu, ..
   );
 }
 
-function OwnRow({ feed, row, shelves }: { feed: EditPageProps['feed']; row: EditRow; shelves: Shelves }) {
+function OwnRow({ feed, row, shelves, titled, onSpot }: Pick<EditPageProps, 'feed' | 'onSpot'> & { row: EditRow; shelves: Shelves; titled: boolean }) {
+  const { place, known, prompt, mine } = row, look = place && shelves.look(place), icon = look?.icon ?? (known ? 'ginkgo' : 'prompt');
+  const words = <><Icon name={icon} size="md" /><b data-content="">{didText(row, titled)}</b>{(known || prompt) && mine && <small>原来是你写的</small>}</>;
+  // 那一页、那条提示词还在的，点了去看
+  const goes = known?.topic || prompt?.id;
   return (
     <>
-      <li className="ed-row" data-edit-spot={row.id} data-off={row.state === 'undone' || undefined}>
-        {row.place && <Icon name={shelves.look(row.place).icon} size="md" />}
-        <b data-content="">{didText(row)}</b>
-        <Turn feed={feed} rows={[row]} title={row.place ? shelves.look(row.place).name : ''} />
+      <li className={goes ? 'ed-item ed-row' : 'ed-row'} data-edit-spot={row.id} data-off={row.state === 'undone' || undefined}>
+        {goes ? <button type="button" className="ed-open part-focus" onClick={() => onSpot(row)}>{words}</button> : words}
+        <Turn feed={feed} rows={[row]} title={look?.name ?? known?.name ?? prompt?.title ?? ''} />
       </li>
       <NoteLine feed={feed} rows={[row]} />
     </>

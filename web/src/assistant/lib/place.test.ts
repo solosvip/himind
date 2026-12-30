@@ -45,6 +45,15 @@ describe('页面说了停在哪', () => {
     expect(placeOf({ ...LIST, seat, on: true })).toMatchObject({ width: 600, round: false });
     expect(middleOf({ ...LIST, seat, on: true })).toBe(296 + 324);
   });
+
+  test('收成一颗圆的，在做事、刚答完时往右展开写出来，左边那一条不动（防：在主题页上说了一句，做到哪、答了什么都看不见）', () => {
+    const lane = { left: 296, width: 1354 }, seat = { x: 737, round: 514 }, telling = true;
+    expect(placeOf({ ...LIST, lane, seat, telling })).toEqual({ left: 296 + 737 - 22, bottom: 22, width: 340, height: 44, round: false });
+    expect(placeOf({ ...LIST, lane, seat, telling, on: true })).toMatchObject({ width: 600, round: false });
+    // 右边剩得少：窄一点；写不下几个字的还是一颗圆
+    expect(placeOf({ ...LIST, lane: { left: 296, width: 1020 }, seat, telling })).toMatchObject({ left: 296 + 737 - 22, width: 281, round: false });
+    expect(placeOf({ ...LIST, lane: { left: 296, width: 900 }, seat, telling })).toMatchObject({ width: 44, round: true });
+  });
 });
 
 describe('拖过的', () => {

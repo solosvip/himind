@@ -3,6 +3,7 @@
 import { Fragment, type MouseEvent } from 'react';
 import type { Claim } from '../../bridge';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
+import { Redline } from './edited/Redline';
 import { heldBy, type Chosen } from './plan';
 import type { Line, Piece } from './prose';
 import type { Ages } from './rows/ages';
@@ -40,6 +41,7 @@ const SHORT_CODE = 24;
 
 export function Pieces({ pieces, onOpenUrl }: { pieces: readonly Piece[]; onOpenUrl(url: string): void }) {
   return pieces.map((piece, i) => {
+    if (piece.style === 'edit') return <Redline key={i} {...piece} />;
     if (piece.style === 'bold') return <b key={i}><Spelled text={piece.text} /></b>;
     if (piece.style === 'code') {
       return (
@@ -135,6 +137,7 @@ export function SayLine({ line, at, ...picking }: Picking & { line: Line; at: st
       'data-mark': first.mark,
       'data-on': claims.some((claim) => claim.id === picked) || undefined,
       'data-fresh': lookOf(claims.map((claim) => claim.id), fresh),
+      'data-edited': run.edited || undefined,
       'data-spot': spot,
       // 几个记号跟着同一句的，几个编号都写上：点中后面那个，线也牵得到这一句
       'data-claim': claims.map((claim) => claim.id).join(' '),

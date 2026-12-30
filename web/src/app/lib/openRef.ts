@@ -1,10 +1,17 @@
 // 助手指着的一样东西，点了去哪看：主题、条目、报告、改过的一批到它自己那一页；提示词到提示词那一页打开它；收藏到它那个来源的列表里打开，标出抄的那句原话。
-import type { AssistantRef, WindowShell } from '../../bridge';
+import type { AssistantRef, EditRow, WindowShell } from '../../bridge';
+import { walkTo } from '../../edits';
 import { markSource } from '../../library';
 import { editPage, kbPage, navGo, pageKey, promptsPage, reportPage } from '../../nav';
 import { showToast } from '../../parts';
 import { promptData, promptView } from '../../prompts';
 import { openTopic } from '../../topic-page';
+
+/** 从改动那一页去看一处：知识库的去那一页那一句，提示词的打开它 */
+export function openSpot(shell: WindowShell, reach: (page: string, id: number) => void, batch: number, { id, known, prompt }: EditRow) {
+  if (known?.topic) return walkTo({ batch, row: id, topic: known.topic, claim: known.claim }, undefined);
+  if (prompt?.id) openRef(shell, reach, { kind: 'prompt', key: `p${prompt.id}`, id: prompt.id, source: null });
+}
 
 export type Pointed = Pick<AssistantRef, 'kind' | 'key' | 'id' | 'source'>;
 

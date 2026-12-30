@@ -1,6 +1,7 @@
 // 一句答完了，窗口怎么动（纯函数）。指着一条、用户没走开：打开那一条，框收着写答的话；话长的框也展开。只有话、指着几条：框自己展开。
 // 用户已经换了页、换了条，或者正在框里打着字：不换页也不展开，框收着的写上答了什么，他自己来看。
-// 照标注改的：人就在那一批上，改好的几处自己亮，不换到别处去；有没改成的才展开，看它怎么说。改了别的东西的：改在他正看着的那一页上，也收着，那一行后面跟着「撤销」；改了好几条收藏、分类的，换到那一批，一处处看得到。
+// 照标注改的：人就在那一批上，改好的几处自己亮，不换到别处去；有没改成的才展开，看它怎么说。改了别的东西的：改在他正看着的那一页上，也收着，那一行后面跟着「撤销」；改了好几条收藏、分类的，换到那一批，一处处看得到；
+// 只改了知识库里一处的，去那一页那一句，旧的划掉、新的写在后面。
 import type { AssistantLine, AssistantRef } from '../../bridge';
 import { batchRef, plainAnswer, readAnswer, type Cited } from './answer';
 
@@ -24,7 +25,7 @@ export interface AfterInput {
 export function afterwards(line: AssistantLine, { moved, typing, here }: AfterInput): After {
   if (moved || typing || line.state === 'stopped') return { open: null, show: false };
   if (line.notes) return { open: null, show: (line.edit?.done ?? 0) < line.notes.length };
-  const batch = line.state === 'done' && line.edit && line.edit.done + line.edit.unsure > 1 ? batchRef(line.edit) : null;
+  const batch = line.state === 'done' && line.edit && (line.edit.at || line.edit.done + line.edit.unsure > 1) ? batchRef(line.edit) : null;
   if (batch) return { open: here(batch) ? null : { ref: batch, quote: undefined }, show: false };
   const { cited } = readAnswer(line), only = line.state === 'done' && cited.length === 1 && !here(cited[0]!.ref) ? cited[0]! : null;
   return { open: only, show: line.undo === null && (only === null || plainAnswer(line).length > LONG) };

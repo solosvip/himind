@@ -11,7 +11,7 @@ export interface WirePlace {
 
 export interface WireRow {
   id: number;
-  kind: 'filed' | 'starred' | 'read' | 'trashed' | 'reason' | 'made' | 'renamed' | 'noted' | 'moved' | 'merged' | 'removed';
+  kind: 'filed' | 'starred' | 'read' | 'trashed' | 'reason' | 'made' | 'renamed' | 'noted' | 'moved' | 'merged' | 'removed' | 'worded' | 'marked';
   state: 'done' | 'undone' | 'unsure';
   item?: number;
   place?: WirePlace;
@@ -20,6 +20,11 @@ export interface WireRow {
   options: WirePlace[];
   on?: boolean;
   text?: string;
+  was?: string;
+  /** 改的是知识库、提示词的（fakeKnowledgeEdits.ts） */
+  known?: { topic?: string; name: string; claim?: string; said?: string; section?: string; passage?: string };
+  prompt?: { id?: number; title: string };
+  quote?: { item?: { key: string; kind: 'item'; title: string; id: number; source: string; author?: string }; text: string };
   mine?: boolean;
   why?: string;
   note?: string;

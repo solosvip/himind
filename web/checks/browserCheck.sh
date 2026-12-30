@@ -57,6 +57,7 @@
 #                 列表多选「更多 → 转写」（几条一起排上、说跳过几个转过的、没设好去设置、没视频的没有这一项）（第 04 张）
 #   searchPanel.sh 再打开一遍：关键词搜索（放大镜和 ⌘F 在这一页里搜、⇧⌘F 搜全部、条件胶囊、挑作者分类时间、结果页标题和条数、标黄、「‹」一步步退）（第 1 段第 18 张工单）
 #   askBar.sh   底下的框：停在哪、边打边列、↑↓ 和回车、拖走再拖回来、提示条碰到和图片铺开时怎么让（助手第 04 张）；说一句、选模型、答完怎么动、展开说过的话（第 05 张）；assistantReport.sh 写的报告（06），assistantEdits.sh 改过的收藏和分类（07）
+#   assistantKnowledge.sh 助手改知识库的一处：走到那一句，旧的划掉、新的挨着写，旁边一张小卡（助手第 08 张）
 #   semanticSearch.sh 再接着：按意思搜（打开了语义搜索时搜到的那一页多一颗「搜什么」：文字、图片、视频、全部，含评论，正在准备、排好的一串、没有时间轴，关掉又是关键词搜索）（搜索第 05 张）
 #   semanticMedia.sh 接着：按意思搜图片、视频（「搜什么」里的数和灰着、为什么灰着去哪设，行里框出命中的那张、视频写第几秒、命中评论里的图写一句，点开滚到那张、展开评论、从那一秒放）（搜索第 07 张）
 #   searchAll.sh 接着：全部来源一起搜（?sources=all：没有来源胶囊时回车是全部来源、同一副骨架、名字后面写来源、点开去自己来源的详情、名字去自己那个来源的作者页、挑了来源照它自己的列表）（搜索第 08 张）
@@ -75,8 +76,7 @@
 #   knowledgeSave.sh 存到知识库；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压、线穿不穿；knowledgeSteps.sh 按存入顺序看
 #   knowledgeLibrary.sh 列表和条目页；knowledgeIdeas.sh 选题写没写过；knowledgeUpdates.sh 待归类和最近更新；knowledgeWalk.sh 走过去退回来；knowledgeGrown.sh 一条收藏长到哪；knowledgeSources.sh 左边的来源
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
-#   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
-#   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
+#   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明；partsFeedback.sh 提示条和确认框（同一张工单）、弹出窗口、勾选框、进度条（第 34 张工单）
 #   settingsPage.sh 设置：侧栏分组、每一页的留白和写法、资料库、关于（第 1 段第 21 张工单；分组照界面整理第 07 张）
 #   settingsWidths.sh 设置：各种窗口宽度、侧栏收起和浮出、灰底上的控件、减少动态效果、外框重开网页落回原来那一页（从上面那个分出来的）
 #   collectPage.sh 设置「收集」：从哪里存进来、来源总表里打开就存、没下成的重试、图片清晰度（界面整理第 07 张）
@@ -309,8 +309,7 @@ source $here/lib/checks.zsh
 # 新加的脚本：自己开页、不用别的脚本的东西的单独成一串，接着别的的放进那一串。能不接就不接：最长的一串有多长，再多机器也快不过它。
 # 一个脚本长了就在里面分段（怎么写见 lib/sections.zsh）：每一段自动成一串，名单里照旧只写脚本名。
 # 几台机器一起跑（GitHub 上）：HIMIND_WEB_SHARE=3/14 只跑十四份里的第三份，怎么分见 lib/shares.zsh；截图对比要拿 main 比，单独一台，不分在里头。
-# 看每份是哪些、约几秒：HIMIND_WEB_PLAN=14（只看不跑）。
-# 只跑其中几串（改了哪几个脚本时）：HIMIND_WEB_ONLY="partsFloat importOldTweets"，跑含这些脚本的那几串。
+# 看每份是哪些、约几秒：HIMIND_WEB_PLAN=14（只看不跑）。只跑其中几串（改了哪几个脚本时）：HIMIND_WEB_ONLY="partsFloat importOldTweets"，跑含这些脚本的那几串。
 # 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.py 在别的几路都跑完、机器空出来时写），还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
 chains=("knowledgeSheet"
   "compareMain" "knowledgeWhole" "partsPage" "partsFloat" "partsFeedback" "noteClips" "projectHome" "githubTags" "projectRework" "categoryShelf" "projectStart"
@@ -328,6 +327,7 @@ chains=("knowledgeSheet"
   "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote" "promptGather" "promptWall"
   "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar" "knowledgeStudy" "assistantReport" "knowledgeOriginal"
   "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows" "knowledgeUnder" "assistantEdits"
+  "assistantKnowledge"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

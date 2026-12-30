@@ -2,13 +2,13 @@
 // 从正文里的小数字点过来的标黄那句话。
 // 报告里同一条收藏被引了几句的，详情工具栏上写「2 / 5」，上一处、下一处接着看；改动那几页 ↑↓ J K 照页上的先后换着看。
 import { useMemo } from 'react';
-import type { Category, Item, ReportSource, WindowShell } from '../../bridge';
+import type { Category, EditRow, Item, ReportSource, WindowShell } from '../../bridge';
 import { ShelfChart, stepIn } from '../../edits';
 import { markSource } from '../../library';
 import { navOpen } from '../../nav';
 import { SourceList, useReport, useSpot, type ReportFeed } from '../../report';
 import { isStep, type ListKey } from './listKeys';
-import { openRef } from './openRef';
+import { openRef, openSpot } from './openRef';
 import { Pane } from './Pane';
 import type { Paper } from './papers';
 
@@ -53,7 +53,8 @@ export function usePaperSide({ shell, paper, detail, beside, categories, motion,
   const rest = beside && (report ? <Sources feed={report} onOpen={open} /> : edit && (
     <Pane className="detail-body" title="每类几条"><div className="detail-col"><ShelfChart {...{ feed: edit, categories }} /></div></Pane>
   ));
-  return { open, show, seat: seat?.text ?? null, step, key, rest: rest || null };
+  const goTo = (row: EditRow) => edit && openSpot(shell, reach, edit.id, row);
+  return { open, show, goTo, seat: seat?.text ?? null, step, key, rest: rest || null };
 }
 
 function Sources({ feed, onOpen }: { feed: ReportFeed; onOpen(source: ReportSource): void }) {

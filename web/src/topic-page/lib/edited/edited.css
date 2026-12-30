@@ -1,0 +1,21 @@
+/* 助手刚改过的一处：句子里旧的划掉、新的加粗，一起垫一小块底；旁边一张小卡写凭什么改的。先垫底，再出新字，最后出小卡 */
+.tp-redline {
+  padding: var(--sp-2) var(--sp-4); border-radius: var(--kb-s5); background: var(--c-kb-mark);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.tp-redline s { color: var(--c-text-2); text-decoration: line-through var(--c-text-2) 1px; }
+.tp-redline s:not(:last-child) { margin-right: var(--sp-6); }
+.tp-redline ins { font-weight: 700; text-decoration: none; }
+/* 整句不再垫底：眼睛只落在改过的那几个字上 */
+.tp-say[data-edited][data-on], .tp-listed button[aria-pressed='true'] > span:has(.tp-redline) { background: none; }
+
+.tp-note { margin: var(--kb-s18) 0 0; max-width: var(--kb-proof-w); }
+.tp-part + .tp-note, .tp-edit + .tp-note { margin: 0 0 var(--kb-s22); }
+.tp-proof > .tp-note { margin: 0 0 var(--sp-20); max-width: none; }
+.tp-proof > .tp-note:last-child { margin: 0; }
+.tp[data-arriving] .tp-redline { animation: tp-mark-in var(--dur-layout) var(--ease-out) backwards; }
+.tp[data-arriving] .tp-redline ins { animation: tp-word-in var(--dur-layout) var(--dur-control) var(--ease-out) backwards; }
+.tp[data-arriving] .tp-note { animation: tp-note-in var(--dur-layout) var(--dur-layout) var(--ease-out) backwards; }
+@keyframes tp-mark-in { from { background-color: transparent; } }
+@keyframes tp-word-in { from { opacity: 0; } }
+@keyframes tp-note-in { from { opacity: 0; translate: 0 var(--sp-6); } }

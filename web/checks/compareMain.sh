@@ -258,6 +258,8 @@ open_edit() { print -r -- "$open_reports;;document.querySelector('[data-edit-row
 to_edit_tab() { print -r -- "$(open_edit 3);;document.querySelector('.ed-tabs .segmented-option:nth-of-type($1)')?.click()"; }
 edit_there() { print -r -- "document.querySelectorAll('$1').length >= $2 && !document.querySelector('.picture[data-phase=loading]')"; }
 answered='document.querySelectorAll(".askbar[data-open] .ask-ref").length === 3 && !document.querySelector(".askbar[data-busy]")'
+# 助手改过的一句（助手第 08 张）：几步写在 compareTopicEdit.js 里；答完、小卡出齐了再截
+told_wrong='window.__told === true && !!document.querySelector(".tp-art") && !document.querySelector(".askbar[data-busy], .askbar[data-on], [data-arriving]")'
 # 外观（第 37 张工单）：到设置的外观，等纸样能点（读到后台记着的）；纸透的样子：选米灰、拉到 40%、回到列表
 open_look='document.querySelector("[data-tab=\"外观\"]").click()'
 look_ready='!!document.querySelector(".settings .set-paper:enabled")'
@@ -331,6 +333,7 @@ shot_scenes=(
   "窗口-归类新建的|1440x900|$report_url|$wechat_ready|$(to_edit_tab 2)|$(edit_there .ed-shot 9)"
   "窗口-归类拿不准的|1440x900|$report_url|$wechat_ready|$(to_edit_tab 4)|$(edit_there .ed-ask 7)"
   "窗口-点名改的一批|1440x900|$report_url|$wechat_ready|$(open_edit 1)|$(edit_there .ed-did 3)"
+  "窗口-助手改过的一句|1440x900|index.html?sources=all|$kb_ready|$(<$here/compareTopicEdit.js)|$told_wrong"
   "窗口-知识库还空着|1440x900|index.html?sources=all&kbtree=none|$kb_ready|$open_kb|$first_ready"
   "窗口-存到知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$save_ready"
   "窗口-浮出侧栏|1280x800|index.html|$win_ready|$open_row;;mouse 600,400;;mouse 2,400|document.querySelector(\".win\")?.dataset.peek === \"in\""

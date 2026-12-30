@@ -19,7 +19,8 @@ extension Library {
         (row.was, row.text) = (known.from, known.to)
         if known.mine { row.mine = true }
         let at = try standing(known), isPassage = known.did == .passage
-        row.known = .init(topic: at.topic, name: known.name, claim: at.claim, said: isPassage ? nil : known.said, section: isPassage ? known.said : nil)
+        row.known = .init(topic: at.topic, name: known.name, claim: at.claim, said: isPassage ? nil : known.said,
+                          section: isPassage ? known.said : nil, passage: isPassage ? known.spot : nil)
         row.quote = try known.quote.map { .init(item: try assistantRefs([$0.from]).first, text: $0.text) }
     }
 

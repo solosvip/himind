@@ -1,6 +1,6 @@
 // 助手改过的（助手第 07 张）：用户说一句，改的算一批，一批里一处一行，每处撤得回去、撤了能再改一次。
 // 照后台的 app/Sources/Shared/EditAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。正在归类的每看完一趟、撤了、再改了，外框推一声「assistant」。
-import { every, known, parseRef, words, type AssistantRef } from './assistantRead';
+import { every, known, parseRef, words, type AssistantRef, type EditSpot } from './assistantRead';
 import type { ImportWire } from './importProtocol';
 import { isFields, isInteger, parseTime } from './protocol';
 import type { Result } from './shell';
@@ -17,6 +17,7 @@ const KINDS = ['sort', 'change'] as const;
 /** running 正在做；stopped 用户停下的，或者做到一半 himind 关了；failed 中途没问通。后两样已经改了的照样算数 */
 const STATES = ['running', 'done', 'stopped', 'failed'] as const;
 export type EditState = (typeof STATES)[number];
+export type { EditSpot };
 
 export interface EditSummary {
   id: number;
@@ -32,12 +33,6 @@ export interface EditSummary {
   at?: EditSpot;
 }
 
-/** 知识库里的一处：哪一页、哪一句 */
-export interface EditSpot {
-  topic: string;
-  claim: string | null;
-}
-
 /** 说到的一个分类：id 是它现在的编号，已经没有了是 null；name、up 是那时候叫什么、在哪个分类下面 */
 export interface EditPlace {
   id: number | null;
@@ -45,12 +40,13 @@ export interface EditPlace {
   up: string | null;
 }
 
-/** 改的是知识库里的：在哪一页（没有了的 topic 是 null，name 是那时候叫什么），说的是哪一句，或者整段的正文里哪一节 */
+/** 改的是知识库里的：在哪一页（没有了的 topic 是 null，name 是那时候叫什么），说的是哪一句，或者整段的正文里换了几个字（哪一节、哪一段） */
 export interface EditKnown extends Omit<EditSpot, 'topic'> {
   topic: string | null;
   name: string;
   said: string | null;
   section: string | null;
+  passage: string | null;
 }
 
 /** 改的是哪条提示词；彻底没有了的 id 是 null */
@@ -180,7 +176,7 @@ const parsePlace = (raw: unknown): EditPlace | null =>
 
 const parseKnown = (raw: unknown): EditKnown | null =>
   isFields(raw) && typeof raw.name === 'string'
-    ? { topic: words(raw.topic), name: raw.name, claim: words(raw.claim), said: words(raw.said), section: words(raw.section) }
+    ? { topic: words(raw.topic), name: raw.name, claim: words(raw.claim), said: words(raw.said), section: words(raw.section), passage: words(raw.passage) }
     : null;
 
 const parsePrompt = (raw: unknown): EditPrompt | null =>

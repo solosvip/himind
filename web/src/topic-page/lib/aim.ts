@@ -51,8 +51,9 @@ const REST = 0.3;
 /** 露在这以上就算在眼前，不滚 */
 const LOW = 0.6;
 
-/** 要看那一句，该滚到哪；就在眼前、不在页上的是 null */
-export const restFor = (scroller: HTMLElement, claim: string) => restAt(scroller, piecesOf(scroller.querySelector('.tp-art')!, { claim, spot: null })[0]);
+/** 要看那一句，该滚到哪；就在眼前、不在页上的是 null。spot 是页上哪一处，不写认正文里头一处 */
+export const restFor = (scroller: HTMLElement, claim: string, spot: string | null = null) =>
+  restAt(scroller, piecesOf(scroller.querySelector('.tp-art')!, { claim, spot })[0]);
 
 /** 要看页上的这几个字，该滚到哪 */
 export function restAt(scroller: HTMLElement, words: Element | null | undefined): number | null {

@@ -48,9 +48,10 @@ describe('助手改过的', () => {
     expect(parseEdits(samples.assistantEdits)![0]!.at).toBeUndefined();
     const [worded, part, marked, moved, trashed] = parseBatch(samples.assistantEditKnown)!.rows;
     expect(worded).toMatchObject({ kind: 'worded', was: '第一遍水等两分钟', text: '第二遍水等两分钟', mine: true, prompt: null, place: null });
-    expect(worded!.known).toEqual({ topic: 'n0000000011', name: '折纸船', claim: 's0000000012', said: null, section: null });
+    expect(worded!.known).toEqual({ topic: 'n0000000011', name: '折纸船', claim: 's0000000012', said: null, section: null, passage: null });
     expect(worded!.quote).toMatchObject({ text: '第二遍等两分钟再下水', item: { id: 7, kind: 'item', title: '纸船怎么防水' } });
-    expect(part).toMatchObject({ state: 'undone', text: null, known: { topic: null, section: '结论' }, quote: { item: null, text: '原文没有了' } });
+    expect(part).toMatchObject({ state: 'undone', text: null, quote: { item: null, text: '原文没有了' } });
+    expect(part!.known).toMatchObject({ topic: null, section: '结论', passage: 'p0000000003' });
     expect([marked!.known!.said, marked!.was, marked!.text, moved!.prompt, trashed!.prompt!.id, trashed!.on]).toEqual(
       ['蜡纸不能折', 'single', 'wrong', { id: 3, title: '漂着的纸船' }, null, true],
     );

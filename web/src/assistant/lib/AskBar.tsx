@@ -73,8 +73,12 @@ const WAIT = 400;
 /** 收着时那一行写得下的，再长也看不见 */
 const SEEN = 120;
 
-/** 选中的字、它在哪一段，写进「他正看着什么」里 */
-const placed = (quote: Quoted | null) => (quote ? { quote: quote.text, ...(quote.passage && { passage: quote.passage }) } : {});
+/** 选中的字、它在哪一段哪一句，写进「他正看着什么」里：说的是它，不是主题页上点着的那一句 */
+function placed(showing: AssistantPlace, quote: Quoted | null): AssistantPlace {
+  if (!quote) return showing;
+  const { claim: _, ...rest } = showing, { text, passage, claim } = quote;
+  return { ...rest, quote: text, ...(passage && { passage }), ...(claim && { claim }) };
+}
 
 const sizesNow = (): Sizes => ({
   width: tokenPx('--ask-w'), height: tokenPx('--h-ask'), wide: tokenPx('--ask-w-on'), tall: tokenPx('--h-ask-on'), bottom: tokenPx('--ask-bottom'),
@@ -99,7 +103,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, uns
   const { shown, found, latest } = useFound({ shell, query, q, data, fallbackSource, on: on && !only && !saying });
   const hints = only || saying ? [] : hintsOf(list), rows = only || saying ? [] : rowsOf(shown, query, words);
   const idle = big && !busy && !noted && !q && !only && !narrowedTo(query) && (quote !== null || !talk || !lines.length);
-  const says = idle ? hintsFor({ ...showing, ...placed(quote) }, unsorted) : [];
+  const says = idle ? hintsFor(placed(showing, quote), unsorted) : [];
 
   // 停在哪一样上：挑条件时是第几个（一直停着一个），平时记着是哪一样，后到的排到它前面也不把它挤走
   const typed = JSON.stringify([text, picking, query]);
@@ -112,7 +116,8 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, uns
   const ways = waysOf({ ...asked, found }), other = ways.other === 'ask' && busy ? null : ways.other, onOther = other !== null && here.at === OTHER;
   const enter: Does = only && !list.length ? 'none' : said ? 'ask' : onOther ? other : ways.enter, able = enter !== 'none' && !(enter === 'ask' && busy);
 
-  const place = { sizes: { ...sizes, bottom: sizes.bottom + lift }, lane, window: win, on: big, above, seat }, at = placeOf({ ...place, moved: dragged });
+  const place = { sizes: { ...sizes, bottom: sizes.bottom + lift }, lane, window: win, on: big, above, seat, telling: busy || fresh !== null };
+  const at = placeOf({ ...place, moved: dragged });
   const wide = wideOf(place), roomy = wide >= ROOMY, chosen = narrowedTo(query) || quote !== null || noted;
 
   useLayoutEffect(() => {
@@ -149,7 +154,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, uns
   };
   const openRow = (one: Row) => go({ to: 'row', row: one, query: { ...query, q } });
   const say = useStable(async (words: string, about: Quoted | null = quote, along: readonly AssistantNote[] = noted ? notes : []) => {
-    const reply = await talks.say(words, { ...showing, ...placed(about) }, spot, along), now = bar.get().text.trim();
+    const reply = await talks.say(words, placed(showing, about), spot, along), now = bar.get().text.trim();
     if (reply.ok) return void ((!now || now === words) && saidBar());
     const go = form.current!.querySelector<HTMLElement>('.askbar-go') ?? input.current!;
     if (reply.reason === 'unset') return onChoose(go, () => void say(words, about, along));

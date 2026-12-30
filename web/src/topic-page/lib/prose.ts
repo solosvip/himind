@@ -5,8 +5,10 @@ import { dateText, dayDate, ENDS_IN_AMOUNT, wordChunks } from '../../shared';
 import { marked, markersWithPunctuation } from './marker';
 
 export interface Piece {
-  style: 'text' | 'bold' | 'code' | 'link';
+  /** edit 是助手刚改过的几个字：text 是现在的，was 是原来的（edited/placeEdited.ts） */
+  style: 'text' | 'bold' | 'code' | 'link' | 'edit';
   text: string;
+  was?: string;
   /** 链接指到哪；直接写在句子里的网址，页上不带开头的 https:// */
   url?: string;
 }
@@ -18,9 +20,11 @@ export interface Say {
   body: readonly Piece[];
   /** 最后一个词和后面的标点：和记号绑在一起，不拆行 */
   tail: readonly Piece[];
+  /** 里面有助手刚改过的字 */
+  edited?: boolean;
 }
 
-export type Run = Say | { claims: null; body: readonly Piece[]; tail: readonly Piece[] };
+export type Run = Say | (Omit<Say, 'claims'> & { claims: null });
 
 /** 一行：一句一句 */
 export type Line = readonly Run[];
@@ -58,7 +62,7 @@ export function lastWord(text: string): number {
 }
 
 /** 从末尾摘下一个词，和后面的标点放一起 */
-function split(body: Piece[], punctuation: string): { body: Piece[]; tail: Piece[] } {
+export function split(body: Piece[], punctuation: string): { body: Piece[]; tail: Piece[] } {
   const last = body.at(-1);
   const tail: Piece[] = [];
   if (last?.style === 'text') {

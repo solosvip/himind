@@ -1,0 +1,23 @@
+/* 主题页上刚改过的一处旁边那张小卡。放在哪、怎么出来归主题页（topic-page 的 edited.css） */
+.ed-said {
+  padding: var(--sp-16); border-radius: var(--r-float); background: var(--c-block); box-shadow: var(--sh-block);
+  font: var(--type-ui); color: var(--c-text); text-align: left; text-wrap: wrap; overflow-wrap: anywhere;
+}
+section.ed-said > h4 { margin: 0; font: var(--type-ui-strong); color: var(--c-text); }
+section.ed-said > p { margin: var(--sp-6) 0 0; color: var(--c-text-2); }
+.ed-said-words s { margin-right: var(--sp-6); text-decoration-color: var(--c-text-2); }
+.ed-said-words ins { font-weight: 600; color: var(--c-text); text-decoration: none; }
+section.ed-said > blockquote { margin: var(--sp-8) 0 0; transition: opacity var(--dur-fast); }
+section.ed-said > blockquote b { font: var(--type-caption-strong); }
+section.ed-said > blockquote > p { margin: var(--sp-2) 0 0; font: var(--type-kb-quote-mid); color: var(--c-kb-quote); }
+section.ed-said > blockquote > small { font: var(--type-caption); color: var(--c-text-2); }
+.ed-said-from {
+  display: flex; align-items: center; gap: var(--sp-6); max-width: calc(100% + var(--sp-6)); height: var(--h-btn-sm);
+  margin: var(--sp-4) 0 0 calc(-1 * var(--sp-6)); padding: 0 var(--sp-8) 0 var(--sp-6); border: 0;
+  border-radius: var(--r-full); background: none; font: var(--type-caption); color: var(--c-text-2);
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.ed-said-from > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-said-from:hover { background: var(--c-hover); color: var(--c-text); }
+.ed-said-acts { display: flex; gap: var(--sp-6); margin-top: var(--sp-12); }
+section.ed-said > .ed-note { margin: var(--sp-8) 0 0; }
