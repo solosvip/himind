@@ -25,7 +25,7 @@ window.__pe = (() => {
   const picks = () => S.$$('.panel:not([data-leaving]) .pick-row, .float:not([data-leaving]) .pick-row');
   const pick = (name) => picks().find((one) => one.querySelector('.pick-name').textContent === name);
   const search = () => S.$('.pick-field input');
-  const toast = () => S.$('.toast:not([data-leaving]) .toast-message')?.textContent ?? null;
+  const toast = () => S.$$('.toast:not([data-leaving]) .toast-message').at(-1)?.textContent ?? null;
   const sent = (path) => F.sent.filter((one) => one.path === '/v1/github/intros/' + path).map((one) => JSON.parse(one.body));
   const seat = () => S.$('.detail-pane .cap-seat > span')?.textContent ?? null;
   return { F, d, tile, open, id, intro, button, part, field, type, press, tags, picks, pick, search, toast, sent, seat };

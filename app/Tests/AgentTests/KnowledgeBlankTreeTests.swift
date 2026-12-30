@@ -13,7 +13,7 @@ import Testing
 
     private func library() throws -> Library {
         let root = TestTemp.root.appending(path: "himind-kb-blank-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try BlankLibrary.place(in: root)
         return try Library(root: root, now: { clock.date }, timeZone: zone)
     }
 

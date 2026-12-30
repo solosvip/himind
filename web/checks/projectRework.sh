@@ -21,7 +21,7 @@ window.__rw = (() => {
   const item = (name) => F.items.find((one) => one.source === 'github' && one.lead === name);
   const intro = (name) => F.articles.get(item(name).id).project.intro;
   const sent = () => F.sent.filter((one) => one.method === 'POST' && one.path === '/v1/github/rework').map((one) => JSON.parse(one.body));
-  const toast = () => text(S.$(`.toast${live} .toast-message`));
+  const toast = () => text(S.$$(`.toast${live} .toast-message`).at(-1));
   const task = () => text(S.$('.sb-task [data-task=rework]'));
   const back = () => by(S.$$('.sb button'), '返回').click();
   const tab = () => { S.$('[data-foot=settings]').click(); requestAnimationFrame(() => S.$('.set-nav [data-tab=GitHub]').click()); };

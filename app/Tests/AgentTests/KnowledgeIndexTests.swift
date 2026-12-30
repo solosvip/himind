@@ -98,9 +98,11 @@ import Testing
         Library.lastWriting,
     ]
 
+    /// 只问打算怎么找，不往里写：几十句共用一个，不用一句开一个资料库
+    private static let library = Result { try KnowledgeLibraryTests.library() }
+
     @Test("一句句问数据库打算怎么找：都照索引找，没有一句从头翻", arguments: queries) func byKey(sql: String) async throws {
-        let library = try KnowledgeLibraryTests.library()
-        let plan = try await library.withKnowledge { store in
+        let plan = try await Self.library.get().withKnowledge { store in
             let asked = sql.contains("?1") ? 1 : sql.filter { $0 == "?" }.count
             return try store.database.rows("EXPLAIN QUERY PLAN " + sql, Array(repeating: .text("x"), count: asked)).compactMap { $0.last?.text }
         }

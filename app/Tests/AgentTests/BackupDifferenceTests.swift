@@ -80,8 +80,9 @@ import Testing
     }
 
     static func mac(program: URL? = nil, root: URL? = nil) async throws -> Mac {
-        let clock = Clock()
-        let library = try Library(root: try root ?? BackupTests.temporary("资料库"), now: { clock.now })
+        let clock = Clock(), at = try root ?? BackupTests.temporary("资料库")
+        if root == nil { try BlankLibrary.place(in: at) }
+        let library = try Library(root: at, now: { clock.now })
         let secrets = MemorySecrets()
         try secrets.setKey(BackupTests.password, for: Backups.account)
         let backups = Backups(library: library, secrets: secrets, program: try program ?? BackupTests.restic(), machine: { .init(now: clock.now, idle: 0, onPower: true) })

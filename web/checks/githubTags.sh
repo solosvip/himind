@@ -22,8 +22,8 @@ window.__gt = (() => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const status = () => text(sheet()?.querySelector('.set-form-status'));
-  const toast = () => text(S.$(`.toast${live} .toast-message`));
-  const undo = () => by(S.$$(`.toast${live} button`), '撤销').click();
+  const toast = () => text(S.$$(`.toast${live} .toast-message`).at(-1));
+  const undo = () => S.$$(`.toast${live} button`).findLast((one) => text(one) === '撤销').click();
   const sent = () => F.sent.filter((one) => one.path === '/v1/github/tags/change').map((one) => JSON.parse(one.body));
   const row = (name) => S.$(`.set-group[data-group=待确认] [data-row="${name}"]`);
   const act = (name, what) => by(row(name).querySelectorAll('button'), what);

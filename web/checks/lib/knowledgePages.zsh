@@ -15,9 +15,26 @@ to_ideas_of() {
   steady "document.getElementsByTagName('*').length"
 }
 # 点 $1，等 $2 出来、走动的过渡放完、页面停稳
+# 一百多串都从这里走进去，所以几步合成一句话问（一步一步问要多开三回命令）；哪一步 25 秒还没等到，照 ab wait 那样印出来
 to_page() {
-  ab wait --fn "!!document.querySelector('$1')" >/dev/null 2>&1 || true
-  ab eval "document.querySelector('$1').click()" >/dev/null
-  ab wait --fn "!!document.querySelector('$2') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
-  steady "document.getElementsByTagName('*').length"
+  local said
+  said=$(ab eval "(async () => {
+    const until = performance.now() + 25000, seen = (one) => document.querySelector(one);
+    const when = async (what, ready) => {
+      while (!ready()) {
+        if (performance.now() > until) throw new Error('等不到：' + what);
+        await new Promise((done) => setTimeout(done, 30));
+      }
+    };
+    await when('要点的那一处', () => seen('$1'));
+    seen('$1').click();
+    await when('要去的那一页', () => seen('$2') && !seen('.kb-walk'));
+    let many = 0, since = 0;
+    await when('页面停稳', () => {
+      const now = document.getElementsByTagName('*').length;
+      if (now !== many) [many, since] = [now, performance.now()];
+      return performance.now() - since >= 600;
+    });
+    return true;
+  })()" 2>&1) || in_vain to_page "$1 → $2：$said" || true
 }

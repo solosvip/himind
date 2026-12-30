@@ -79,6 +79,7 @@ struct TestAgent {
         let fresh = library == nil
         if let library { try await waitForLast(on: library) }
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
+        if fresh { try BlankLibrary.place(in: library) }
         let clock = clock ?? TestClock()
         // 本地处理队列看的这台电脑：默认插着电、一直有人在用；自己不每分钟看（检查里叫 tick），时间跟着假时钟（默认白天 9 点）
         let machine = machine ?? TestMachine(clock: clock)

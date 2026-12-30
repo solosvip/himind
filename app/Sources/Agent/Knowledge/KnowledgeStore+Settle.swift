@@ -23,7 +23,7 @@ extension KnowledgeStore {
         return reply
     }
 
-    /// 等着沉淀的几个条目，先拆出来的在前。不沉淀的方向、移出去的条目不在里面。
+    /// 等着沉淀的几个条目，先拆出来的在前；同一刻拆出来的照放进来的先后（号是随机的，不能拿来排）。不沉淀的方向、移出去的条目不在里面。
     /// ready 写了现在几点：没归成、先放着的（SettleStuck）也不在里面
     func pending(limit: Int, ready now: Date? = nil) throws -> [Knowledge.Pending] {
         let settling = Dictionary(try directions.list().filter(\.settles).compactMap { file in file.id.map { ($0, file.ref) } },
@@ -33,7 +33,7 @@ extension KnowledgeStore {
             SELECT id, item, direction, title, summary, stake, mine FROM kb_entries e
             WHERE aside_at IS NULL AND removed_at IS NULL AND direction IN (\(Self.marks(settling.count)))
               AND EXISTS (SELECT 1 FROM kb_sayings WHERE entry = e.id AND state = 'pending') \(now == nil ? "" : "AND NOT " + SettleStuck.held("e"))
-            ORDER BY made_at, id LIMIT ?
+            ORDER BY made_at, rowid LIMIT ?
             """, settling.keys.map(SQLite.Value.text) + (now.map { [.text(CoreDatabase.timestamp($0))] } ?? []) + [.integer(Int64(limit))])
         let items = try items(found.compactMap { $0[1].integer })
         return try found.compactMap { row in

@@ -17,7 +17,7 @@ window.__st = (() => {
   const acts = () => [...(block()?.querySelectorAll('.home-start-acts button') ?? [])].map((one) => one.textContent).join('|');
   const need = (name) => block()?.querySelector(`[data-need="${name}"]`);
   const menu = () => [...document.querySelectorAll('.menu:not([data-leaving]) .menu-item')];
-  const toast = () => S.$('.toast:not([data-leaving]) .toast-message')?.textContent ?? '';
+  const toast = () => S.$$('.toast:not([data-leaving]) .toast-message').at(-1)?.textContent ?? '';
   const stars = () => [...(block()?.querySelectorAll('.star-sky g') ?? [])];
   const lit = () => stars().filter((one) => one.hasAttribute('data-on')).length;
   const posted = (path, body) => F.sent.some((one) => one.type === 'request' && one.path === path && one.body === JSON.stringify(body));

@@ -16,7 +16,7 @@ import Testing
 
     static func library(_ clock: TestClock) throws -> Library {
         let root = TestTemp.root.appending(path: "himind-idea-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try BlankLibrary.place(in: root)
         return try Library(root: root, now: { clock.date }, timeZone: try #require(TimeZone(identifier: "Asia/Shanghai")))
     }
 

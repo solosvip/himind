@@ -60,6 +60,8 @@ if Context.environment["HIMIND_TESTS_ONLY"] != nil, let at = package.targets.fir
     let agent = package.targets[at]
     package.targets[at] = .target(name: "Agent", dependencies: agent.dependencies, exclude: agent.exclude + ["main.swift"])
 }
+// 这台没分到「共用」那几组检查，就不编它们（工具/跑Swift测试.py 的「编 测试 后台 3/7」）
+if Context.environment["HIMIND_TESTS_ONLY"] == "AgentTests" { package.targets.removeAll { $0.name == "SharedTests" } }
 for target in package.targets { target.dependencies += standIns.filter { $0.name != "CLinux" }.map { .target(name: $0.name) } }
 // 测试框架看见 CoreGraphics 会自动去找一个只有 Mac 才装的配套模块，关掉
 package.targets.first { $0.name == "AgentTests" }?.swiftSettings = [.unsafeFlags(["-Xfrontend", "-disable-cross-import-overlays"])]

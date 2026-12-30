@@ -10,7 +10,7 @@ import Testing
 
     static func library() throws -> Library {
         let root = TestTemp.root.appending(path: "himind-kb-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try BlankLibrary.place(in: root)
         return try Library(root: root, now: { TestAgent.now }, timeZone: try #require(TimeZone(identifier: "Asia/Shanghai")))
     }
 
@@ -60,6 +60,19 @@ import Testing
         #expect(!said("2026-12-29T06:32:34.898Z") && !said("2026-12-29T06:32:33.701Z") && !said("2026-12-30T12:38:30.701Z"), "收到它、重新抓取它的那一刻")
         #expect(said("2026-12-29T05:32:34.898Z") && said("2026-12-29T08:00:00.000Z"), "早就发了的；只写了日子、算成那天零点的")
         #expect(KnowledgeStore.published(.null, saved: saved) == nil)
+    }
+
+    @Test("同一刻拆出来的几份，照拆出来的先后往知识树上归（防：照随机的号排，后拆的倒先归）") func pendingInOrder() async throws {
+        let library = try Self.library(), key = try await Self.keep(library, "101", Self.text), titles = (1...8).map { "第 \($0) 份" }
+        var split = try await Self.split(library, key)
+        let one = split.entries[0]
+        split.entries = titles.map { title in
+            var entry = one
+            (entry.title, entry.claims[0].text) = (title, title + "的说法")
+            return entry
+        }
+        _ = try await library.storeSplit(split)
+        #expect(try await library.knowledgePending(limit: 8).map(\.title) == titles)
     }
 
     @Test("原文里没有的原话不收，并说清楚为什么；一句说法的原话全没了，这句也不收") func checksQuotes() async throws {

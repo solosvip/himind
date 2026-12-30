@@ -7,7 +7,8 @@
   只留 2/3           编之前叫：这台机器只编第 2 份要的测试文件，借来的只留小工具，别的改名成「….swift.别份」（怎么挑见 挑Swift测试文件.py）。
                      也能写 只留 规模 2/3、只留 只在Mac，或者工作流里那台的名字（只留 后台 2/7、只留 后台规模 2/3）；只留 全部 是都改回来
   编                 外框、后台、共用、检查一起编好；最后一行印出编好的程序在哪（打包应用、全链路拿现成的用，不再各编各的）
-  编 测试            只在 Linux 上：只编测试和测试要的，不出后台那个程序（只跑测试的机器用，少编一遍后台）
+  编 测试            只在 Linux 上：只编测试和测试要的，不出后台那个程序（只跑测试的机器用，少编一遍后台）。
+                     后面带上那台的名字（编 测试 后台 3/7），这台没分到「共用」那几组检查的，那几份也不编，少等四五秒
   编 程序            只编外框和后台两个程序，不编检查（不跑 Swift 测试的机器用；参数一样，和上面那种共用一份编译结果）
   跑 2/3             跑第 2 份。没过的单独再跑一回，过了算偶发、大声标出来；这一份里有一条没跑到也算没过。
   跑 规模 2/3        规模和量速度分到三台上，跑第 2 台的（怎么分见 跑Swift规模.py）；不写 2/3 就在一台上挨着跑完
@@ -101,9 +102,21 @@ def 干净环境():
     return {名: os.environ[名] for 名 in ('PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TMPDIR', 'DEVELOPER_DIR', 'SDKROOT') if 名 in os.environ}
 
 
-def 编(只要=''):
+def 有共用的(词):
+    """这台分没分到 SharedTests 里的组。那几组加起来跑不到 0.1 秒，编要四五秒，还排在最后、别的都编完了干等它。"""
+    if 词[0] == '后台规模':
+        return False
+    第几, 共几 = map(int, 词[1].split('/'))
+    return any(组.startswith('SharedTests.') for 组 in 分好的份(共几)[1][第几 - 1])
+
+
+def 编(只要='', *哪台):
     开始 = time.monotonic()
-    环境 = {**干净环境(), **({'HIMIND_TESTS_ONLY': '1'} if 只要 == '测试' else {})}
+    只编后台的 = bool(哪台) and not 有共用的(哪台)
+    if 只编后台的:  # 以前编的那份留着的话，名单里还有它，里面的组改了名就当成「多出来的」
+        for 旧的 in (应用 / '.build/out/Products').glob('*/SharedTests-test-runner'):
+            旧的.unlink()
+    环境 = {**干净环境(), **({'HIMIND_TESTS_ONLY': 'AgentTests' if 只编后台的 else '1'} if 只要 == '测试' else {})}
     子 = subprocess.Popen(['swift', 'build', *([] if 只要 == '程序' else ['--build-tests']), '--explicit-target-dependency-import-check', 'error', *起法.swift参数()],
                          cwd=应用, env=环境, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     编了, 读工具链 = defaultdict(int), None
@@ -158,6 +171,8 @@ def 重分(共几):
     组们, 在哪, 后台 = 照源码('Linux')
     份们, 手上, _ = 挑.分份(组们, 在哪, 后台, 用时表(), 共几)
     归 = {组: f'{第几}/{共几}' for 第几, 份 in enumerate(份们, 1) for 组 in 份}
+    最闲的 = f'{手上.index(min(手上)) + 1}/{共几}'
+    归 |= {组: 最闲的 for 组 in 归 if 组.startswith('SharedTests.')}  # 放一起，别的台就不用编它们（见 有共用的）
     行们 = 表文件.read_text(encoding='utf-8').splitlines()
     新的 = [行 if 行.startswith('#') else '\t'.join(行.split('\t')[:3] + [归.pop(行.split('\t')[0], '-')]) for 行 in 行们]
     新的 += [f'{组}\t{len(组们[组])}\t-\t{台}' for 组, 台 in sorted(归.items())]
@@ -318,7 +333,7 @@ def 主(参数):
     if 参数 == ['备料']:
         备料()
         return 0
-    if 参数 in (['编'], ['编', '程序'], ['编', '测试']):
+    if 参数 in (['编'], ['编', '程序'], ['编', '测试']) or (参数[:2] == ['编', '测试'] and re.fullmatch(r'后台(规模)? \d+/\d+', ' '.join(参数[2:]))):
         return 编(*参数[1:])
     if 参数[:1] == ['只留'] and re.fullmatch(r'全部|只在Mac|规模 [123]/3|\d+/\d+', ' '.join(参数[1:])):
         return 只留(参数[1:])

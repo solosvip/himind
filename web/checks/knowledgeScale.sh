@@ -107,13 +107,16 @@ gauge="(() => {
 report() { print -r -- "  当时：$(ab eval "JSON.stringify(window.__gauge$1)")"; }
 # 上一页量的先收起来，开下一页再放回去接着记
 kept='{"opened":{},"worst":{},"when":{},"rules":{}}'
-for round in 1 2 3; do
+into_tree() {
   open_shell "?sources=all&kbtree=huge&kbentries=$count&kbown"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
   steady "document.getElementsByTagName('*').length"
   ab eval "$gauge; Object.assign(window.__gauge, $kept); window.__gauge.ruler(); true" >/dev/null
   ab eval "window.__gauge.open('知识树', '.sb-nav [data-kb]', '.kt-trunk').then(() => true)" >/dev/null
   steady "document.getElementsByTagName('*').length"
+}
+for round in 1 2 3; do
+  into_tree
   ab eval "window.__gauge.move('左栏展开', document.querySelector('.sb-tree .sb-fold'), 500).then(() => true)" >/dev/null
   ab eval "window.__gauge.move('走进主干', document.querySelector('.kt-trunk'), 1200).then(() => true)" >/dev/null
   check "走进主干了（防：点空了，量的是没动的页面）" "document.querySelectorAll('.kt-limb .kt-row').length > 3"
@@ -132,10 +135,34 @@ report .rules
 check "三万条：打开知识树、五种列表，中间那回都不到 100 毫秒（防：点了等一下才出来）" "window.__gauge.slow(window.__gauge.opened, 100).join('；') === ''"
 check "左栏展开、走进主干、走回来：中间那回最慢的一帧不超过 50 毫秒（防：动画一顿一顿）" "window.__gauge.slow(window.__gauge.worst, 50).join('；') === ''"
 
-ab eval "document.querySelector('[data-kb-row=d0000000002]').click()" >/dev/null
-expect "回到提示词墙" "document.querySelectorAll('.kb-card').length > 3"
-ab eval "window.__gauge.fling('从头', 0).then(() => true)" >/dev/null
-ab eval "window.__gauge.fling('从半当中', 0.5).then(() => true)" >/dev/null
+# 后台浏览器偶尔自己锁死（Chrome 159，2026-12-30 在 GitHub 上反复甩，五百多遍里六回）：页面那个进程的线程全在等锁，处理器一点不用，叫停代码也不应。
+# 不是墙的事，himind 的窗口也不用这个浏览器：换个新的再甩一回。页面自己转死的，处理器一直占着，照旧算没过（待定 248）
+used() { awk '{ sum += $14 + $15 } END { print sum + 0 }' /proc/${^$(pgrep -f -- --type=renderer)}/stat; } # 几个页面进程一共用了多少处理器，一格 10 毫秒
+locked() {
+  [[ -r /proc/self/stat && $1 == *'CDP command timed out'* ]] || return 1
+  local before=$(used)
+  sleep 2
+  (( $(used) - before < 10 ))
+}
+fling_both() {
+  local one said
+  ab eval "document.querySelector('[data-kb-row=d0000000002]').click()" >/dev/null || return 1
+  expect "回到提示词墙" "document.querySelectorAll('.kb-card').length > 3" || return 1
+  for one in "'从头', 0" "'从半当中', 0.5"; do
+    said=$(ab eval "window.__gauge.fling($one).then(() => true)" 2>&1) && continue
+    if locked "$said"; then return 9; fi
+    print -r -- "✗ 提示词墙往下甩（$one）没甩完：$said"
+    return 1
+  done
+}
+fling_both || {
+  (( $? == 9 )) || exit 1
+  print -r -- "  （后台浏览器自己锁死了，不算，换个新的再甩一回）"
+  session="$session-again"
+  ab set viewport 1440 900 >/dev/null
+  into_tree
+  fling_both || exit 1
+}
 report .walls
 check "提示词墙甩着滚，一帧都没露白（防：滚快了一片空白，等一下才画出来）" "Object.values(window.__gauge.walls).every((w) => w.blank === 0)"
 # 一趟两百来帧里容两帧：浏览器回收内存那一下偶尔顿一帧，和代码快慢无关（六台机器量过，十二趟里出过一回）

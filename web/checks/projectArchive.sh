@@ -15,7 +15,7 @@ window.__pa = (() => {
   const menu = (el) => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 700, clientY: 400 }));
   const entries = () => S.$$('.menu:not([data-leaving]) .menu-item').map((one) => one.querySelector('.menu-name').textContent);
   const choose = (text) => S.$$('.menu:not([data-leaving]) .menu-item').find((one) => one.querySelector('.menu-name').textContent === text).click();
-  const toast = () => S.$('.toast:not([data-leaving]) .toast-message')?.textContent ?? null;
+  const toast = () => S.$$('.toast:not([data-leaving]) .toast-message').at(-1)?.textContent ?? null;
   const act = (text) => [...S.$$('.toast:not([data-leaving]) button')].find((one) => one.textContent === text);
   const id = (text) => F.items.find((one) => one.source === 'github' && one.lead === text).id;
   /** 后台那边归档了几个（取消了星标的） */
