@@ -86,8 +86,10 @@ export interface MenuState {
 }
 
 /** 菜单栏里点了哪一项（快捷键网页自己先接，没接住的才走菜单）；openSettings 是 himind 菜单里的「设置」⌘,（openAdvanced 是按住 ⌥ 换成的「高级设置」⌥⌘,，待定第 37 张），undo 是编辑菜单里的「撤销」⌘Z（第 15 张），
- *  selectAll 是「全选」⌘A（第 16 张），find、findAll 是「在此页中搜索」⌘F、「搜索全部内容」⇧⌘F（第 18 张），commandPalette 是「查找或执行操作」⌘K（第 19 张） */
-const COMMANDS = ['toggleSidebar', 'toggleFull', 'back', 'forward', 'openSettings', 'openAdvanced', 'undo', 'selectAll', 'find', 'findAll', 'commandPalette'] as const;
+ *  selectAll 是「全选」⌘A（第 16 张），find、findAll 是「在此页中搜索」⌘F、「搜索全部内容」⇧⌘F（第 18 张），commandPalette 是「查找或执行操作」⌘K（第 19 张），ask 是「向助手提问」⌘J（助手第 05 张） */
+const COMMANDS = [
+  'toggleSidebar', 'toggleFull', 'back', 'forward', 'openSettings', 'openAdvanced', 'undo', 'selectAll', 'find', 'findAll', 'commandPalette', 'ask',
+] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** Chrome 的扩展程序页（装插件的引导里「打开扩展程序页」；外框一字不差才认，ChromeOpener.extensionsPage） */
@@ -106,6 +108,8 @@ export type Incoming =
   | { type: 'kb'; ids?: string[] } | { type: 'categories' }
   /** 提示词变了的几条（提示词第 02 张）；空的是只有在来的那几条走到别处了 */
   | { type: 'prompts'; ids: number[] }
+  /** 和助手说的话变了（助手第 05 张）：说完、停下、换了一段 */
+  | { type: 'assistant' }
   | { type: 'active'; active: boolean }
   | { type: 'command'; name: Command }
   /** 资料库还没定放哪（第一次打开，第 1 段第 36 张）：出第一屏，先给「文稿」里那个（选到一半网页重新加载了，给最后看到的那个） */
@@ -335,6 +339,7 @@ export function parseIncoming(raw: unknown): Incoming | null {
     case 'prompts':
       return Array.isArray(raw.ids) && raw.ids.every(isInteger) ? { type: 'prompts', ids: raw.ids } : null;
     case 'categories':
+    case 'assistant':
       return { type: raw.type };
     case 'active':
       return typeof raw.active === 'boolean' ? { type: 'active', active: raw.active } : null;

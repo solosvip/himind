@@ -138,10 +138,11 @@ import Testing
         defer { desk.agent.stop() }
         let long = try await KnowledgeLibraryTests.keep(desk.agent.agent.library, "9504", "很长的一条。" + String(repeating: "长", count: 400))
         model.plays(#"{"do":[{"read":"\#(long)"}]}"#, #"{"do":[{"read":"x/9502"}]}"#, "好")
-        try await desk.say("这条讲的是什么", ["page": .string("X"), "item": .int(bike), "quote": .string("电池七百八")])
+        let line = try await desk.say("这条讲的是什么", ["page": .string("X"), "item": .int(bike), "quote": .string("电池「七百八」")])
+        #expect(line.quote == "电池「七百八」", "防：框里只剩一句「这段话」，看不出当时选的是哪段")
         let sent = try #require(model.asked.last)
         #expect(sent.count == 6 && sent[1].content.hasPrefix("【用户】（2026-11-10 09:00）\n这条讲的是什么\n〔himind 附注：他在「X」这一页；开着收藏 x/9501《"), "\(sent[1])")
-        #expect(sent[1].content.contains("选中了这段字：「电池七百八」"))
+        #expect(sent[1].content.contains("选中了这段字：「电池「七百八」」"))
         #expect(sent[3].content.contains("不再带。列出来的有：x/9504《") && sent[3].content.count < 200, "\(sent[3])")
         #expect(sent[5].content.contains(Self.tomato))
     }

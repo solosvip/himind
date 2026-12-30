@@ -1,0 +1,150 @@
+// 假外框里和助手说话那几条路（助手第 05 张，照后台 app/Sources/Agent/Assistant/ 的样子回）：说过的记在内存里，刷新复原。
+// 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；别的只回一句话。
+// 一步步走：在想 → 在找 → 在读 → 写一半 → 答完（pace 的「assistant」管一步）。没给「助手」选模型照后台回 428。
+// 检查经 window.__fakeShell.assistant 摆布：talk 是现在这段，past 是收起来的；outcome 写了就照它收尾（没答成、换一段答话）。
+import {
+  ASSISTANT_LINE_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_PATH, ASSISTANT_PATHS, ASSISTANT_REOPEN_PATH, ASSISTANT_SAY_PATH,
+  ASSISTANT_STOP_PATH, type AssistantPlace,
+} from '../assistantProtocol';
+import type { WireItem } from '../protocol';
+import { topicNamed } from './fakeKnowledgeNames';
+import { later } from './pace';
+
+interface WireRef {
+  key: string;
+  kind: 'item' | 'topic' | 'entry' | 'prompt';
+  title: string;
+  id?: number;
+  author?: string;
+  source?: string;
+}
+
+interface WireLine {
+  id: number;
+  said: string;
+  askedAt: string;
+  state: 'running' | 'done' | 'stopped' | 'failed';
+  answer: string;
+  problem?: string;
+  quote?: string;
+  doing?: { kind: 'think' | 'search' | 'read' | 'tree'; what?: string };
+  refs: WireRef[];
+}
+
+export interface FakeAssistantControls {
+  talk: WireLine[];
+  /** 收起来的几段：编号、里面的几句 */
+  past: { id: number; lines: WireLine[] }[];
+  /** 下一句照它收尾；null 是照说的话答 */
+  outcome: Pick<WireLine, 'answer'> & Partial<Pick<WireLine, 'state' | 'problem' | 'refs'>> | null;
+  /** 每句是在哪儿说的，照先后 */
+  places: AssistantPlace[];
+}
+
+export interface FakeAssistantAround {
+  items(): readonly WireItem[];
+  /** 给「助手」选了模型没有 */
+  ready(): boolean;
+  moved(): void;
+}
+
+const CLIP = 24;
+
+export function fakeAssistant({ items, ready, moved }: FakeAssistantAround) {
+  let nextLine = 1, nextTalk = 1;
+  const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [] };
+  const no = (status: number, error: string) => ({ status, body: { error } });
+  const yes = (body: unknown) => ({ status: 200, body });
+  const talk = () => yes({ lines: controls.talk });
+  const running = () => controls.talk.find((one) => one.state === 'running');
+
+  const refOf = (item: WireItem): WireRef => ({
+    key: `${item.source}/${item.source_id ?? item.id}`, kind: 'item', title: item.lead.replace(/\s+/g, ' ').slice(0, CLIP), id: item.id,
+    ...(item.author_name && { author: item.author_name }), source: item.source,
+  });
+  const quoteOf = (item: WireItem) => item.lead.split(/[\n。！？]/)[0]!.trim().slice(0, CLIP);
+
+  function reply(said: string): Pick<WireLine, 'answer' | 'refs'> {
+    const from = items().filter((one) => one.source === 'x' && !one.trashed && one.lead), one = from[6] ?? from[0], other = from[8] ?? from[0];
+    if (!one || !other) return { answer: '收藏里还没有内容。', refs: [] };
+    if (said.includes('是哪条')) {
+      return { answer: `是${one.author_name ?? '编的作者'}发的这条，里面写着同样的话[[${refOf(one).key}|${quoteOf(one)}]]。`, refs: [refOf(one)] };
+    }
+    if (said.includes('哪几条')) {
+      const { id: key, name: title } = topicNamed('手冲发酸怎么调'), topic: WireRef = { key, kind: 'topic', title };
+      const cites = [`- 先看这条[[${refOf(one).key}|${quoteOf(one)}]]`, `- 再看这条，说法相反[[${refOf(other).key}|${quoteOf(other)}]]`];
+      return { answer: `一共两条，说的不一样：\n\n${cites.join('\n')}\n\n知识库里也归在一处[[${topic.key}]]。`, refs: [refOf(one), refOf(other), topic] };
+    }
+    return { answer: '收藏里没有讲过这个。', refs: [] };
+  }
+
+  /** 一步步往下走；停下了、换了一段就不走了 */
+  function run(line: WireLine) {
+    const { answer, refs, state = 'done', problem } = { refs: [], ...(controls.outcome ?? reply(line.said)) } as WireLine;
+    controls.outcome = null;
+    const half = answer.slice(0, Math.floor(answer.length / 2)).replace(/\[\[[^\]]*$/, '');
+    const steps: Partial<WireLine>[] = [
+      { doing: { kind: 'search', what: line.said.slice(0, 80) } },
+      ...(refs[0] ? [{ doing: { kind: 'read', what: refs[0].title } } as Partial<WireLine>] : []),
+      ...(half ? [{ doing: undefined, answer: half }] : []),
+      { doing: undefined, answer, refs, state, ...(problem && { problem }) },
+    ];
+    const step = () =>
+      later('assistant', () => {
+        if (line.state !== 'running') return;
+        Object.assign(line, steps.shift());
+        if (steps.length) step();
+        else moved();
+      });
+    step();
+  }
+
+  const halt = () => {
+    const line = running();
+    if (line) Object.assign(line, { state: 'stopped', doing: undefined });
+  };
+  const close = () => {
+    halt();
+    if (controls.talk.length) controls.past.unshift({ id: nextTalk++, lines: controls.talk });
+    controls.talk = [];
+  };
+
+  async function answer(method: string, path: string, raw: string | undefined, params = new URLSearchParams()) {
+    const body = JSON.parse(raw ?? '{}') as { text?: string; place?: AssistantPlace; id?: number };
+    if (method === 'GET' && path === ASSISTANT_PATH) return talk();
+    if (method === 'GET' && path === ASSISTANT_LINE_PATH) {
+      const line = controls.talk.find((one) => one.id === Number(params.get('id')));
+      return line ? yes(line) : no(404, '没有这一句');
+    }
+    if (method === 'GET' && path === ASSISTANT_PAST_PATH) {
+      return yes({ talks: controls.past.map(({ id, lines }) => ({ id, said: lines[0]!.said, at: lines.at(-1)!.askedAt })) });
+    }
+    if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
+    if (path === ASSISTANT_SAY_PATH) {
+      if (!body.text?.trim()) return no(400, 'text 不能是空的');
+      if (running()) return no(409, '上一句还没有答完');
+      if (!ready()) return no(428, '未选择模型，请在设置的「AI 功能」中为「助手」选择');
+      const place = body.place ?? {}, askedAt = new Date().toISOString();
+      const line: WireLine = { id: nextLine++, said: body.text.trim(), askedAt, state: 'running', answer: '', doing: { kind: 'think' }, refs: [] };
+      if (place.quote) line.quote = place.quote;
+      controls.places.push(place);
+      controls.talk.push(line);
+      const first = { ...line };
+      run(line);
+      return yes(first);
+    }
+    if (path === ASSISTANT_STOP_PATH) halt();
+    if (path === ASSISTANT_NEW_PATH) close();
+    if (path === ASSISTANT_REOPEN_PATH) {
+      const back = controls.past.find((one) => one.id === body.id);
+      if (!back) return no(404, '没有这一段聊天');
+      controls.past = controls.past.filter((one) => one !== back);
+      close();
+      controls.talk = back.lines;
+    }
+    moved();
+    return talk();
+  }
+
+  return { controls, paths: ASSISTANT_PATHS as readonly string[], answer };
+}

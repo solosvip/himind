@@ -17,8 +17,8 @@ window.__sp = (() => {
   const find = (shift = false) => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: shift ? 'F' : 'f', metaKey: true, shiftKey: shift, bubbles: true, cancelable: true }));
   const chips = () => S.$$('.askbar[data-on] .askbar-chip .tag-label').map((one) => one.textContent);
   const adds = () => S.$$('.askbar[data-on] .askbar-adds > .tag').map((one) => one.textContent);
-  // 能挑的条件：打着字时是上面那一排，挑某一种时是下面一行行的（搜到的内容不算）
-  const PICKS = ['.askbar-hint', '.askbar-list:not([aria-label="搜索结果"]) .askbar-row'];
+  // 能挑的条件：打着字时是上面那一排，挑某一种时是下面一行行的（搜到的内容、最末一行「向助手提问」不算）
+  const PICKS = ['.askbar-hint', '.askbar-list:not([aria-label="搜索结果"], [aria-label="助手"]) .askbar-row'];
   const sugg = () => S.$$(PICKS.map((one) => '.askbar[data-on] ' + one).join()).map((one) => one.querySelector('.tag-label, b').textContent);
   const hi = () => S.$(PICKS.map((one) => '.askbar[data-on] ' + one + '[data-hi]').join())?.querySelector('.tag-label, b').textContent ?? null;
   const add = (name) => S.$$('.askbar[data-on] .askbar-adds > .tag').find((one) => one.textContent === name)?.click();
@@ -91,7 +91,7 @@ expect "再点「‹」退回全部推文，没有「‹」了" "$S.title() === 
 
 # —— ⇧⌘F 搜全部；@ 开头只给作者；Esc 关掉
 ab eval "$P.find(true)" >/dev/null
-expect "⇧⌘F 打开底下的框，搜全部：没有胶囊，占位字「搜索全部内容」" "!!$P.panel() && $P.chips().length === 0 && $P.input().placeholder === '搜索全部内容'"
+expect "⇧⌘F 打开底下的框，搜全部：没有胶囊，占位字「搜索或提问」" "!!$P.panel() && $P.chips().length === 0 && $P.input().placeholder === '搜索或提问'"
 ab eval "$P.type('@阿木')" >/dev/null
 expect "@ 开头只给作者（防：一堆分类、时间混在里面）" \
   "$P.sugg().length > 0 && $P.sugg().every((s) => s.includes('阿木')) && $S.\$\$('.askbar[data-on] .askbar-where').every((one) => one.textContent === 'X')"
@@ -103,7 +103,7 @@ ab eval "$P.key('Escape')" >/dev/null
 expect "Esc 收起来，光标不留在框里（防：背后的列表、详情也跟着关了）" "!$P.panel() && !document.activeElement.closest('.askbar') && $S.detail() === 'split'"
 
 # —— 直接点进框里；只按收藏时间搜；光标在最前面按删除键
-check "收着时写着「搜索全部内容」和 ⇧⌘F" "$S.\$('.askbar input').placeholder === '搜索全部内容' && $S.\$('.askbar .keycap')?.textContent === '⇧⌘F'"
+check "收着时写着「搜索或提问」和 ⌘J" "$S.\$('.askbar input').placeholder === '搜索或提问' && $S.\$('.askbar .keycap')?.textContent === '⌘J'"
 ab eval "$S.\$('.askbar input').focus()" >/dev/null
 expect "点进去：搜全部" "!!$P.panel() && $P.chips().length === 0 && document.activeElement === $P.input()"
 ab eval "$P.type('sgy')" >/dev/null
@@ -185,8 +185,9 @@ expect "点「‹」退出这次搜索：详情里不再标黄（防：搜完了
 ab eval "(() => { const ids = Object.values(window.__dh); window.__fakeShell.items = window.__fakeShell.items.filter((one) => !ids.includes(one.id)); window.__fakeShell.mark(ids, {}); return true; })()" >/dev/null
 
 # —— 搜不到：说清楚；点别处收起来
-ab eval "$P.find(true)" >/dev/null
-expect "再打开框，搜全部" "!!$P.panel()"
+# 没放条件时哪儿都没有的，回车是交给助手（askBar.sh 看着）：这里放着「X」
+ab eval "$P.find()" >/dev/null
+expect "再打开框，在 X 里搜" "!!$P.panel() && $P.chips().length === 1"
 ab eval "$P.type('没有这种字zqx')" >/dev/null
 ab eval "$P.key('Enter')" >/dev/null
 expect "搜不到：说「没有包含「…」的推文」，教一句怎么换着搜（防：一片空白，不知道是没搜到还是坏了）" "$S.title() === '搜索「没有这种字zqx」' && $S.rows().length === 0 && $S.\$('.list-pane .empty-state')?.textContent === '没有包含「没有这种字zqx」的推文请更换关键词，或搜索作者的拼音首字母。'"

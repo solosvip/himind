@@ -338,6 +338,7 @@
         "find": "cmd+KeyF",
         "findAll": "shift+cmd+KeyF",
         "commandPalette": "cmd+KeyK",
+        "ask": "cmd+KeyJ",
         "toggleSidebar": "alt+cmd+KeyS",
         "toggleFull": "shift+cmd+Enter",
         "back": "cmd+BracketLeft",
@@ -1567,6 +1568,19 @@
       "path": "/v1/translating",
       "body": "{\"action\":\"fill\"}"
     },
+    "requestAssistant": { "type": "request", "id": 1040, "method": "GET", "path": "/v1/assistant" },
+    "requestAssistantLine": { "type": "request", "id": 1041, "method": "GET", "path": "/v1/assistant/line?id=12" },
+    "sayToAssistant": {
+      "type": "request",
+      "id": 1042,
+      "method": "POST",
+      "path": "/v1/assistant/say",
+      "body": "{\"text\":\"这条讲了什么\",\"place\":{\"page\":\"X\",\"item\":7,\"quote\":\"纸船漂出港口\"}}"
+    },
+    "stopAssistant": { "type": "request", "id": 1043, "method": "POST", "path": "/v1/assistant/stop", "body": "{}" },
+    "newAssistantTalk": { "type": "request", "id": 1044, "method": "POST", "path": "/v1/assistant/new", "body": "{}" },
+    "requestPastTalks": { "type": "request", "id": 1045, "method": "GET", "path": "/v1/assistant/past" },
+    "reopenAssistantTalk": { "type": "request", "id": 1046, "method": "POST", "path": "/v1/assistant/reopen", "body": "{\"id\":3}" },
     "requestIntros": {
       "type": "request",
       "id": 975,
@@ -2170,6 +2184,7 @@
       "type": "prompts",
       "ids": [3, 5]
     },
+    "assistant": { "type": "assistant" },
     "changed": {
       "type": "changed",
       "ids": [
@@ -2213,6 +2228,7 @@
       "type": "command",
       "name": "commandPalette"
     },
+    "commandAsk": { "type": "command", "name": "ask" },
     "setup": {
       "type": "setup",
       "library": {
@@ -3740,6 +3756,43 @@
     "failed": 3,
     "held": "模型繁忙，稍后自动继续",
     "until": "2026-11-19T03:20:00Z"
+  },
+  "assistantTalk": {
+    "lines": [
+      {
+        "id": 10,
+        "said": "有条讲纸船漂出港口的，是哪条",
+        "askedAt": "2026-11-10T01:00:00Z",
+        "state": "done",
+        "answer": "是编的画师发的这条[[x/101|纸船漂出港口]]，知识库里也有[[n0000000301]]。",
+        "refs": [
+          { "key": "x/101", "kind": "item", "title": "纸船遇见纸鲸", "id": 7, "author": "编的画师", "source": "x" },
+          { "key": "n0000000301", "kind": "topic", "title": "纸船怎么折" }
+        ]
+      },
+      {
+        "id": 11,
+        "said": "再细说说",
+        "askedAt": "2026-11-10T01:01:00Z",
+        "state": "failed",
+        "answer": "",
+        "problem": "余额不足",
+        "refs": []
+      },
+      {
+        "id": 12,
+        "said": "那条讲了什么",
+        "askedAt": "2026-11-10T01:02:00Z",
+        "state": "running",
+        "answer": "",
+        "quote": "漂出港口",
+        "doing": { "kind": "read", "what": "纸船遇见纸鲸" },
+        "refs": []
+      }
+    ]
+  },
+  "assistantPast": {
+    "talks": [{ "id": 3, "said": "纸船怎么折才不沉", "at": "2026-11-09T06:00:00Z" }]
   },
   "projectIntros": {
     "missing": 40,

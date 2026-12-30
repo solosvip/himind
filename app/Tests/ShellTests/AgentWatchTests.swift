@@ -105,6 +105,10 @@ import Testing
         agent.push(.init(instance: "a", seq: 6, changed: [8], prompts: []))
         try await waitFor(signals, count: 8)
         #expect(Array(signals.all.dropFirst(5)) == [.prompts([3, 5]), .changed([8]), .prompts([])])
+        // 和助手说的话变了（助手第 05 张）
+        agent.push(.init(instance: "a", seq: 7, changed: [], assistant: true))
+        try await waitFor(signals, count: 9)
+        #expect(signals.all.last == .assistant)
     }
 
     @Test("后台要用户在系统设置里允许：说一回要允许，一直试；允许了自己连上；没开、要允许换了一种再说一回（待定 07）") func approval() async throws {

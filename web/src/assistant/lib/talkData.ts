@@ -1,0 +1,143 @@
+// 和助手说的话：现在这段聊天的每一句，一扇窗口一份。himind 自己记着（docs/adr/0029），窗口只是照着画：头一回画框时要一遍，
+// 说完、停下、换了一段后台会推一声，再要一遍；正在答的那句写到哪了不推，隔一会儿问一次。
+// 一句答完了告诉听着的（onEnd）：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。没展开看过的那一句记在 fresh 里，框收着时写它。
+import type { AssistantClosed, AssistantLine, AssistantPlace, Result, WindowShell } from '../../bridge';
+import { createStore } from '../../parts';
+
+export interface TalkState {
+  /** 从早到晚 */
+  lines: readonly AssistantLine[];
+  /** 收起来的几段，最近说过的在前；还没要过是空的 */
+  past: readonly AssistantClosed[];
+  /** 刚答完、还没展开看过的那一句 */
+  fresh: number | null;
+  /** 话已经交出去、后台还没记下 */
+  sending: boolean;
+}
+
+/** 答完的一句，和说它的时候窗口停在哪（外壳自己写的一串字，只拿来比） */
+export type Ended = (line: AssistantLine, spot: string) => void;
+
+export interface TalkData {
+  get(): TalkState;
+  subscribe(listener: () => void): () => void;
+  /** 开始要、跟着变；叫几回都一样 */
+  start(): void;
+  /** 说一句；没选模型 reason 是 unset，上一句没答完、没连上照后台的话 */
+  say(text: string, place: AssistantPlace, spot: string): Promise<Result<unknown>>;
+  stop(): Promise<void>;
+  renew(): Promise<void>;
+  /** 接着收起来的那一段说 */
+  reopen(id: number): Promise<Result<unknown>>;
+  look(): Promise<void>;
+  seen(): void;
+  onEnd(listener: Ended): () => void;
+}
+
+/** 正在答的，隔多久看一眼写到哪了 */
+const PEEK_MS = 500;
+const START: TalkState = { lines: [], past: [], fresh: null, sending: false };
+const made = new WeakMap<WindowShell['assistant'], TalkData>();
+
+type TalkShell = Pick<WindowShell, 'assistant' | 'subscribe'>;
+
+export function talkData(shell: TalkShell): TalkData {
+  const known = made.get(shell.assistant);
+  if (known) return known;
+  const data = createTalkData(shell);
+  made.set(shell.assistant, data);
+  return data;
+}
+
+export const running = ({ lines }: Pick<TalkState, 'lines'>) => lines.find((one) => one.state === 'running') ?? null;
+
+export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
+  const store = createStore(START), listeners = new Set<Ended>();
+  /** 这扇窗口里说的几句，各是在哪儿说的 */
+  const spots = new Map<number, string>();
+  let started = false, peeking: ReturnType<typeof setInterval> | undefined, turn = 0;
+  const set = (change: Partial<TalkState>) => store.set({ ...store.get(), ...change });
+
+  /** 换上新要来的几句；原来在答、现在不在答的，是刚答完的 */
+  function take(lines: readonly AssistantLine[]) {
+    const was = store.get().lines, ended = lines.filter((one) => one.state !== 'running' && was.some((old) => old.id === one.id && old.state === 'running'));
+    const last = ended.at(-1), kept = store.get().fresh;
+    set({ lines: same(was, lines) ? was : lines, fresh: last ? last.id : lines.some((one) => one.id === kept) ? kept : null });
+    watch();
+    for (const line of ended) for (const listener of listeners) listener(line, spots.get(line.id) ?? '');
+  }
+
+  function watch() {
+    const on = running(store.get()) !== null;
+    if (on && peeking === undefined) peeking = setInterval(peek, PEEK_MS);
+    if (!on) {
+      clearInterval(peeking);
+      peeking = undefined;
+    }
+  }
+
+  async function peek() {
+    const line = running(store.get());
+    if (!line) return watch();
+    const now = await assistant.line(line.id), { lines } = store.get();
+    // 问的时候已经答完、换了一段：这一眼不算
+    if (now.ok && lines.some((one) => one.id === line.id && one.state === 'running')) take(lines.map((one) => (one.id === line.id ? now.value : one)));
+  }
+
+  /** 要一整段；几回叠着时只认最后那回 */
+  async function whole(ask: Promise<Result<AssistantLine[]>>): Promise<Result<unknown>> {
+    const mine = ++turn, reply = await ask;
+    if (reply.ok && mine === turn) take(reply.value);
+    return reply;
+  }
+
+  async function look() {
+    const reply = await assistant.past();
+    if (reply.ok) set({ past: reply.value });
+  }
+
+  return {
+    get: store.get,
+    subscribe: store.subscribe,
+    start() {
+      if (started) return;
+      started = true;
+      // 头一回说「后台在」时也会来一趟；断了再连上，答到一半的已经停下了，重新要
+      subscribe((event) => {
+        if (event.type === 'assistant' || (event.type === 'agent' && event.online)) void whole(assistant.lines());
+      });
+    },
+    async say(text, place, spot) {
+      set({ sending: true });
+      const reply = await assistant.say(text, place);
+      if (reply.ok) {
+        spots.set(reply.value.id, spot);
+        turn++;
+        const others = store.get().lines.filter((one) => one.id !== reply.value.id);
+        set({ sending: false, fresh: null, lines: [...others, reply.value] });
+        watch();
+      } else set({ sending: false });
+      return reply;
+    },
+    stop: async () => void (await whole(assistant.stop())),
+    async renew() {
+      await whole(assistant.fresh());
+      set({ fresh: null });
+      await look();
+    },
+    async reopen(id) {
+      const reply = await whole(assistant.reopen(id));
+      set({ fresh: null });
+      await look();
+      return reply;
+    },
+    look,
+    seen: () => void (store.get().fresh !== null && set({ fresh: null })),
+    onEnd(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+const same = (was: readonly AssistantLine[], now: readonly AssistantLine[]) => JSON.stringify(was) === JSON.stringify(now);

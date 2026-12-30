@@ -51,6 +51,12 @@ test('⌘Z 撤销（第 15 张）；⇧⌘Z（重做，以后再说）、⌥⌘Z
   expect(key('KeyZ', 'z', { meta: false })).toBeNull();
 });
 
+test('⌘J 向助手提问（助手第 05 张）；⇧⌘J、不按 ⌘ 的 J 不算', () => {
+  expect(key('KeyJ', 'j')).toBe('ask');
+  expect(key('KeyJ', 'J', { shift: true })).toBeNull();
+  expect(key('KeyJ', 'j', { meta: false })).toBeNull();
+});
+
 test('⌘F 在此页中搜索、⇧⌘F 搜索全部内容（第 18 张）；⌥⌘F、⌃⌘F、不按 ⌘ 的 F 不算', () => {
   expect(key('KeyF', 'f')).toBe('find');
   expect(key('KeyF', 'F', { shift: true })).toBe('findAll');

@@ -1,0 +1,70 @@
+/* 展开说过的话（助手第 05 张）：最上面一条能拖，下面是一段聊天。用户说的靠右、垫浅灰，助手答的直接写在玻璃上，指着的几样排在一块白的里。只引用令牌 */
+.ask-bar {
+  position: relative; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2);
+  height: var(--h-ask-bar); padding: 0 calc(var(--sp-8) + var(--sp-2)); cursor: grab; touch-action: none;
+}
+.ask-grip {
+  position: absolute; top: var(--sp-6); left: 50%; width: var(--ask-grip-w); height: var(--h-ask-grip); translate: -50% 0;
+  border-radius: var(--r-full); background: var(--c-fill-press); transition: background-color var(--dur-fast);
+}
+.ask-bar:hover .ask-grip { background: var(--c-hairline-strong); }
+
+.ask-log {
+  position: relative;
+  box-sizing: border-box;
+  max-height: min(var(--ask-log-h), 100vh - var(--tb-band) - var(--h-ask-bar) - var(--h-ask-on) - var(--ask-bottom) - var(--h-ask-line) - var(--sp-32));
+  padding: var(--sp-4) var(--sp-20) var(--sp-16);
+  outline: none;
+  font: var(--type-body);
+  color: var(--c-text);
+  cursor: auto;
+}
+.ask-when {
+  display: block; margin: var(--sp-16) 0 var(--sp-12); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2);
+  text-align: center;
+}
+.ask-when:first-child { margin-top: 0; }
+.ask-said + .ask-said { margin-top: var(--sp-20); }
+.ask-said, .ask-ai { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ask-said { gap: var(--sp-12); }
+.ask-said p { margin: 0; }
+
+.ask-me {
+  justify-self: end; box-sizing: border-box; max-width: 84%; padding: var(--sp-8) var(--sp-16);
+  border-radius: var(--r-group); background: var(--c-fill); overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.ask-me > q {
+  display: -webkit-box; overflow: hidden; margin-bottom: var(--sp-4); -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font: var(--type-caption); color: var(--c-text-2); quotes: '「' '」'; white-space: normal;
+}
+
+.ask-ai { gap: var(--sp-8); overflow-wrap: anywhere; }
+.ask-ai :is(ul, ol):not(.ask-refs) { display: grid; gap: var(--sp-6); margin: 0; padding-left: var(--sp-20); }
+.ask-ai b { font-weight: 600; }
+.ask-doing { display: flex; align-items: center; gap: var(--sp-8); color: var(--c-text-2); }
+.ask-doing > span:not(.status-dot) { min-width: 0; }
+.ask-doing[data-bad] > span { flex: 1; color: var(--c-danger-text); }
+
+/* 指着哪一样：行里的小数字，和下面那一行前面的是同一颗 */
+.ask-cite {
+  display: inline-grid; flex: none; place-items: center; min-width: var(--ask-cite); height: var(--ask-cite); padding: 0; box-sizing: border-box;
+  border: 0; border-radius: var(--r-full); background: var(--c-fill-press); font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums; color: var(--c-text-2); user-select: none;
+}
+button.ask-cite { margin: 0 var(--sp-2); vertical-align: text-bottom; transition: background-color var(--dur-fast), color var(--dur-fast); }
+button.ask-cite:hover { background: var(--c-accent); color: var(--c-on-accent); }
+
+.ask-refs { margin: var(--sp-4) 0 0; padding: 0; border-radius: var(--r-float); background: var(--c-block); box-shadow: var(--sh-block); list-style: none; }
+.ask-refs > li + li { box-shadow: var(--sh-line-top); }
+.ask-ref {
+  display: flex; align-items: center; gap: var(--sp-8); width: 100%; height: var(--h-ask-ref); padding: 0 var(--sp-12); box-sizing: border-box;
+  border: 0; background: none; font: var(--type-ui); color: var(--c-text); text-align: left; user-select: none;
+}
+.ask-refs > :first-child > .ask-ref { border-top-left-radius: var(--r-float); border-top-right-radius: var(--r-float); }
+.ask-refs > :last-child > .ask-ref { border-bottom-left-radius: var(--r-float); border-bottom-right-radius: var(--r-float); }
+.ask-ref:hover { background: var(--c-hover); }
+.ask-ref > .icon { flex: none; color: var(--c-icon); }
+.ask-ref-title { overflow: hidden; flex: 1; min-width: 0; font: var(--type-ui-medium); text-overflow: ellipsis; white-space: nowrap; }
+.ask-ref small {
+  overflow: hidden; flex: 0 1 auto; max-width: 40%; font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap;
+}

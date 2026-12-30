@@ -8,6 +8,7 @@ import Shared
 //   后台说记不全了 → changed(nil)，网页全部重取；有新的 → changed([编号])，网页重取那几条；分类名单变了 → categories，网页再要一遍分类
 //   知识库动了哪几页 → knowledge([号])，开着知识库那几页的照着重取
 //   提示词变了哪几条、在来的走到别处了 → prompts([编号])，提示词那一页重取那几条
+//   和助手说的话变了（说完、停下、换了一段）→ assistant，底下的框再要一遍
 @MainActor
 final class AgentWatch {
     enum Signal: Equatable {
@@ -21,6 +22,8 @@ final class AgentWatch {
         case knowledge([String])
         /// 提示词变了的几条
         case prompts([Int64])
+        /// 和助手说的话变了
+        case assistant
     }
 
     private let client: AgentClient
@@ -70,6 +73,7 @@ final class AgentWatch {
                     if events.categories == true { signal(.categories) }
                     if let pages = events.knowledge { signal(.knowledge(pages)) }
                     if let prompts = events.prompts { signal(.prompts(prompts)) }
+                    if events.assistant == true { signal(.assistant) }
                 }
                 after = events.seq
                 instance = events.instance

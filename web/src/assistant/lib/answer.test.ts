@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'vitest';
+import samples from '../../../../app/Tests/Samples/WindowMessages.json';
+import type { AssistantRef } from '../../bridge';
+import { doingText, endText, plainAnswer, readAnswer } from './answer';
+
+const ref = (key: string, title = key): AssistantRef => ({ key, kind: 'item', title, id: 1, author: null, source: 'x' });
+const text = (words: string) => ({ kind: 'text', text: words });
+
+describe('助手答的一段话怎么排', () => {
+  test('记号换成小数字，指着的几样照先后另列；同一样指两回是同一个数字', () => {
+    const { parts, cited, numbered } = readAnswer({
+      answer: '甲说能折[[x/2|能折]]，乙说不能[[x/1]]。\n甲后来又说过一回[[x/2|又折]]。', refs: [ref('x/1'), ref('x/2')],
+    });
+    expect(parts).toEqual([
+      { kind: 'say', bits: [text('甲说能折'), { kind: 'cite', n: 1, quote: '能折' }, text('，乙说不能'), { kind: 'cite', n: 2, quote: undefined }, text('。')] },
+      { kind: 'say', bits: [text('甲后来又说过一回'), { kind: 'cite', n: 1, quote: '又折' }, text('。')] },
+    ]);
+    expect(cited.map((one) => [one.ref.key, one.quote])).toEqual([['x/2', '能折'], ['x/1', undefined]]);
+    expect(numbered).toBe(true);
+  });
+
+  test('从头到尾只指着一处的不露数字；后来删了的，记号不露出来', () => {
+    expect(readAnswer({ answer: '是这条[[x/1|原话]]。', refs: [ref('x/1')] }).numbered).toBe(false);
+    const gone = readAnswer({ answer: '是这条[[x/9|原话]]。', refs: [] });
+    expect(gone.parts).toEqual([{ kind: 'say', bits: [text('是这条'), text('。')] }]);
+    expect(gone.cited).toEqual([]);
+  });
+
+  test('原话里有竖线、单个括号也认；代码里的 [[ 不当记号', () => {
+    const { cited } = readAnswer({ answer: '见[[x/1|a|b [c] d]]', refs: [ref('x/1')] });
+    expect(cited[0]?.quote).toBe('a|b [c] d');
+    expect(plainAnswer('数组写成 [[1, 2],\n[3]]')).toContain('[[1, 2],');
+  });
+
+  test('一行一个的几点收成一组，空一行另起一组；3.5 开头的不是第 3 点；标题、粗体的记号不露', () => {
+    const { parts } = readAnswer({ answer: '## 两点\n- 一\n- **二**\n\n1. 甲\n2、乙\n3.5 倍', refs: [] });
+    expect(parts).toEqual([
+      { kind: 'say', bits: [text('两点')] },
+      { kind: 'points', ordered: false, points: [[text('一')], [{ kind: 'text', text: '二', strong: true }]] },
+      { kind: 'points', ordered: true, points: [[text('甲')], [text('乙')]] },
+      { kind: 'say', bits: [text('3.5 倍')] },
+    ]);
+  });
+
+  test('框收着时那一行：去掉记号，几行并成一行；停下、没答成说清楚；在做哪一步写得出在找什么', () => {
+    const [done, failed, running] = samples.assistantTalk.lines;
+    expect(endText({ ...done!, state: 'done', problem: null })).toBe('是编的画师发的这条，知识库里也有。');
+    expect(endText({ ...failed!, state: 'failed', problem: failed!.problem! })).toBe('余额不足');
+    expect(endText({ state: 'stopped', answer: '写了一半', problem: null })).toBe('已停止');
+    expect(plainAnswer('先说结论：\n- 一\n- 二')).toBe('先说结论： 一 二');
+    expect(doingText({ doing: { kind: 'read', what: running!.doing!.what } })).toBe('正在阅读「纸船遇见纸鲸」');
+    expect(doingText({ doing: null })).toBe('正在回答');
+  });
+});

@@ -65,6 +65,24 @@ struct AssistantRecords {
         try database.execute("UPDATE assistant_talks SET closed_at = ? WHERE closed_at IS NULL", [Self.stamp(time)])
     }
 
+    /// 收起来的，最近说过的在前
+    func closed(most: Int, opener: Int) throws -> [AssistantAPI.Closed] {
+        try database.rows("""
+            SELECT talk.id, substr((SELECT said FROM assistant_lines WHERE talk_id = talk.id ORDER BY id LIMIT 1), 1, ?) AS said,
+              (SELECT asked_at FROM assistant_lines WHERE talk_id = talk.id ORDER BY id DESC LIMIT 1) AS last
+            FROM assistant_talks AS talk WHERE talk.closed_at IS NOT NULL AND said IS NOT NULL ORDER BY last DESC, talk.id DESC LIMIT ?
+            """, [.integer(Int64(opener)), .integer(Int64(most))]).compactMap { row in
+            guard let id = row[0].integer, let said = row[1].text, let at = row[2].text.flatMap(CoreDatabase.date) else { return nil }
+            return .init(id: id, said: said, at: at)
+        }
+    }
+
+    /// 接着收起来的那段说：现在这段收着
+    func reopen(_ id: Int64, at time: Date) throws {
+        try close(at: time)
+        try database.execute("UPDATE assistant_talks SET closed_at = NULL WHERE id = ?", [.integer(id)])
+    }
+
     func setGist(_ gist: String, through line: Int64, of talk: Int64) throws {
         try database.execute("UPDATE assistant_talks SET gist = ?, gist_through = ? WHERE id = ? AND gist_through < ?",
                              [.text(gist), .integer(line), .integer(talk), .integer(line)])

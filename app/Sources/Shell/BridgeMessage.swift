@@ -156,6 +156,8 @@ enum BridgeMessage {
         case find, findAll
         /// 编辑菜单里的「查找或执行操作」⌘K（第 19 张工单：打开 ⌘K 的框）
         case commandPalette
+        /// 编辑菜单里的「向助手提问」⌘J（助手第 05 张：光标到底下的框里，已经在里面就收起）
+        case ask
     }
 
     /// 读不懂的返回 nil（网页那边写错了，不理它）
@@ -279,6 +281,7 @@ enum BridgeMessage {
     static var categories: [String: Any] { ["type": "categories"] }
     static func knowledge(_ pages: [String]) -> [String: Any] { ["type": "kb", "ids": pages] }
     static func prompts(_ ids: [Int64]) -> [String: Any] { ["type": "prompts", "ids": ids] }
+    static var assistant: [String: Any] { ["type": "assistant"] }
 
     static func adding(done: Int, total: Int, progress: Double, name: String) -> [String: Any] {
         ["type": "adding", "done": done, "total": total, "progress": progress, "name": name]

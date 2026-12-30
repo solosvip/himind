@@ -13,6 +13,8 @@
   "/v1/assistant",
   "/v1/assistant/line",
   "/v1/assistant/new",
+  "/v1/assistant/past",
+  "/v1/assistant/reopen",
   "/v1/assistant/say",
   "/v1/assistant/stop",
   "/v1/authors",

@@ -1,6 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
 import { BLANK } from '../../search';
-import { bar, clearBar, endPick, enterBar, leaveBar, openBar, pickedOne, putQuery, startPick, typeInBar } from './bar';
+import {
+  askBar, bar, clearBar, endPick, enterBar, foldBar, foldOpen, leaveBar, openBar, openTalk, pickedOne, putQuery, saidBar, showTalk, startPick, typeInBar,
+} from './bar';
 
 const inX = { ...BLANK, source: 'x' };
 beforeEach(clearBar);
@@ -57,4 +59,49 @@ test('搜过了、按 Esc：清干净，下回从头来', () => {
   putQuery({ ...inX, time: '本周' });
   clearBar();
   expect(bar.get()).toMatchObject({ on: false, text: '', query: BLANK, picking: null });
+});
+
+test('⌘J：放好选中的那段字，条件不带；没打字就走开的，那段字也不留', () => {
+  openBar(inX);
+  askBar('漂出港口');
+  expect(bar.get()).toMatchObject({ on: true, quote: '漂出港口', query: BLANK });
+  leaveBar();
+  expect(bar.get()).toMatchObject({ on: false, quote: null });
+  askBar('漂出港口');
+  typeInBar('什么意思');
+  leaveBar();
+  askBar(null);
+  expect(bar.get(), '防：打了一半走开，回来那段字没了').toMatchObject({ on: true, quote: '漂出港口', text: '什么意思' });
+});
+
+test('展开说过的话：点到别处还开着；话交出去框里空出来，接着能说；⌘F 是来搜的，收起来', () => {
+  typeInBar('再细说说');
+  openTalk();
+  leaveBar();
+  expect(bar.get()).toMatchObject({ on: false, talk: true, text: '再细说说' });
+  openTalk();
+  saidBar();
+  expect(bar.get()).toMatchObject({ on: true, talk: true, text: '' });
+  openBar(inX);
+  expect(bar.get()).toMatchObject({ on: true, talk: false });
+});
+
+test('没展开时说一句：框收起来。答完自己展开的，光标不抢', () => {
+  openBar();
+  typeInBar('是哪条');
+  saidBar();
+  expect(bar.get()).toMatchObject({ on: false, talk: false, text: '' });
+  showTalk();
+  expect(bar.get()).toMatchObject({ on: false, talk: true });
+});
+
+test('收起：打了一半的字还在；没展开的不管（防：Esc 本来是关详情的，被它吃掉）', () => {
+  expect(foldOpen()).toBe(false);
+  openTalk();
+  typeInBar('打了一半');
+  expect(foldOpen()).toBe(true);
+  expect(bar.get()).toMatchObject({ on: false, talk: false, text: '打了一半' });
+  enterBar();
+  foldBar();
+  expect(bar.get()).toMatchObject({ on: false, text: '打了一半' });
 });

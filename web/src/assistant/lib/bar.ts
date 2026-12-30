@@ -1,4 +1,5 @@
-// 底下那个框现在怎么样：开着没有、打了什么字、放着哪些条件、正在挑哪一种。⌘F、⇧⌘F、工具栏的放大镜都只是叫 openBar，框照这一份画。
+// 底下那个框现在怎么样：开着没有、打了什么字、放着哪些条件、正在挑哪一种、展没展开说过的话。⌘F、⇧⌘F、工具栏的放大镜都只是叫 openBar，
+// ⌘J 是 askBar，框照这一份画。
 // 点到别处：收起来，打了一半的字和条件还在，回来接着打；一个字都没有的，条件也不留。Esc 是不要了，一起清掉。
 import { useSyncExternalStore } from 'react';
 import { createStore } from '../../parts';
@@ -13,32 +14,73 @@ export interface Bar {
   /** 正在从上面列的里头挑哪一种条件；挑的时候框里打的字先收在 kept 里，挑完放回去 */
   picking: Kind | null;
   kept: string;
+  /** 展开着说过的话。光标不在框里也开着，边看别的边对照 */
+  talk: boolean;
+  /** ⌘J 时选中的那段字，说的时候一起交过去 */
+  quote: string | null;
   /** 每叫开一回加一：光标放进去，里面的字全选上 */
   turn: number;
 }
 
-const START: Bar = { on: false, text: '', query: BLANK, picking: null, kept: '', turn: 0 };
+const START: Bar = { on: false, text: '', query: BLANK, picking: null, kept: '', talk: false, quote: null, turn: 0 };
 export const bar = createStore(START);
 export const useBar = () => useSyncExternalStore(bar.subscribe, bar.get);
 
 const set = (change: Partial<Bar>) => bar.set({ ...bar.get(), ...change });
 
-/** 叫开它，放好这些条件；没写的什么条件都不放。条件里没带字的，打了一半的接着用 */
+/** 打了一半的字：正在挑条件的，是挑之前打的 */
+const draft = ({ picking, kept, text }: Bar) => (picking ? kept : text);
+
+/** 叫开它，放好这些条件；没写的什么条件都不放。条件里没带字的，打了一半的接着用。展开着的收起来：是来搜的 */
 export function openBar(query: Conditions | null = null) {
-  const { text, turn, picking, kept } = bar.get(), draft = picking ? kept : text;
-  set({ on: true, query: { ...(query ?? BLANK), q: '' }, text: query?.q || draft, picking: null, kept: '', turn: turn + 1 });
+  const was = bar.get(), text = query?.q || draft(was);
+  set({ ...START, on: true, query: { ...(query ?? BLANK), q: '' }, text, turn: was.turn + 1 });
 }
+
+/** ⌘J：把光标放进去，跟助手说话。quote 是页面上选中的那段字；展开着的照旧展开 */
+export function askBar(quote: string | null) {
+  const was = bar.get();
+  set({ ...START, on: true, talk: was.talk, quote: quote ?? was.quote, text: draft(was), turn: was.turn + 1 });
+}
+
+/** ⌘J：光标不在里面就放进去，带上页面上选中的那段字；已经在里面的收起来 */
+export const toggleAsk = () => (bar.get().on ? foldBar() : askBar(String(getSelection()).trim() || null));
+
+/** 展开说过的话，光标放进去接着说 */
+export function openTalk() {
+  const was = bar.get();
+  set({ ...START, on: true, talk: true, text: draft(was), quote: was.quote, turn: was.turn + 1 });
+}
+/** 答完了自己展开：不抢光标 */
+export const showTalk = () => set({ talk: true });
+
+/** 都收起来，打了一半的字还在 */
+export const foldBar = () => {
+  leaveBar();
+  set({ talk: false });
+};
+
+/** 展开着的收起来；没展开回 false */
+export const foldOpen = () => {
+  if (!bar.get().talk) return false;
+  foldBar();
+  return true;
+};
+
+/** 话交出去了：框里空出来。展开着的接着展开 */
+export const saidBar = () => set({ text: '', quote: null, query: BLANK, picking: null, kept: '', on: bar.get().talk && bar.get().on });
+export const dropQuote = () => set({ quote: null });
 
 /** 点进框里：接着上回的 */
 export const enterBar = () => bar.get().on || set({ on: true });
 
 /** 点到别处去了 */
 export function leaveBar() {
-  const { on, text, kept, picking, query } = bar.get(), draft = picking ? kept : text;
-  if (on) set({ on: false, picking: null, kept: '', text: draft, query: draft.trim() ? query : BLANK });
+  const was = bar.get(), text = draft(was), typed = text.trim() !== '';
+  if (was.on) set({ on: false, picking: null, kept: '', text, query: typed ? was.query : BLANK, quote: typed ? was.quote : null });
 }
 
-/** 不要了、已经搜了 */
+/** 不要了、已经搜了：展开着的也收起来 */
 export const clearBar = () => set({ ...START, turn: bar.get().turn });
 
 export const typeInBar = (text: string) => set({ text });

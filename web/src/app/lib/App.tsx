@@ -24,7 +24,7 @@
 // 知识库、提示词是专门的一页（nav 的 KB、PROMPTS），整栏铺开，没有详情那一栏：画什么在 PaneBody.tsx。
 // 收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { openBar } from '../../assistant';
+import { foldOpen, openBar, toggleAsk } from '../../assistant';
 import { useAuthors, useProfile } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
 import { useCategories, withChildren } from '../../categories';
@@ -229,6 +229,7 @@ export function App({ shell }: { shell: WindowShell }) {
   // Esc 一层层退：浮着的侧栏、铺满（和系统里退出全屏一样）、详情、设置（回到进来之前那一页）、
   // 知识库里走进去的那一页（整棵树是头一页，不退；框里打着字先离开框，开着小窗、菜单、⌘K 先归它们；主题页按存入顺序看着的先回整页）、列表里选中的灰块
   const escape = () => {
+    if (foldOpen()) return;
     if (peek.state === 'in') peek.hide();
     else if (picking.cancel()) return;
     else if (filled) setFull(false);
@@ -302,8 +303,8 @@ export function App({ shell }: { shell: WindowShell }) {
   const findAll = () => openBar();
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
-    openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
-    list: kbHere ? stepEntry : promptsHere ? promptKey : listKey, wall: photoWall || promptsHere || (listed && home) };
+    openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, ask: toggleAsk, commandPalette: openCommandPalette,
+    help: openShortcuts, escape, list: kbHere ? stepEntry : promptsHere ? promptKey : listKey, wall: photoWall || promptsHere || (listed && home) };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
     full: filled,
@@ -487,7 +488,8 @@ export function App({ shell }: { shell: WindowShell }) {
       <ImageViewer shell={shell} />
       <SaveSheet shell={shell} openSettings={openTab} />
       <ProgressSheet shell={shell} openSettings={openTab} openPage={(path) => navGo(kbPage(path))} />
-      <AskLayer {...{ shell, layout, width }} search={searchData} fallbackSource={sourceId} reach={browse.reach} />
+      <AskLayer {...{ shell, layout, width, openTab }} nav={itemNav} title={titleOf(nav.page)} picked={picked.map((one) => one.id)}
+        search={searchData} fallbackSource={sourceId} reach={browse.reach} />
       <CommandPalette
         {...commandPaletteProps({ shell, source: sourceId, chosen, sidebarShown, collected, authors: searchData.data.authors, categories, tallies, listKey, toggleSidebar, openSettings, reach: browse.reach })}
       />

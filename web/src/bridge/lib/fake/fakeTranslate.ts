@@ -13,6 +13,8 @@ import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
 import { pause } from './pace';
 
+export { fakeAutoTranslate } from './fakeAutoTranslate';
+
 export interface FakeTranslateControls {
   /** 写了就当模型那边没成，502 回这句 */
   fail: string | null;

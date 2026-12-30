@@ -30,6 +30,7 @@ export const ACTIONS = [
   { id: 'find', name: '在此页中搜索', group: '搜索', combo: 'cmd+KeyF', scope: 'window' },
   { id: 'findAll', name: '搜索全部内容', group: '搜索', combo: 'shift+cmd+KeyF', scope: 'window' },
   { id: 'commandPalette', name: '查找或执行操作', group: '搜索', combo: 'cmd+KeyK', scope: 'window' },
+  { id: 'ask', name: '向助手提问', group: '搜索', combo: 'cmd+KeyJ', scope: 'window' },
   { id: 'toggleSidebar', name: '显示或隐藏侧栏', group: '窗口', combo: 'alt+cmd+KeyS', scope: 'window' },
   { id: 'toggleFull', name: '铺满窗口阅读', group: '窗口', combo: 'shift+cmd+Enter', scope: 'window' },
   { id: 'back', name: '返回', group: '窗口', combo: 'cmd+BracketLeft', scope: 'window' },

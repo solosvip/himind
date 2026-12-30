@@ -3,7 +3,8 @@ import AppKit
 // 菜单栏「显示」那几项（第 1 段第 08 张工单）：隐藏侧栏 ⌥⌘S、铺满窗口阅读 ⇧⌘↩、返回 ⌘[、前进 ⌘]；
 // 还有 himind 菜单里的「设置」⌘,（第 21 张工单；按住 ⌥ 换成「高级设置」⌥⌘,，待定第 37 张），编辑菜单里的「撤销」⌘Z（第 15 张工单：网页拿去撤收藏的操作，焦点在输入框里时撤打的字）
 // 和「全选」⌘A（第 16 张工单：网页拿去选上列表里的全部，焦点在输入框里时全选打的字），
-// 还有「在此页中搜索」⌘F、「搜索全部内容」⇧⌘F（第 18 张工单：网页打开搜索面板）、「查找或执行操作」⌘K（第 19 张工单：网页打开 ⌘K 的框）。
+// 还有「在此页中搜索」⌘F、「搜索全部内容」⇧⌘F（第 18 张工单：网页打开搜索面板）、「查找或执行操作」⌘K（第 19 张工单：网页打开 ⌘K 的框）、
+// 「向助手提问」⌘J（助手第 05 张：网页把光标放进底下的框）。
 // 这些事都在网页里做：点了只告诉网页（BridgeMessage.command）；怎么写、点不点得了照网页说的（BridgeMessage.MenuState）。
 // 每一项是什么键照网页说的（待定第 40 张：设置「快捷键」里能改，键表在 web/src/shortcuts）；网页没说之前是 defaults 那一份。
 // 「高级设置」的键是固定的。
@@ -26,7 +27,7 @@ final class WindowCommands: NSObject, NSMenuItemValidation {
     static let defaults: [Command: String] = [
         .toggleSidebar: "alt+cmd+KeyS", .toggleFull: "shift+cmd+Enter", .back: "cmd+BracketLeft", .forward: "cmd+BracketRight",
         .openSettings: "cmd+Comma", .undo: "cmd+KeyZ", .selectAll: "cmd+KeyA",
-        .find: "cmd+KeyF", .findAll: "shift+cmd+KeyF", .commandPalette: "cmd+KeyK",
+        .find: "cmd+KeyF", .findAll: "shift+cmd+KeyF", .commandPalette: "cmd+KeyK", .ask: "cmd+KeyJ",
     ]
     /// 「显示」菜单从上到下（nil 是一条分隔线）。字和点不点得了在 title(for:)、validateMenuItem 里
     private static let entries: [Command?] = [.toggleSidebar, .toggleFull, nil, .back, .forward]
@@ -68,9 +69,9 @@ final class WindowCommands: NSObject, NSMenuItemValidation {
     func selectAllItem() -> NSMenuItem { item(.selectAll) }
 
     /// 编辑菜单里的「在此页中搜索」⌘F、「搜索全部内容」⇧⌘F：交给网页打开搜索面板，一直点得了（这一页没什么可搜的就搜全部）；
-    /// 「查找或执行操作」⌘K：交给网页打开 ⌘K 的框，一直点得了
+    /// 「查找或执行操作」⌘K：交给网页打开 ⌘K 的框，「向助手提问」⌘J：交给网页把光标放进底下的框，都一直点得了
     func findItems() -> [NSMenuItem] {
-        [item(.find), item(.findAll), item(.commandPalette)]
+        [item(.find), item(.findAll), item(.commandPalette), item(.ask)]
     }
 
     private func item(_ command: Command) -> NSMenuItem {
@@ -108,7 +109,7 @@ final class WindowCommands: NSObject, NSMenuItemValidation {
         guard let command = item.representedObject as? Command else { return true }
         item.title = title(for: command)
         switch command {
-        case .toggleSidebar, .openSettings, .openAdvanced, .undo, .selectAll, .find, .findAll, .commandPalette: return true
+        case .toggleSidebar, .openSettings, .openAdvanced, .undo, .selectAll, .find, .findAll, .commandPalette, .ask: return true
         case .toggleFull: return state.canFull
         case .back: return state.back
         case .forward: return state.forward
@@ -128,6 +129,7 @@ final class WindowCommands: NSObject, NSMenuItemValidation {
         case .find: "在此页中搜索"
         case .findAll: "搜索全部内容"
         case .commandPalette: "查找或执行操作"
+        case .ask: "向助手提问"
         }
     }
 }

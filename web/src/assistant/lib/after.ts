@@ -1,0 +1,27 @@
+// 一句答完了，窗口怎么动（纯函数）。指着一条、用户没走开：打开那一条，框收着写答的话；话长的框也展开。只有话、指着几条：框自己展开。
+// 用户已经换了页、换了条，或者正在框里打着字：不换页也不展开，框收着的写上答了什么，他自己来看。
+import type { AssistantLine, AssistantRef } from '../../bridge';
+import { plainAnswer, readAnswer, type Cited } from './answer';
+
+/** 收着的框一行写不下、又不只是「就是这条」的 */
+const LONG = 60;
+
+export interface After {
+  open: Cited | null;
+  show: boolean;
+}
+
+export interface AfterInput {
+  /** 说的时候和现在不在一个地方 */
+  moved: boolean;
+  /** 正在框里打字 */
+  typing: boolean;
+  /** 正开着的就是它 */
+  here(ref: AssistantRef): boolean;
+}
+
+export function afterwards(line: AssistantLine, { moved, typing, here }: AfterInput): After {
+  if (moved || typing || line.state === 'stopped') return { open: null, show: false };
+  const { cited } = readAnswer(line), only = line.state === 'done' && cited.length === 1 && !here(cited[0]!.ref) ? cited[0]! : null;
+  return { open: only, show: only === null || plainAnswer(line.answer).length > LONG };
+}

@@ -98,6 +98,17 @@ actor Assistant {
         await quiet()
         await leave()
         try await library.closeAssistantTalk()
+        unfolded = 0
+        return try await talk()
+    }
+
+    func past() async throws -> AssistantAPI.Past { .init(talks: try await library.closedAssistantTalks()) }
+
+    func reopen(_ id: Int64) async throws -> AssistantAPI.Talk {
+        await quiet()
+        guard try await library.reopenAssistantTalk(id) else { throw Rejection(status: 404, message: "没有这一段聊天") }
+        await leave()
+        unfolded = 0
         return try await talk()
     }
 
@@ -122,7 +133,8 @@ actor Assistant {
 
     /// 正在答的带上写到哪了；记着「正在答」、其实没人在答的，是上回答到一半关了
     private func shown(_ line: AssistantRecords.Line) async throws -> AssistantAPI.Line {
-        var shown = AssistantAPI.Line(id: line.id, said: line.said, askedAt: line.askedAt, state: line.state, answer: line.answer, problem: line.problem)
+        var shown = AssistantAPI.Line(id: line.id, said: line.said, askedAt: line.askedAt, state: line.state, answer: line.answer, problem: line.problem,
+                                      quote: PickedWords.read(in: line.place))
         if line.state == .running {
             if let answering, answering.line == line.id {
                 (shown.answer, shown.doing) = (answering.draft.shown, answering.draft.doing)
