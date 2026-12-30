@@ -2,7 +2,7 @@
 # 跑检查.sh 拼进来跑（source），接在 AI模型 后面，用它留下的 $model_id（指着本机的假 AI 服务，怎么答在 假提示词模型.py）
 # 和 ev、expect、save、pasteboard、$press、$type_into、$bundle_id、$media_port、$work、$library、$agent_port。
 # 开着那一页 → 存一条只讲思路的、一条带图带提示词的，什么都不点 → 墙上来了一格，画着它的图 → 指着它、点露出来的名字，剪贴板里和原文一样
-# → 右键改名、移到废纸篓 → 按两回 ⌘Z，一样一样撤回来 → 换成拼图里的一格，再撤回来 → 再存一条英文的，点「中文」翻好换过去，复制的是中文（第 08 张）。
+# → 右键改名、移到废纸篓 → 按两回 ⌘Z，一样一样撤回来 → 换成拼图里的一格，再撤回来 → 再存一条英文的，自己翻好，点开就是中文，复制的也是中文（第 08、19 张）。
 # 做完两样模型都撤掉，后面几段存东西不再问。每个 ✓ 后面写着它防什么问题。
 
 # 给哪样功能选哪个模型（写 null 是不用了）
@@ -133,10 +133,9 @@ prompt_reads="(document.querySelector('.prompt-turn') ? '还在换' : document.q
 save 9703 e2e_english "Here is the one I use"$'\n'"提示词："$'\n'"$prompt_english"
 expect "英文写的也自己来到墙上" "$prompt_cells.length === 2 || document.querySelector('.prompts-page')?.innerText"
 ev "${prompt_cells}[0].querySelector('[data-face]').click(); true" >/dev/null
-expect "点开：能换着看，先看原文" "$prompt_reads === '$prompt_english' && !!document.querySelector('.prompt-swap') || $prompt_reads"
+expect "点开：什么都没点，已经是中文，能换着看（防：存进来的外文还要自己点一下才翻；后台翻好了，窗口里还是英文）" \
+  "$prompt_reads === '译文：$prompt_english' && !!document.querySelector('.prompt-swap') || $prompt_reads"
 : >$work/AI.log
-prompt_face 中文
-expect "点「中文」：当场翻，翻好自己换过去（防：后台翻好了，窗口里还是英文）" "$prompt_reads === '译文：$prompt_english' || $prompt_reads"
 pasteboard "\$.NSPasteboard.pasteboardWithName('$bundle_id').clearContents" >/dev/null
 ev "document.querySelector('.prompt-unfold .prompt-copy').click(); true" >/dev/null
 prompt_pasted "译文：$prompt_english" "复制的是看着的中文"
@@ -145,8 +144,8 @@ expect "换回原文" "$prompt_reads === '$prompt_english' || $prompt_reads"
 prompt_face 中文
 expect "再看中文：直接有" "$prompt_reads === '译文：$prompt_english' || $prompt_reads"
 prompt_asked=$(grep -c fake-model $work/AI.log || true)
-[[ $prompt_asked == 1 ]] || { print -r -- "✗ 只该翻一回，问了 $prompt_asked 回：$(cat $work/AI.log)"; exit 1; }
-print -r -- "✓ 来回换着看，只翻过一回（防：看一眼花一份钱）"
+[[ $prompt_asked == 0 ]] || { print -r -- "✗ 翻好以后不该再问，又问了 $prompt_asked 回：$(cat $work/AI.log)"; exit 1; }
+print -r -- "✓ 来回换着看，没再问过模型（防：看一眼花一份钱）"
 grep -qF "译文：$prompt_english" $library/提示词/*/提示词.md || { print -r -- "✗ 译文没写进 提示词.md：$(cat $library/提示词/*/提示词.md)"; exit 1; }
 print -r -- "✓ 译文也写进了资料库的 提示词.md"
 

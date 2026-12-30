@@ -479,7 +479,7 @@ import Testing
             thread: [post("2", "alice", "https://x.com/i/article/1", article: article,
                           translation: .init(text: "https://x.com/i/article/1", article: .init(title: "标题", blocks: ["第一段", nil]), partial: true))],
             comments: [.init(post: post("4", "bob", "Nice idea"), byAuthor: false, replies: [])],
-            progress: .init(done: 21, total: 60, pieces: 4, running: true))
+            progress: .init(done: 21, total: 60, pieces: 4, running: true), auto: .init(phase: .running), translating: ["4"])
         let wrote = try written(detail)
         #expect(wrote == (try? json(sample("translated"))), "后台写出来的：\(wrote)")
         #expect(BridgeMessage.parse(try sample("webToShell", "translate")) == .request(id: 43, method: "POST", path: TranslateAPI.path, body: #"{"id":7,"part":"main"}"#))

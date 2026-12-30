@@ -3,6 +3,7 @@
 // 模型从哪来、接没接通在「模型」页。
 import type { WindowShell } from '../../bridge';
 import './aiModels.css';
+import { AutoTranslateRows } from './AutoTranslateRows';
 import { CoverPromptButton } from './CoverPromptButton';
 import { FeatureGroup } from './FeatureGroup';
 import { IntroRows } from './IntroRows';
@@ -23,6 +24,7 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
         chatgpt={login.state}
         disabled={off}
         photos={<PhotoFilingRow shell={shell} online={online} />}
+        translating={(subscribed) => <AutoTranslateRows shell={shell} online={online} subscribed={subscribed} />}
         intros={(subscribed) => <IntroRows shell={shell} online={online} subscribed={subscribed} />}
         prompt={<CoverPromptButton shell={shell} disabled={off} />}
         onUse={(feature, id, options) => void use(feature, id, options)}

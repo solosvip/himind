@@ -57,7 +57,8 @@ import Testing
         #expect(agreed.mark == .confirmed && agreed.why == "两个人都试过" && agreed.supports.count == 2, "\(agreed)")
         try await Walk.keep(run, "103", [Walk.cooler], by: (handle: "zhou", name: "老周"))
         let turned = try #require(try await Walk.topic(run).claims.first)
-        #expect(turned.mark == .disputed && turned.supports.map(\.relation) == [.same, .same, .against], "\(turned)")
+        let against = turned.supports.filter { $0.relation == .against }.map(\.item)
+        #expect(turned.mark == .disputed && turned.supports.count == 3 && against == ["x/103"], "\(turned)")
         #expect(run.model.asked(.verify).count == 3 && run.model.searched == "" && run.site.asked.isEmpty)
     }
 

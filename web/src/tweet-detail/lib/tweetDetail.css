@@ -342,5 +342,6 @@
 }
 
 .td-translate .tw-translated { margin-left: 0; }
-.td-translate-note { font: var(--type-ui); color: var(--c-text-2); }
+.td-translate-note { min-width: 0; font: var(--type-ui); color: var(--c-text-2); overflow-wrap: anywhere; }
+.td-translate > .button { flex: none; }
 .td-translate > .progress { margin-left: var(--sp-4); }

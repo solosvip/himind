@@ -6,7 +6,7 @@
 #   tweetDetail.sh 再打开一遍：推文详情（推文串、引用、长文、配图、评论展开收起、链接交给浏览器打开）（第 1 段第 10 张工单）
 #   comments.sh   再打开一遍：删评论（悬停的垃圾桶、⌘ 点选和键盘选、只留作者本人、没删成放回来）（第 1 段第 11 张工单）
 #   translate.sh  再打开一遍：翻译（外文的出「翻译」、点一次翻一组、别人的评论各自点、「译」和显示原文、列表那一行、没选模型去设置、没翻成重试，翻好一段换一段、翻到几成、断了接着翻）（第 1 段第 23 张工单）
-#   translateAll.sh 再打开一遍：评论区的「全部翻译」（几条一组接着要、翻到几条、翻着时停下、全部显示原文和译文、没翻成重试）（Reddit这条线第 09 张）
+#   translateAll.sh 再打开一遍：评论区的「全部翻译」（几条一组接着要、翻到几条、翻着时停下、全部显示原文和译文、没翻成重试）（Reddit这条线第 09 张）；autoTranslate.sh 后台自己翻的（待定第 274 张）
 #   readState.sh  再打开一遍：已读和标星（侧栏和工具栏的数、行上的星星、右键和「更多」、U 和 S、换筛选、打开 0.7 秒算读过）（第 1 段第 12 张工单）
 #   categories.sh 再打开一遍：分类（侧栏的分类和条数、放进分类的小面板、详情里的分类、新建改名删除撤销、拖动排序、把推文拖进分类）（第 1 段第 13 张工单）
 #   categoryIcons.sh 再打开一遍：分类的图标（照名字自动配、右键「更换图标」的格子：搜、推荐、键盘挑、改名不动、恢复自动、详情和放进分类里跟着用）（待定第 32 张）
@@ -326,7 +326,7 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate"
   "knowledgeOriginal" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown"
 )
 browsers=${HIMIND_WEB_LANES:-3}
