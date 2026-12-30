@@ -1,4 +1,5 @@
-// 读助手、报告的回话都用的几样：一串里每个都要读得懂、有字的才算、认得的那几种。
+// 读助手、报告、改动的回话都用的几样：一串里每个都要读得懂、有字的才算、认得的那几种，和指着的一样东西。
+import { isFields, isInteger } from './protocol';
 
 /** 一串里每个都读得懂才算；读不懂回 null */
 export function every<T>(raw: unknown, read: (one: unknown) => T | null): T[] | null {
@@ -9,3 +10,21 @@ export function every<T>(raw: unknown, read: (one: unknown) => T | null): T[] | 
 
 export const words = (value: unknown) => (typeof value === 'string' && value ? value : null);
 export const known = <T extends string>(names: readonly T[], value: unknown) => names.find((one) => one === value) ?? null;
+
+const KINDS = ['item', 'topic', 'entry', 'prompt', 'report', 'edit'] as const;
+/** 答里指着的一样；后来删了的不在里面 */
+export interface AssistantRef {
+  key: string;
+  kind: (typeof KINDS)[number];
+  title: string;
+  /** 收藏、提示词、报告、改过的一批的编号 */
+  id: number | null;
+  author: string | null;
+  source: string | null;
+}
+
+export function parseRef(raw: unknown): AssistantRef | null {
+  if (!isFields(raw) || typeof raw.key !== 'string' || typeof raw.title !== 'string') return null;
+  const kind = known(KINDS, raw.kind);
+  return kind && { key: raw.key, kind, title: raw.title, id: isInteger(raw.id) ? raw.id : null, author: words(raw.author), source: words(raw.source) };
+}

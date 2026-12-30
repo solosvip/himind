@@ -21,7 +21,8 @@ extension Library {
             case .unsure: "拿不准，没动" + (row.options.isEmpty ? "" : "，像是 \(row.options.map(\.path).joined(separator: "、"))")
             }
             let said = [what, row.edit?.said].compactMap(\.self).joined(separator: "："), note = notes[row.id].map { "照他标注的「\($0)」改的" }
-            return (nth[row.id].map { "\($0). " } ?? "- ") + said + [row.why, state, note].compactMap(\.self).map { "（\($0)）" }.joined()
+            let notes = (row.edit?.notes ?? []) + [row.why, state, note].compactMap(\.self)
+            return (nth[row.id].map { "\($0). " } ?? "- ") + said + notes.map { "（\($0)）" }.joined()
         }
         return lines.joined(separator: "\n") + (rows.count > some.count ? "\n……还有 \(rows.count - some.count) 处" : "")
     }
@@ -63,6 +64,17 @@ extension Edit {
         case .moved(let moved): "分类「\(moved.place.name)」挪到\(moved.to.map { "「\($0.path)」下面" } ?? "最上层")"
         case .merged(let merged): "分类「\(merged.snapshot.name)」并进「\(merged.into.path)」，搬过去 \(merged.moved.count) 条"
         case .removed(let place, let snapshot): "删掉分类「\(place.path)」，里面原来有 \(snapshot.members.count) 条"
+        case .known(let known): known.summary
+        case .prompted(let one): one.summary
+        }
+    }
+
+    /// 只给助手看的几样：编号、凭哪一句
+    var notes: [String] {
+        switch self {
+        case .known(let known): known.notes
+        case .prompted(let one): ["编号 p\(one.id)"] + (one.mine ? ["原来那样是用户自己改的"] : [])
+        default: []
         }
     }
 }

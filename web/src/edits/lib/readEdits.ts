@@ -1,6 +1,7 @@
 // 把助手改过的一批摊成画得出来的样子（纯函数）：归过类的分四格——归好的、新建的、放错的、拿不准的，右边每类原来几条、现在几条；
 // 点名改的一条收藏一行，改分类自己的另列。认同一类照编号，改过名的还是它；撤掉的新分类没有编号了，照「名字＋上一层」。
 import type { EditBatch, EditPlace, EditRow } from '../../bridge';
+import { knownText, promptText } from './spotText';
 
 /** 归好的、新建的、放错的、拿不准的 */
 const TABS = ['fit', 'made', 'wrong', 'ask'] as const;
@@ -180,6 +181,8 @@ export function leadText(batch: Pick<EditBatch, 'state' | 'seen' | 'total' | 'pr
 /** 一处改了什么，写成几个字；放进分类的另画（原来在哪、放进了哪） */
 export function didText(row: EditRow): string {
   const { kind, on, text, from, to } = row, name = row.place?.name ?? '';
+  if (row.known) return knownText(row, row.known);
+  if (row.prompt) return promptText(row, row.prompt);
   if (kind === 'starred') return on ? '已标星' : '已取消标星';
   if (kind === 'read') return on ? '已标为已读' : '已标为未读';
   if (kind === 'trashed') return on ? '已移到废纸篓' : '已放回';

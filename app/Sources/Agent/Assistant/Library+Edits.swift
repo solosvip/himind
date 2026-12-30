@@ -12,6 +12,8 @@ extension Library {
         var categories = false
         /// 进出过废纸篓
         var stowed = false
+        /// 动过的提示词；其中题目、分类变了的，提示词.md 要重写。知识库改完它自己会说
+        var prompts: Set<Int64> = [], rewritten: Set<Int64> = []
     }
 
     func tell(_ touched: Touched) {
@@ -22,6 +24,7 @@ extension Library {
             [introBell, promptBell].forEach { $0.ring() }
             changes.recordPrompts([])
         }
+        if !touched.prompts.isEmpty { promptsChanged(touched.prompts.sorted(), rewriting: touched.rewritten.sorted()) }
         changes.recordAssistant()
     }
 
@@ -83,7 +86,8 @@ extension Library {
         guard let last = noted ?? batches.last(where: { tallies[$0.id] != nil || $0.state == .running }) else { return nil }
         let all = tallies.values, kept = try spots.values.filter { try $0.contains(where: stands) }.count
         return .init(id: last.id, kind: last.kind, title: last.title, state: last.state, beganAt: last.beganAt, done: all.reduce(kept) { $0 + $1.done },
-                     undone: all.reduce(spots.count - kept) { $0 + $1.undone }, unsure: all.reduce(0) { $0 + $1.unsure })
+                     undone: all.reduce(spots.count - kept) { $0 + $1.undone }, unsure: all.reduce(0) { $0 + $1.unsure },
+                     at: try onlySpot(batches, Array(spots.keys), of: spots.count + all.reduce(0) { $0 + $1.done + $1.undone + $1.unsure }))
     }
 
     private func turn(_ asked: EditAPI.Asked, _ from: EditRow.State, _ to: EditRow.State, _ one: (EditRow, inout Touched) throws -> Edit?,
@@ -157,6 +161,8 @@ extension Library {
             case .removed(_, let snapshot):
                 touched.items.formUnion(try shelves.restore(snapshot))
                 touched.categories = true
+            case .known(let known): guard try turning(known, back: true) else { return nil }
+            case .prompted(let one): guard try turning(one, back: true, &touched) else { return nil }
             }
             return edit
         }
@@ -215,6 +221,8 @@ extension Library {
                 touched.items.formUnion(try shelves.remove(id, children: children))
                 touched.categories = true
                 return .removed(place, new)
+            case .known(let known): guard try turning(known, back: false) else { return nil }
+            case .prompted(let one): guard try turning(one, back: false, &touched) else { return nil }
             }
             return edit
         }
@@ -343,6 +351,8 @@ extension Library {
                 (one.from, one.to) = (try moved.from.map { [try shown($0)] } ?? [], try moved.to.map { [try shown($0)] } ?? [])
             case .merged(let merged): (one.kind, one.to) = (.merged, [try shown(merged.into)])
             case .removed: one.kind = .removed
+            case .known(let known): try show(known, in: &one)
+            case .prompted(let edit): try show(edit, in: &one)
             }
             return one
         }

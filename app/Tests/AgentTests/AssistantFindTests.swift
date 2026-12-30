@@ -207,6 +207,31 @@ import Testing
         for half in ["{\"change", "{\"categories\"", "{\"do\": [{\"tidy\": ["] { #expect(Order.shown("我来改。" + half) == "我来改。", "防：单子闪一下：\(half)") }
     }
 
+    @Test("改知识库、提示词的单子：没写哪几样、没写怎么改、几句一起改字的说写坏了；要写进页里的字，给它看的记号去掉；一上来就是 {\"prompt\" 的是提示词的原文，不是单子")
+    func knowledge() {
+        typealias Order = AssistantOrder
+        let quote = Order.Quoted(from: "x/1", said: "照抄的一句")
+        let good: [(String, Order.Step)] = [
+            (#"{"claim":"s0000000012","text":"改好的〔单一来源，s0000000012，说法 3〕[[x/1|别的]]","quote":{"from":"x/1","said":"照抄的一句"},"why":"原文这么说"}"#,
+             .claims(.init(ids: ["s0000000012"], text: "改好的", quote: quote, why: "原文这么说"))),
+            (#"{"claim":"s0000000012","text":"改","quote":"[[x/1|照抄的一句]]"}"#, .claims(.init(ids: ["s0000000012"], text: "改", quote: quote))),
+            (#"{"claim":["s0000000012","s000000001a"],"mark":"有误","to":"手冲"}"#, .claims(.init(ids: ["s0000000012", "s000000001a"], mark: "有误", to: "手冲"))),
+            (#"{"topic":"手冲","rename":"手冲咖啡","line":""}"#, .page(.init(name: "手冲", work: [.line(""), .rename("手冲咖啡")]))),
+            (#"{"topic":"冷萃","new":true,"under":"咖啡"}"#, .page(.init(name: "冷萃", work: [.make(under: "咖啡")]))),
+            (#"{"topic":"n1","section":"结论","was":"旧的","text":""}"#, .page(.init(name: "n1", work: [.word(section: "结论", was: "旧的", text: "")]))),
+            // 防：里面也写着 category，当成改收藏的分类
+            (#"{"prompt":["p12",3],"category":"图片 › 风景","star":true}"#, .prompts(.init(names: ["p12", "3"], shelf: "图片 › 风景", star: true))),
+        ]
+        for (text, step) in good { #expect(Order(#"{"do":[\#(text)]}"#) == .order([step]), "\(text)：\(Order(#"{"do":[\#(text)]}"#))") }
+        let bad = [#"{"claim":"说法 3","mark":"有误"}"#, #"{"claim":"s0000000012"}"#, #"{"claim":["s0000000012","s000000001a"],"text":"一样"}"#,
+                   #"{"claim":"s0000000012","text":"改","quote":"没写是哪条"}"#, #"{"topic":"手冲"}"#, #"{"topic":"冷萃","new":true}"#, #"{"prompt":[],"star":true}"#,
+                   #"{"prompt":["p1","p2"],"title":"一样"}"#, #"{"prompt":["p1"]}"#]
+        for text in bad {
+            guard case .broken = Order(#"{"do":[\#(text)]}"#) else { Issue.record("该说写坏了：\(text)"); continue }
+        }
+        for text in [#"{"prompt":"一只猫坐在窗台上","style":"水彩"}"#, #"{"topic":"猫","lines":4}"#] { #expect(Order(text) == .answer(text), "\(Order(text))") }
+    }
+
     @Test("出处的记号：原话里有竖线、单个括号也认；写到一半的先不给看；换的时候别的字一个不动") func cites() {
         typealias Cites = AssistantCites
         let text = "甲 [[x/1|他说 a|b [c] 的]] 乙[[ n12 ]]丙 [[]] [x](y)"

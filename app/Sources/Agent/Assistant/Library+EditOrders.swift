@@ -11,9 +11,12 @@ extension Library {
         let line: Int64, model: String
         /// 他指着的几处；only 是没有另外写话：只动这几处
         var notes: [EditNote] = [], only = false
+        /// 他正开着知识库的哪一页
+        var topic: String?
 
         init(_ line: AssistantRecords.Line, _ model: String) {
             (self.line, self.model, notes, only) = (line.id, model, line.notes, !line.notes.isEmpty && line.said.isEmpty)
+            topic = KnownSpot(line.place)?.topic
         }
     }
 
@@ -61,6 +64,9 @@ extension Library {
         }.joined(separator: "\n") + "\n要新建的，先写一样 {\"category\":\"名字\",\"new\":true}")
     }
 
+    /// 编号写错了：多半是照例子猜的
+    static let findFirst = "编号不能猜：拿他说的那几个字 search，照结果里写的编号再改一次，别让他去找编号"
+
     /// 列收藏：最多写多少条
     static let mostListed = 60
 
@@ -98,7 +104,7 @@ extension Library {
     func edit(_ one: AssistantOrder.Change, by: EditBy) throws -> String {
         var missing: [String] = [], ids: [Int64] = []
         if let filter = one.filter { ids = try picked(filter) } else { (ids, missing) = try named(one.keys, trashed: one.trash == false) }
-        guard !ids.isEmpty else { return "一条都没改：" + (missing.isEmpty ? "照这个条件，一条都没有" : "没有 \(missing.joined(separator: "、"))") }
+        guard !ids.isEmpty else { return "一条都没改：" + (missing.isEmpty ? "照这个条件，一条都没有" : "没有 \(missing.joined(separator: "、"))。\(Self.findFirst)") }
 
         let names = CategoryNames(try database.categories.all()), sets = try Dictionary(grouping: ids) { try database.categories.set(of: $0) }
         var into: [String?: [Int64]] = [:], lost: [String?: [String]] = [:]
@@ -367,7 +373,7 @@ extension Library {
     // MARK: - 记
 
     /// 这一句的那一批：还没有就开一批。接着改别的，题目照头一样
-    private func editing(_ by: EditBy, _ title: String) throws -> Int64 {
+    func editing(_ by: EditBy, _ title: String) throws -> Int64 {
         if let open = try database.edits.batches(by: by.line).last(where: { $0.kind == .change }) {
             // 先新建了一类再放进去的：题目写放进去
             if open.title.hasPrefix("新建"), title.hasPrefix("放进") { try database.edits.rename(open.id, to: title) }
@@ -378,7 +384,7 @@ extension Library {
         return batch
     }
 
-    private func noted(_ edit: Edit, _ item: Int64?, _ why: String?, _ batch: Int64) throws -> EditRow {
+    func noted(_ edit: Edit, _ item: Int64?, _ why: String?, _ batch: Int64) throws -> EditRow {
         let id = try database.edits.add(edit, item: item, why: why, to: batch, at: now())
         return EditRow(id: id, batch: batch, item: item, edit: edit, why: why, state: .done)
     }

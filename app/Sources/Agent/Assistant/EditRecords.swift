@@ -115,8 +115,8 @@ struct EditRecords {
     func tallies(_ ids: [Int64]) throws -> [Int64: (done: Int, undone: Int, unsure: Int)] {
         guard !ids.isEmpty else { return [:] }
         return try database.rows("""
-            SELECT batch_id, SUM(state = 'done'), SUM(state = 'undone'), SUM(state = 'unsure') FROM assistant_changes
-            WHERE batch_id IN (\(KnowledgeStore.marks(ids.count))) GROUP BY batch_id
+            SELECT c.batch_id, SUM(\(Self.state) = 'done'), SUM(\(Self.state) = 'undone'), SUM(\(Self.state) = 'unsure') \(Self.changes)
+            WHERE c.batch_id IN (\(KnowledgeStore.marks(ids.count))) GROUP BY c.batch_id
             """, ids.map { .integer($0) }).reduce(into: [:]) { tallies, row in
             if let id = row[0].integer { tallies[id] = (Int(row[1].integer ?? 0), Int(row[2].integer ?? 0), Int(row[3].integer ?? 0)) }
         }
@@ -137,16 +137,28 @@ struct EditRecords {
                              [try Self.what(row.edit, row.options), .optional(row.why), .text(row.state.rawValue), Self.stamp(time), .integer(row.id)])
     }
 
+    /// 改知识库的一处算不算数，看知识库自己的那一回退没退（KnownEdit）：他在「最近更新」里退的、恢复的，这里都跟着变
+    private static let state = "CASE WHEN t.id IS NULL THEN c.state WHEN t.undone_at IS NULL THEN 'done' ELSE 'undone' END"
+    private static let changes = "FROM assistant_changes c LEFT JOIN kb_turns t ON t.id = json_extract(c.change, '$.edit.known._0.turn')"
+
     /// 一批的每一处，先改的在前
-    func rows(of batch: Int64) throws -> [Row] { try rows("batch_id = ? ORDER BY id", [.integer(batch)]) }
-    func row(_ id: Int64) throws -> Row? { try rows("id = ?", [.integer(id)]).first }
+    func rows(of batch: Int64) throws -> [Row] { try rows("c.batch_id = ? ORDER BY c.id", [.integer(batch)]) }
+    func row(_ id: Int64) throws -> Row? { try rows("c.id = ?", [.integer(id)]).first }
 
     private func rows(_ which: String, _ values: [SQLite.Value]) throws -> [Row] {
-        try database.rows("SELECT id, batch_id, item_id, change, why, state FROM assistant_changes WHERE \(which)", values).compactMap { row in
+        try database.rows("SELECT c.id, c.batch_id, c.item_id, c.change, c.why, \(Self.state) \(Self.changes) WHERE \(which)", values).compactMap { row in
             guard let id = row[0].integer, let batch = row[1].integer, let state = row[5].text.flatMap(Row.State.init),
                   let what = KnowledgeStore.read(What.self, row[3]) else { return nil }
             return Row(id: id, batch: batch, item: row[2].integer, edit: what.edit, options: what.options ?? [], why: row[4].text, state: state)
         }
+    }
+
+    /// 知识库这一处的这几个字是助手写上去的，不是用户自己改的。text 是 nil 只问它动没动过
+    func hasWritten(_ spot: String, _ text: String?) throws -> Bool {
+        let known = "json_extract(change, '$.edit.known._0"
+        return try !database.rows("""
+            SELECT 1 FROM assistant_changes WHERE (\(known).spot') = ?1 OR \(known).topic') = ?1) AND (?2 IS NULL OR \(known).to') = ?2) LIMIT 1
+            """, [.text(spot), .optional(text)]).isEmpty
     }
 
     // MARK: - 照标注重做的

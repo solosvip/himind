@@ -43,10 +43,27 @@ describe('助手改过的', () => {
     expect([{ ...mine[0], id: sayWithNotes.id }, { ...mine[1], id: sayAboutEdit.id }]).toEqual([sayWithNotes, sayAboutEdit]);
   });
 
+  test('改了知识库、提示词的：哪一页哪一句、原来和现在、凭哪句原话；没有了的只剩名字和那句话', () => {
+    expect(parseLine(samples.assistantKnown)!.edit!.at).toEqual({ topic: 'n0000000011', claim: 's0000000012' });
+    expect(parseEdits(samples.assistantEdits)![0]!.at).toBeUndefined();
+    const [worded, part, marked, moved, trashed] = parseBatch(samples.assistantEditKnown)!.rows;
+    expect(worded).toMatchObject({ kind: 'worded', was: '第一遍水等两分钟', text: '第二遍水等两分钟', mine: true, prompt: null, place: null });
+    expect(worded!.known).toEqual({ topic: 'n0000000011', name: '折纸船', claim: 's0000000012', said: null, section: null });
+    expect(worded!.quote).toMatchObject({ text: '第二遍等两分钟再下水', item: { id: 7, kind: 'item', title: '纸船怎么防水' } });
+    expect(part).toMatchObject({ state: 'undone', text: null, known: { topic: null, section: '结论' }, quote: { item: null, text: '原文没有了' } });
+    expect([marked!.known!.said, marked!.was, marked!.text, moved!.prompt, trashed!.prompt!.id, trashed!.on]).toEqual(
+      ['蜡纸不能折', 'single', 'wrong', { id: 3, title: '漂着的纸船' }, null, true],
+    );
+    const sent: object[] = [], { assistant } = createShell({ post: (message) => sent.push(message), listen: () => {} }), { sayAtClaim } = samples.webToShell;
+    void assistant.say('这里写的不对', { page: '主题', topic: 'n0000000011', claim: 's0000000012' });
+    expect({ ...sent.at(-1), id: sayAtClaim.id }).toEqual(sayAtClaim);
+  });
+
   test('有一处读不懂就整批不认（防：少列了一处，用户以为没动过）', () => {
     const { batch } = samples.assistantEditDone, [row] = batch.rows;
     expect(parseBatch({ ...batch, rows: [row, { ...row, kind: 'song' }] })).toBeNull();
     expect(parseBatch({ ...batch, rows: [{ ...row, to: [{ id: 3 }] }] })).toBeNull();
+    expect(parseBatch({ ...batch, rows: [{ ...row, known: { topic: 'n1' } }] })).toBeNull();
     expect(parseEdits({ batches: [{ id: 1, title: '缺日子', kind: 'sort', state: 'done' }] })).toBeNull();
   });
 

@@ -190,7 +190,7 @@ actor Assistant {
     private func reply(to line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?], _ draft: Draft) async -> Result<String, AIClient.Failure> {
         draft.begin(line.notes.isEmpty ? .init(kind: .search, what: String(line.said.prefix(80))) : .init(kind: .change))
         let found = await hands.look(for: line, most: limits.first), by = Library.EditBy(line, asker.name)
-        var turn = Turn(line: line, chosen: chosen, said: AssistantScript.said(line, library.timeZone), found), broken = 0
+        var turn = Turn(line: line, chosen: chosen, said: AssistantScript.said(line, library.timeZone), found), broken = 0, isMade = false
         // left：这一回以后还能再问几回
         for left in (0..<limits.rounds).reversed() {
             if Task.isCancelled { return .failure(LocalTalk.cancelled) }
@@ -201,6 +201,9 @@ actor Assistant {
             case .failure(let failure): return .failure(failure)
             }
             switch AssistantOrder(said) {
+            case .answer(let text) where !isMade && left > 0 && AssistantOrder.soundsMade(text):
+                isMade = true  // 只提一回
+                turn.next(said, AssistantOrder.unmadeTold)
             case .answer(let text):
                 answered(line.id)
                 return .success(text)
@@ -220,6 +223,7 @@ actor Assistant {
                 }
             case .order where left == 0: break
             case .order(let steps):
+                isMade = isMade || steps.contains(where: \.isEdit)
                 let done = await hands.run(steps, by: by) { draft.begin($0) }, noted = await noted(line)
                 if by.only, let told = noted.done {
                     await leave()  // 这一句是 himind 说的，会话里没有

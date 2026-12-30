@@ -35,12 +35,15 @@ enum AssistantOrder: Equatable {
         case change(Change)
         case category(Shelf)
         case undo(Undo)
+        case claims(Claims)
+        case page(Page)
+        case prompts(Prompts)
     }
 
     /// 一回最多几样
     static let most = 6
     /// 改东西的那几样，一回最多几样
-    static let edits = ["change", "category", "undo", "redo"], mostEdits = 30
+    static let edits = ["change", "category", "undo", "redo", "claim", "topic", "prompt"], mostEdits = 30
     /// 一份报告最多照几条写
     static let mostUsed = 20
 
@@ -115,10 +118,10 @@ enum AssistantOrder: Equatable {
 
     struct Unfit: Error { let why: String }
 
-    /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON，别的都算是答用户的话
+    /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON（{"prompt" 开头的尤其多），别的都算是答用户的话
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
-        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report|revise|list|categories|change|category|undo|redo|tidy)"\s*:)/
+        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|claim)"\s*:)/
         return text.prefixMatch(of: first)?.range.upperBound
     }
 
@@ -169,7 +172,7 @@ enum AssistantOrder: Equatable {
             guard let id = text("read") else { throw Unfit(why: "read 要写一个编号") }
             return .read(id, from: max(Int(one["from"].int ?? 0), 0))
         }
-        guard one["tree"] == .bool(true) else { throw Unfit(why: "每一样只能是 search、read、tree、list、categories、change、category、undo") }
+        guard one["tree"] == .bool(true) else { throw Unfit(why: "每一样只能是 search、read、tree、list、categories、change、category、claim、topic、prompt、undo") }
         return .tree
     }
 }

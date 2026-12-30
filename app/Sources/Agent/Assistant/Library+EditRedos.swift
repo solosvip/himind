@@ -64,7 +64,9 @@ extension Library {
             if let item = row.item, try database.marks.states([item])[item]?.withheld != false {
                 throw Rejection(status: 409, message: "标注的这一条已设为不给其他 AI 看，助手无法修改")
             }
-            let title = try row.item.map { id in items[id].map { KnowledgeStore.title($0.lead) } ?? "" } ?? row.edit?.place.map(called) ?? ""
+            if try isWithheld(row.edit) { throw Rejection(status: 409, message: "标注的这一处来自设为不给其他 AI 看的收藏，助手无法修改") }
+            let item = row.item.map { id in items[id].map { KnowledgeStore.title($0.lead) } ?? "" }
+            let title = try item ?? row.edit?.place.map(called) ?? row.edit?.subject ?? ""
             return EditNote(batch: batch.id, row: row.id, item: row.item, title: title,
                             spot: "第 \(nth[row.id] ?? 0) 处，\(try told([row]).dropFirst(2))", text: text)
         }
@@ -85,7 +87,12 @@ extension Library {
             }
         }
         let noted = blocks.isEmpty ? "" : "# 他标注的几条\n\(blocks.joined(separator: "\n\n"))\n\n"
-        return noted + "# 现有的分类\n" + (try listedCategories())
+        let edits = try notes.map { try database.edits.row($0.row)?.edit }
+        func isPrompt(_ edit: Edit?) -> Bool { if case .prompted? = edit { true } else { false } }
+        func isKnown(_ edit: Edit?) -> Bool { if case .known? = edit { true } else { false } }
+        // 标注的是知识库、提示词的，用不着收藏的分类
+        let shelves = try edits.allSatisfy { isPrompt($0) || isKnown($0) } ? [] : ["# 现有的分类\n" + listedCategories()]
+        return noted + (shelves + (try edits.contains(where: isPrompt) ? ["# " + listedPromptCategories()] : [])).joined(separator: "\n\n")
     }
 
     /// 这几处标注里还没有照着改的
@@ -197,7 +204,7 @@ extension Library {
         return try database.edits.redos(of: batch).contains { $0.change == redo.change && $0.id > redo.id }
     }
 
-    private struct Unmoved: Error {}
+    struct Unmoved: Error {}
 
     /// 换回照这一句改以前的样子；一处都没换成回 false
     func undoRedos(_ redos: [EditRedo]) throws -> Bool {
