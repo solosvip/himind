@@ -1,0 +1,93 @@
+import Foundation
+
+/// 助手回的一段话是答用户的，还是要 himind 替它做事的单子（规格「说一句以后」）：单子是一个 JSON，写着做哪几样。
+/// 只认字，不管怎么做（AssistantHands）。
+enum AssistantOrder: Equatable {
+    case answer(String)
+    case order([Step])
+    /// 看得出是单子，可是读不出来：为什么
+    case broken(String)
+
+    enum Step: Equatable, Sendable {
+        case search(String, source: String?, from: String?, to: String?)
+        case read(String, from: Int)
+        case tree
+    }
+
+    /// 一回最多几样
+    static let most = 6
+
+    /// 规矩里教它怎么写的那一段
+    static let guide = """
+        要 himind 替你找、替你打开原文，就只回一个 JSON，前后什么都不写；做完把结果给你，你再接着：
+        {"do":[{"search":"旧自行车改成电动 花了多少"},{"read":"x/123"}]}
+        - search：在收藏、知识库、提示词里一起找，写一句话或几个词。可以加 "source" 只找一个平台（\(Source.all.map(\.folder).joined(separator: "、"))）、\
+        "from" "to" 只找哪几天存的（写成 2026-11-03）。
+        - read：读全文，写编号。末尾写着还有多少字的，加 "from" 写从第几个字接着读。
+        - {"tree":true}：看知识库里有哪些主题。
+        一回最多 \(most) 样，用得着的一起要，少跑几趟。
+        """
+
+    init(_ reply: String) {
+        let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let start = Self.start(of: text) else {
+            self = .answer(text)
+            return
+        }
+        guard let value = Self.object(in: text[start...]) else {
+            self = .broken("不是完整的 JSON")
+            return
+        }
+        let list = value["do"].array ?? (value["do"] == .null ? [value] : [value["do"]])
+        do throws(Unfit) {
+            guard (1...Self.most).contains(list.count) else { throw Unfit(why: "do 里要写 1～\(Self.most) 样") }
+            var steps: [Step] = []
+            for one in list { steps.append(try Self.step(one)) }
+            self = .order(steps)
+        } catch {
+            self = .broken(error.why)
+        }
+    }
+
+    /// 边写边给用户看的：单子不给看，前面说的那句给。末尾刚写出「{"d」、还看不出是不是单子的，也先不给看
+    static func shown(_ draft: String) -> String {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines), said = start(of: text).map { text[..<$0] } ?? text[...]
+        return said.replacing(/(?:```[a-z]*\s*)?(?:\{\s*(?:"[a-z]{0,6}"?\s*)?)?$/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private struct Unfit: Error { let why: String }
+
+    /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON，别的都算是答用户的话
+    private static func start(of text: String) -> String.Index? {
+        if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
+        return text.prefixMatch(of: /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree)"\s*:)/)?.range.upperBound
+    }
+
+    /// 从这里起的那个对象：后面又带了话的，从最后一个括号往前试
+    private static func object(in text: Substring) -> JSONValue? {
+        var end = text.endIndex
+        for _ in 0..<20 {
+            guard let close = text[..<end].lastIndex(of: "}") else { return nil }
+            if let value = try? JSONValue.parse(Data(text[...close].utf8)) { return value }
+            end = close
+        }
+        return nil
+    }
+
+    private static func step(_ one: JSONValue) throws(Unfit) -> Step {
+        func text(_ name: String) -> String? {
+            let text = one[name].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return text.isEmpty ? nil : text
+        }
+        if one["search"] != .null {
+            guard let words = text("search") else { throw Unfit(why: "search 要写找什么") }
+            return .search(words, source: text("source"), from: text("from"), to: text("to"))
+        }
+        if one["read"] != .null {
+            guard let id = text("read") else { throw Unfit(why: "read 要写一个编号") }
+            return .read(id, from: max(Int(one["from"].int ?? 0), 0))
+        }
+        guard one["tree"] == .bool(true) else { throw Unfit(why: "每一样只能是 search、read、tree") }
+        return .tree
+    }
+}

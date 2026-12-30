@@ -299,3 +299,5 @@ AgentTests.AskedWordsTests	5	-	4/7
 AgentTests.KnowledgeTablesTests	5	-	4/7
 AgentTests.AssistantTests	8	-	4/7
 AgentTests.LocalTalkTests	6	-	5/7
+AgentTests.AssistantFindTests	7	-	4/7
+AgentTests.AssistantOrderTests	2	-	4/7

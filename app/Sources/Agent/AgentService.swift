@@ -226,7 +226,6 @@ struct AgentService: Sendable {
         let promptMatcher = PromptMatcher(library: library, eyes: promptEyes ?? SemanticEyes(setup: semantic))
         let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, matcher: promptMatcher, pace: promptPace)
         let autoTranslator = AutoTranslator(library: library, models: ai, translator: translator, pace: translatePace)
-        let assistant = Assistant(library: library, models: ai, limits: assistantLimits)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
         let coverPainter = CoverPainter(library: library, models: ai, fetcher: downloads.fetcher, desk: coverDesk, pace: coverPace)
@@ -238,7 +237,9 @@ struct AgentService: Sendable {
         let localFiles = LocalFileRoutes(library: library), desk = ExtractDesk(library: library, models: ai, extractor: extractor, settler: settler)
         // 其他 AI 看收藏和知识库、往里存（知识库第 07 张），也挂在这个端口上
         let saver = SaverTools(library: library, links: LinkSaver(library: library, collector: links, waiting: waiting), files: localFiles, desk: desk)
-        let door = MCPDoor(tools: ReaderTools(library: library, search: search, finder: knowledgeFinder), saver: saver)
+        // 助手找和读的也是给其他 AI 的那一套
+        let tools = ReaderTools(library: library, search: search, finder: knowledgeFinder), door = MCPDoor(tools: tools, saver: saver)
+        let assistant = Assistant(library: library, models: ai, tools: tools, limits: assistantLimits)
         let (sharingServer, sharingError) = SharingServer.open(port: sharingPort, sharing: sharing, models: shared, readers: readers, door: door)
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, photoFiler: photoFiler, knowledgeFinder: knowledgeFinder, filer: filer,

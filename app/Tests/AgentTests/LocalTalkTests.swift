@@ -144,7 +144,7 @@ import Testing
 
     @Test("四种问法经助手说两句：接口、ChatGPT 把前一句一起带上，Claude Code、Antigravity 在同一段里只交新的") func everyRoute() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let one = "把第一处改成红的，第二处改成蓝的", two = "第二处撤回来", stamp = "（2026-11-10 09:00）\n"
+        let one = "把第一处改成红的，第二处改成蓝的", two = "第二处撤回来", stamp = "【用户】（2026-11-10 09:00）\n"
         let claude = try FakeClaude(in: folder, talking: [FakeClaude.answerLines("好"), FakeClaude.answerLines("撤回了")])
         let agy = try FakeAgy(in: folder, steps: [FakeAgy.initialized(), FakeAgy.opened, FakeAgy.say([FakeAgy.chunk("好"), FakeAgy.done()]),
                                                   FakeAgy.say([FakeAgy.chunk("撤回了"), FakeAgy.done(id: 4)])])
@@ -152,9 +152,9 @@ import Testing
         let online = try FakeAIServer.start(), openAI = try FakeOpenAI.start()
         defer { (online.stop(), openAI.stop()) }
         online.streams = .lines
-        online.reply = { $0.hasSuffix(two) ? "撤回了" : "好" }
+        online.reply = { AssistantDesk.said(in: $0) == two ? "撤回了" : "好" }
         openAI.now = { TestAgent.now }
-        openAI.reply = { .text([$0["input"].array?.last?["content"].string?.hasSuffix(two) == true ? "撤回了" : "好"]) }
+        openAI.reply = { .text([AssistantDesk.said(in: $0["input"].array?.last?["content"].string ?? "") == two ? "撤回了" : "好"]) }
         let agent = try await TestAgent.start(localAskers: { id, _ in tools[id] }, chatgpt: openAI.endpoints)
         defer { agent.stop() }
         let desk = AssistantDesk(agent: agent, clock: TestClock())
@@ -174,11 +174,15 @@ import Testing
             #expect(try await desk.say(one).answer == "好", "\(id)")
             #expect(try await desk.say(two).answer == "撤回了", "\(id)")
         }
-        #expect(online.asked.last?.says == [AssistantScript.rules, stamp + one, "好", stamp + two])
+        let says = online.asked.last?.says ?? []
+        #expect(says.prefix(3) == [AssistantScript.rules, stamp + one, "好"] && says.count == 4 && AssistantDesk.said(in: says[3]) == two, "\(says)")
         let input = openAI.asked.last?["input"].array ?? []
-        #expect(input.map { $0["role"].string } == ["user", "assistant", "user"] && input.map { $0["content"].string } == [stamp + one, "好", stamp + two])
+        #expect(input.map { $0["role"].string } == ["user", "assistant", "user"], "\(input)")
+        let contents = input.map { $0["content"].string ?? "" }
+        #expect(contents.prefix(2) == [stamp + one, "好"] && AssistantDesk.said(in: contents.last ?? "") == two, "\(contents)")
         #expect(openAI.asked.last?["instructions"] == .string(AssistantScript.rules))
-        #expect(given(claude) == [stamp + one, stamp + two])
+        let told = given(claude).map { $0 ?? "" }
+        #expect(told.map(AssistantDesk.said) == [one, two] && told.allSatisfy { $0.hasPrefix(stamp) }, "\(told)")
         #expect(agy.sent.count == 4 && agy.sent.map { $0["method"] as? String }.suffix(2) == ["session/prompt", "session/prompt"])
     }
 }

@@ -132,6 +132,13 @@ actor SemanticSearch {
         return results
     }
 
+    /// 闲着放掉了的先等它起来（十来秒）：助手找之前叫，不拿只按字找到的去问模型。没开着、在补装库的不等
+    func warm() async {
+        guard await setup.usable(), !(await setup.loaded), (try? await library.semanticReady()) == true, !(await setup.needsUpdate()) else { return }
+        _ = await setup.makeRoom()
+        _ = try? await setup.vectors(["在"], instruction: Self.instruction, urgent: true)
+    }
+
     /// 让路的那几个，网页照它写提示条（「转写」）；没有是 nil
     private static func named(_ paused: [String]) -> String? {
         paused.isEmpty ? nil : paused.joined(separator: "、")

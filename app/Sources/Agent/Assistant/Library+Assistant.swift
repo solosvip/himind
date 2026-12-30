@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 // 助手和用户说过的话（AssistantRecords）。写了要让窗口知道的，推送里说一声（ChangeFeed.recordAssistant）。
 extension Library {
@@ -13,9 +14,9 @@ extension Library {
     func assistantLine(_ id: Int64) throws -> AssistantRecords.Line? { try database.assistant.line(id) }
 
     /// 用户说了一句：接在现在这段后面，还没有就开一段
-    func hearAssistant(_ said: String) throws -> AssistantRecords.Line {
-        let line = try database.together {
-            try database.assistant.add(said, to: (database.assistant.current() ?? database.assistant.begin(at: now())).id, at: now())
+    func hearAssistant(_ said: String, _ place: AssistantAPI.Place? = nil) throws -> AssistantRecords.Line {
+        let place = try place.flatMap(described), line = try database.together {
+            try database.assistant.add(said, place: place, to: (database.assistant.current() ?? database.assistant.begin(at: now())).id, at: now())
         }
         changes.recordAssistant()
         return line
@@ -29,6 +30,74 @@ extension Library {
     func noteAssistant(_ round: AssistantRecords.Round, in talk: Int64) throws { try database.assistant.note(round, in: talk, at: now()) }
 
     func setAssistantGist(_ gist: String, through line: Int64, of talk: Int64) throws { try database.assistant.setGist(gist, through: line, of: talk) }
+
+    /// 答这几句时看过哪几样，照现在的标题。后来删了的、标了「不给其他 AI 看」的不再提
+    func assistantSeen(for lines: [Int64]) throws -> [Int64: [AssistantHands.Seen]] {
+        let seen = try database.assistant.seen(for: lines)
+        let titles = Dictionary(uniqueKeysWithValues: try assistantRefs(seen.values.flatMap { $0.map(\.key) }).map { ($0.key, $0.title) })
+        return seen.mapValues { $0.compactMap { one in titles[one.key].map { .init(key: one.key, title: $0) } } }
+    }
+
+    /// 这几个编号现在各是什么，照给的先后。删了的、标了「不给其他 AI 看」的不回
+    func assistantRefs(_ keys: [String]) throws -> [AssistantAPI.Ref] {
+        var had: Set<String> = []
+        let gate = keys.contains { !$0.contains("/") && !$0.hasPrefix("p") } ? try knowledge.readerGate() : ReaderGate()
+        return try keys.filter { had.insert($0).inserted }.compactMap { key -> AssistantAPI.Ref? in
+            if key.contains("/") {
+                guard let id = try extractItem(key), try database.marks.states([id])[id]?.withheld == false,
+                      let item = try lookup([id]).first else { return nil }
+                return .init(key: key, kind: .item, title: KnowledgeStore.title(item.lead), id: id, author: item.authorName, source: item.source)
+            }
+            switch key.first {
+            case "n":
+                // 合并过的主题认它现在在的那一处
+                guard let home = try knowledge.home(key), !gate.hidden.contains(home), let spot = try knowledge.shape[home] else { return nil }
+                return .init(key: key, kind: .topic, title: spot.name)
+            case "e":
+                guard !gate.entries.contains(key), let entry = try? knowledge.entry(key) else { return nil }
+                return .init(key: key, kind: .entry, title: entry.title)
+            case "p":
+                guard let id = Int64(key.dropFirst()), let one = try? promptForReader(id).hit.prompt else { return nil }
+                return .init(key: key, kind: .prompt, title: one.title, id: id)
+            default: return nil
+            }
+        }
+    }
+
+    /// 答里照抄的原话回原文里核对：对得上的换成原文里那一句，对不上的只留编号，点了照样打开那一条；没有这一条的整个去掉
+    func checkedCites(in answer: String) throws -> String {
+        var texts: [String: QuoteFinder] = [:]
+        let known = Set(try assistantRefs(AssistantCites.all(in: answer).map(\.key)).map(\.key))
+        return AssistantCites.rewritten(answer) { cite in
+            guard known.contains(cite.key) else { return nil }
+            guard let quote = cite.quote, cite.key.contains("/") else { return .init(key: cite.key) }
+            if texts[cite.key] == nil { texts[cite.key] = (try? knowledgeText(of: cite.key)).map { QuoteFinder($0.text) } }
+            return .init(key: cite.key, quote: texts[cite.key]?.exact(quote)?.text)
+        }
+    }
+
+    /// 他正看着什么，写成一句话给助手。标了「不给其他 AI 看」的不说是哪一条
+    private func described(_ place: AssistantAPI.Place) throws -> String? {
+        var parts: [String] = [], hidden = false
+        func named(_ ids: [Int64], _ what: String) throws {
+            let refs = try assistantRefs(try lookup(ids).compactMap { item in item.sourceId.map { "\(item.source)/\($0)" } })
+            if !refs.isEmpty { parts.append(what + refs.map { "\($0.key)《\($0.title)》" }.joined(separator: "、")) }
+            guard refs.count < ids.count else { return }
+            hidden = true
+            parts.append("\(ids.count - refs.count) 条标了不给 AI 看的收藏")
+        }
+        if let page = place.page { parts.append("在「\(page.prefix(40))」这一页") }
+        if let item = place.item { try named([item], "开着收藏 ") }
+        for (key, what) in [(place.topic, "开着知识库的 "), (place.prompt.map { "p\($0)" }, "开着提示词 ")] {
+            if let ref = try key.flatMap({ try assistantRefs([$0]).first }) { parts.append("\(what)\(ref.key)《\(ref.title)》") }
+        }
+        if let picked = place.picked, !picked.isEmpty { try named(Array(picked.prefix(50)), "选中了 \(picked.count) 条收藏：") }
+        // 选中的字可能就在不给看的那条里：跟着不说
+        if !hidden, let quote = place.quote?.trimmingCharacters(in: .whitespacesAndNewlines), !quote.isEmpty {
+            parts.append("选中了这段字：「\(quote.prefix(500))」")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "；")
+    }
 
     func closeAssistantTalk() throws {
         try database.assistant.close(at: now())
