@@ -229,6 +229,26 @@ struct PromptText: Sendable, Equatable {
         return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// 从一个代码框里一直圈到了后面另一个框里（提示词第 20 张）：框和框中间是作者讲给读者听的。照框断开，一个框一截，
+    /// 紧挨在框上面的小标题（「### 第二步：列大纲」）跟着那一截，看得出哪截是哪截。别的照原样一截
+    func apart(from start: Spot, to end: Spot) -> [(start: Spot, end: Spot)] {
+        let boxes = rows.indices.compactMap { at in if case .fence(_, let pair) = rows[at], pair > at { at..<pair } else { nil } }
+        guard let first = boxes.firstIndex(where: { $0.contains(start.row) }), let last = boxes.firstIndex(where: { $0.contains(end.row) }), first < last,
+              let origin = line(start.row)?.origin else { return [(start, end)] }
+        return (first...last).compactMap { n in
+            let lines = boxes[n].filter { line($0)?.origin == origin }
+            guard let head = lines.first, let tail = lines.last else { return nil }
+            let from = n == first ? start : Spot(row: title(above: boxes[n].lowerBound) ?? head, at: 0)
+            return (from, n == last ? end : Spot(row: tail, at: line(tail)?.text.unicodeScalars.count ?? 0))
+        }
+    }
+
+    /// 紧挨在这一行上面的小标题在第几行，中间只许空着
+    private func title(above row: Int) -> Int? {
+        guard let above = rows[..<row].lastIndex(where: { $0 != .blank }), line(above)?.text.hasPrefix("#") == true else { return nil }
+        return above
+    }
+
     private static func string(_ scalars: ArraySlice<Unicode.Scalar>) -> String {
         var view = String.UnicodeScalarView()
         view.append(contentsOf: scalars)

@@ -81,6 +81,50 @@ import Testing
         #expect(try Self.read(fenced, of: text).found.count == 1)
     }
 
+    @Test("分几步给的，一口气从第一个代码框圈到了最后一个框：照框断开，作者讲给读者听的不进来，小标题留着；一个框里的、框外面起头的照原样") func apart() throws {
+        let post = """
+            先让它数清楚，再动笔。
+
+            ### 第一步：数灯笼
+
+            一行一盏，别让它写感想。
+
+            ```text
+            数一数码头上有几盏灯笼，一行一盏。
+            只写看得见的，不猜。
+            ```
+
+            ### 第二步：排成一圈
+
+            ```text
+            按亮度把灯笼排成一圈。
+
+            最亮的放在最前面。
+            ```
+
+            后半句是我第二年才加上的。
+
+            有一盏还真是歪的。
+
+            ```text
+            最后挑出歪着的那盏，说说怎么扶正。
+            ```
+            """
+        let text = try Self.text(post)
+        /// 从第几行的哪几个字，一截圈到第几行的哪几个字
+        func texts(_ from: Int, _ start: String, _ to: Int, _ end: String) throws -> [String] {
+            let whole = Pick("先让它数清楚，再动笔。", kind: "text", category: "写作", more: ["parts": .array([Model.mark(from, start, to, end)])])
+            let answer = try Self.read([whole], of: text)
+            #expect(answer.troubles.isEmpty, "\(answer.troubles)")
+            return answer.found.map(\.text)
+        }
+        let first = "数一数码头上有几盏灯笼，一行一盏。\n只写看得见的，不猜。", second = "按亮度把灯笼排成一圈。\n\n最亮的放在最前面。"
+        #expect(try texts(4, "数一数码头上有几盏灯笼", 11, "说说怎么扶正。") == [[first, "### 第二步：排成一圈\n\n" + second, "最后挑出歪着的那盏，说说怎么扶正。"].joined(separator: "\n\n")])
+        #expect(try texts(7, "按亮度把灯笼", 8, "放在最前面。") == [second], "框里空着一行的还是一截")
+        #expect(try texts(6, "### 第二步：排成一圈", 8, "放在最前面。") == ["### 第二步：排成一圈\n\n" + second])
+        #expect(try texts(10, "有一盏还真是歪的。", 11, "说说怎么扶正。") == ["有一盏还真是歪的。\n\n最后挑出歪着的那盏，说说怎么扶正。"], "框外面起头的说不准是谁的话，不动")
+    }
+
     @Test("开头结尾对不上的整条不要，说清是哪一条、哪几个字；对得上的照留") func misses() throws {
         let text = try Self.text()
         func reply(_ parts: JSONValue) -> String {
