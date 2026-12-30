@@ -1,7 +1,7 @@
 // 主题页排哪些东西（第 03、12 张知识库工单）：一面一节、正文里没提到的说法不丢、有误的单拎、没写进正文的带原因单列。
 import { describe, expect, test } from 'vitest';
 import type { Claim, Paragraph, Topic } from '../../bridge';
-import { basisOf, blockOf, briefOf, chunkOf, heldIn, oneSource, planTopic, sectionOf, toldIn, type TopicPlan } from './plan';
+import { basisOf, blockOf, briefOf, chunkOf, heldBy, heldIn, oneSource, planTopic, sectionOf, toldIn, type TopicPlan } from './plan';
 
 const claim = (id: string, facet: string, mark: Claim['mark'] = 'confirmed', unused: string | null = null): Claim =>
   ({ id, facet, mark, unused, text: `编的说法 ${id}` }) as unknown as Claim;
@@ -168,4 +168,59 @@ test('「仅一处来源」：收藏里只有一个人说过、上网也没查�
   expect(oneSource({ voices: 1, claims: [said(), said()] })).toBe(true);
   expect(oneSource({ voices: 1, claims: [said(), said('https://example.org/a')] })).toBe(false);
   expect(oneSource({ voices: 2, claims: [said()] })).toBe(false);
+});
+
+describe('一行一件事的几节', () => {
+  const row = (id: string, facet: string, more: Partial<Claim> = {}) =>
+    ({ ...claim(id, facet), row: true, label: null, short: null, was: [], ...more }) as Claim;
+  const seen = (plan: TopicPlan) => plan.sections.map((one) => [one.name, one.parts.map((part) => part.id)]);
+
+  test('排在自己那一节里，用户自己记的在它后面，有争议还在最后；不算没写进正文的（防：一节的几行跑到页尾，或者同一句列两回）', () => {
+    const plan = planTopic({
+      facets,
+      claims: [row('s1', 'f1'), row('s2', 'f2', { unused: '编的原因' })],
+      paragraphs: [paragraph('p1', 'v1', '**水要多烫**（没有定论）[^s2]\n\n- **刚烧开**｜甲\n- **九十六度**｜乙'), paragraph('p2', 'f1', '自己记一笔。', 'user')],
+    });
+    expect(seen(plan)).toEqual([['磨豆', ['r-f1', 'p2']], ['水温', ['r-f2']], ['有争议', ['p1']]]);
+    expect([plan.loose, plan.unused, plan.order, plan.judged, plan.folded]).toEqual([[], [], ['s1', 's2'], true, false]);
+  });
+
+  test('老的页：排在 AI 写的那几段后面、自己记的前面；这一页还照老样子（防：新来的一句插到人家一段话中间）', () => {
+    const plan = planTopic({
+      facets, claims: [claim('s1', 'f1'), row('s2', 'f1')], paragraphs: [paragraph('p1', 'f1', '先说这样[^s1]。'), paragraph('p2', 'f1', '自己记一笔。', 'user')],
+    });
+    expect([seen(plan), plan.judged]).toEqual([[['磨豆', ['p1', 'r-f1', 'p2']]], false]);
+  });
+
+  test('「结论」引过的那句，自己那一节里照样有一行，从别处来先认那一行（防：下面少了一行，想改的时候找不到）', () => {
+    const plan = planTopic({
+      facets: [{ id: 'j1', name: '结论' }, ...facets] as unknown as Topic['facets'], claims: [row('s1', 'f1')],
+      paragraphs: [paragraph('p1', 'j1', '| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n| 一个人喝 | 小号[^s1] | 冲两回 |')],
+    });
+    expect([seen(plan), blockOf(plan, { claim: 's1', spot: null })]).toEqual([[[null, ['p1']], ['磨豆', ['r-f1']]], 'r-f1']);
+  });
+
+  test('没写结论、又有四十行以上：各节先收着，写后台给的那一句，没给的写有几句（防：一打开一百行，看不出这一页讲了什么）', () => {
+    const rows = (many: number) => Array.from({ length: many }, (_, i) => row(`s${i}`, i ? 'f1' : 'f2'));
+    const plan = planTopic({ facets: [{ ...facets[0]!, line: '大多第 14 格。' }, facets[1]!], claims: rows(40), paragraphs: [] });
+    expect([plan.folded, plan.verdict, plan.sections.map(briefOf)]).toEqual([true, null, ['大多第 14 格', '1 句']]);
+    expect(planTopic({ facets, claims: rows(39), paragraphs: [] }).folded).toBe(false);
+  });
+
+  test('不算数了的：跟着换成的那句走的、时间线上写着的不再列；剩下的留在自己那一节，整节都没了也留着节名（防：划掉的话哪儿都找不到，或者列两回）', () => {
+    const past = ['s6', 's7', 's8', 's9'].map((id) => ({ id, facet: id === 's6' ? 'f2' : 'f1' })) as unknown as Topic['past'];
+    const plan = planTopic({
+      facets, past, claims: [row('s1', 'f1', { was: ['s8'] })], paragraphs: [],
+      timeline: [{ on: '2026-11-05', published: false, text: '换了磨豆机', claims: [], olds: ['s7'], who: [], item: null }],
+    });
+    expect(plan.sections.map((one) => [one.name, one.gone.map((old) => old.id)])).toEqual([['磨豆', ['s9']], ['水温', ['s6']]]);
+  });
+});
+
+test('几条收藏说到这一句：移出知识库的、说的是原来那句的不算（防：94 度后面写着两条，其中一条说的是 92 度）', () => {
+  const support = (item: string, more: object = {}) => ({ item, removed: null, was: false, ...more });
+  const said = (...supports: object[]) => ({ ...claim('s1', 'f1'), supports }) as unknown as Claim;
+  expect([
+    said(support('x/1'), support('x/2')), said(support('x/1'), support('x/2', { was: true })), said(support('x/1'), support('x/2', { removed: true })),
+  ].map(heldBy)).toEqual([2, 1, 1]);
 });

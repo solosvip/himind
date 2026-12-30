@@ -75,18 +75,24 @@ interface ProofProps {
   head: ReactNode;
   /** 从一条结论里点开的，页上没写着这句话：先把它写出来 */
   spelled: boolean;
+  /** 最底下：原来是怎么说的，还放在哪几页 */
+  more: ReactNode;
 }
 
-export function Proof({ claim, sources, now, head, spelled, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }: ProofProps) {
-  const from = new Set(claim.supports.map((support) => support.item)).size;
+export function Proof({ claim, sources, now, head, more, spelled, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }: ProofProps) {
+  // 说的是原来那句的，下面「原来」里列着
+  const supports = claim.was.length ? claim.supports.filter((support) => !support.was) : claim.supports;
+  const from = new Set(supports.map((support) => support.item)).size;
+  // 照一行写的，改过的字就在那一行里
+  const edited = claim.editedFields.includes('text') && !claim.row;
   return (
     <>
       {head}
-      {(spelled || claim.editedFields.includes('text')) && <p className="tp-why"><Spelled text={claim.text} /></p>}
+      {(spelled || edited) && <p className="tp-why"><Spelled text={claim.text} /></p>}
       <p className="tp-why"><Spelled text={withDates(claim.why, now)} /></p>
       {claim.checked.length > 0 && <Checked checked={claim.checked} now={now} onOpenUrl={onOpenUrl} />}
       {from > 0 && <h4>{`来自 ${from} 条收藏`}</h4>}
-      {claim.supports.map((support: Support) => {
+      {supports.map((support: Support) => {
         const item = sources.get(support.item);
         const to = item?.state === 'here' && item.id !== null ? (quote: string) => onOpenItem(item, quote) : null;
         const first = support.quotes.map(quoteText).find(Boolean);
@@ -121,6 +127,7 @@ export function Proof({ claim, sources, now, head, spelled, onOpenItem, onOpenEn
           </blockquote>
         );
       })}
+      {more}
     </>
   );
 }

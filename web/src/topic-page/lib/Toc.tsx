@@ -10,6 +10,12 @@ const LINE = 190;
 
 const headIn = (view: Element, key: string) => view.querySelector(`.tp-art [data-head="${key}"]`);
 
+/** 滑到那一节的节题，停在离顶一截的地方；交回停在哪，没有这一节是 null */
+export function slideToHead(view: HTMLElement, key: string): number | null {
+  const head = headIn(view, key);
+  return head && slideTo(view, view.scrollTop + head.getBoundingClientRect().top - view.getBoundingClientRect().top - REST);
+}
+
 interface TocProps {
   heads: readonly Head[];
   /** 一步步看时，这一步动到了哪几节：名字后面一个绿点 */
@@ -57,9 +63,8 @@ export function Toc({ heads, lit = null, scroller }: TocProps) {
   }, [here]);
 
   const go = (key: string) => {
-    const view = scroller.current!, head = headIn(view, key);
-    if (!head) return;
-    const top = slideTo(view, view.scrollTop + head.getBoundingClientRect().top - view.getBoundingClientRect().top - REST);
+    const top = slideToHead(scroller.current!, key);
+    if (top === null) return;
     going.current = { top, there: false };
     setHere(key);
   };

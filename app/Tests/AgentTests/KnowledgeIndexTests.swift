@@ -13,6 +13,7 @@ import Testing
         KnowledgeStore.grownSayings,
         KnowledgeStore.rankedEntries,
         KnowledgeStore.saidOfItem,
+        KnowledgeStore.readOfItem,
         "SELECT id FROM kb_entries WHERE item = ? AND direction = ? ORDER BY aside_at IS NOT NULL, position, id",
         "SELECT id, text, quotes, state FROM kb_sayings WHERE entry = ? ORDER BY position, id",
         "SELECT id, text, kind, origin, who, quotes FROM kb_sayings WHERE entry = ? AND state = 'pending' ORDER BY position",
@@ -46,6 +47,9 @@ import Testing
         Library.studyLocal,
         Library.studyOthers,
         KnowledgeStore.voicesOfClaim,
+        // 一页最上面的什么时候写、老页换排法
+        Library.topQueue,
+        Library.layOutQueue,
         KnowledgeTurn.wanting,
         "SELECT 1 FROM kb_sources WHERE claim = ? AND item = ?",
         "SELECT id FROM kb_turns WHERE item = ?",

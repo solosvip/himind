@@ -1,10 +1,11 @@
 import Foundation
 @testable import Agent
 
-/// 假的模型（每存一条自己读一遍的检查）：读收藏的那三问由它答，照说明书要的 JSON 交。拆和旧的归、查、写转给另一个（SettleModel）。
+/// 假的模型（每存一条自己读一遍的检查）：读收藏的那三问由它答，照说明书要的 JSON 交；写一页最上面的、跟着用户改整句的也由它答（StudyModel+Top）。
+/// 拆和旧的归、查、写转给另一个（SettleModel）。
 /// 只看这一问的材料：收藏里有哪句（Fact.says），就照那一条写；要动的旧说法不在材料里，就当是新的写。
 final class StudyModel: AIAsker, @unchecked Sendable {
-    enum Kind: String, Sendable { case read = "读", glance = "看", follow = "跟", other = "旧" }
+    enum Kind: String, Sendable { case read = "读", glance = "看", follow = "跟", top = "顶", reword = "改", other = "旧" }
 
     /// 收藏里的一句话，读到了怎么写
     struct Fact: Sendable {
@@ -130,14 +131,15 @@ final class StudyModel: AIAsker, @unchecked Sendable {
 
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let text = messages.last?.content ?? ""
-        let guides: [(Kind, String)] = [(.read, StudyGuide.read), (.glance, StudyGuide.glance), (.follow, StudyGuide.follow)]
+        let guides: [(Kind, String)] = [(.read, StudyGuide.read), (.glance, StudyGuide.glance), (.follow, StudyGuide.follow), (.top, SettleGuides.top),
+                                        (.reword, Rewording.guide)]
         let kind = guides.first { text.hasPrefix($0.1) }?.0 ?? .other
         let (nth, turn) = lock.withLock {
             questions.append((kind, text))
             return (questions.filter { $0.kind == kind }.count, self.turn)
         }
         if kind == .other { return await others.askLong(messages, web: web) }
-        let material = Material(text)
+        let material = Material(text), written = kind == .top ? Self.top(material.text) : kind == .reword ? Self.reworded(material.text) : nil
         var reply = kind == .read ? read(material) : kind == .glance ? glance(material) : follow(material)
         switch await turn(kind, nth) {
         case .usual: break
@@ -148,7 +150,7 @@ final class StudyModel: AIAsker, @unchecked Sendable {
             try? await Task.sleep(for: .seconds(600))
             return .failure(.init(message: "停了"))
         }
-        return .success(.init(text: reply.json, cost: cost))
+        return .success(.init(text: written ?? reply.json, cost: cost))
     }
 
     // MARK: - 照常怎么答

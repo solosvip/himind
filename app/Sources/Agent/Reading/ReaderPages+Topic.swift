@@ -1,0 +1,133 @@
+import Foundation
+import Shared
+
+// 给其他 AI 看的一个主题。先后和窗口里一样：怎么选、哪些话信不得、还缺什么，再是一节节的正文，现在算数的都在前面；
+// 凭什么、以前怎么说的、哪天变的另列在后面。一回读不完全文的，头几行就是最用得上的。
+extension ReaderPages {
+    static func topic(_ topic: Knowledge.Topic, timeZone: TimeZone) -> String {
+        let sources = Dictionary(topic.sources.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let numbers = Dictionary(topic.claims.enumerated().map { ($1.id, $0 + 1) }, uniquingKeysWith: { a, _ in a })
+        // 不装说法的「结论」「常见误解」排在最前头
+        let filled = Set(topic.claims.map(\.facet)), front = [KnowledgePage.verdict, KnowledgePage.myths].compactMap { name in
+            topic.facets.first { $0.name == name && !filled.contains($0.id) }
+        }
+        let leading = Set(front.map(\.id)), rest = topic.facets.filter { !leading.contains($0.id) }
+        func section(_ facet: Knowledge.Facet) -> String {
+            let written = topic.paragraphs.filter { $0.facet == facet.id }, rows = topic.claims.filter { $0.facet == facet.id && $0.row == true }
+            guard !(written.isEmpty && rows.isEmpty) else { return "" }
+            let brief = rows.isEmpty ? [] : [facet.line ?? ""], isFront = leading.contains(facet.id)
+            let told = written.flatMap { one in (isFront ? [made(one)] : []) + [numbered(one.text, topic.claims, numbers)] }
+            let body = [rows.map { row($0, numbers) }.joined(separator: "\n")]
+            return (["## \(facet.name)"] + brief + told + body).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        }
+        var parts = ["# \(topic.name)", topic.path.map(\.name).joined(separator: " › "), around(topic), topic.line ?? ""] + front.map(section)
+        if !topic.gaps.isEmpty { parts.append("## 还缺的\n\n" + topic.gaps.map { "- \($0.text)（\($0.why)）" }.joined(separator: "\n")) }
+        parts += rest.map(section) + topic.paragraphs.filter { $0.facet == nil }.map { numbered($0.text, topic.claims, numbers) }
+        if let verdicts = verdicts(topic) { parts.append(verdicts) }
+        if !topic.claims.isEmpty {
+            parts.append("## 每句说法凭什么")
+            parts.append(topic.claims.enumerated().map { claim($1, $0 + 1, sources, timeZone) }.joined(separator: "\n"))
+        }
+        parts += [changes(topic, numbers), past(topic, numbers, sources)]
+        if let uses = topic.uses { parts.append(Self.uses(uses)) }
+        if !topic.related.isEmpty {
+            parts.append("## 相关主题\n\n" + topic.related.map { "- \($0.topic.name)：\($0.why)　编号 \($0.topic.id)" }.joined(separator: "\n"))
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// 别的叫法、归在哪一页下面、下面还有哪几页
+    private static func around(_ topic: Knowledge.Topic) -> String {
+        func named(_ all: [Knowledge.Ref]) -> String { all.map { "「\($0.name)」编号 \($0.id)" }.joined(separator: "，") }
+        return [topic.aliases.map { "也叫：" + $0.joined(separator: "、") }, topic.above.map { "归在这一页下面：" + named($0) },
+                topic.below.map { "下面还有：" + named($0) }].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    /// 「结论」「常见误解」不是哪条收藏的原话：写明是综合的、由哪几条得来
+    private static func made(_ one: Knowledge.Paragraph) -> String {
+        guard one.by == .ai else { return "（用户自己写的）" }
+        return KnowledgePage.cited(one.text).isEmpty ? "（综合，未注明出处）" : "（综合：由每句后面标着的那几条说法得来，不是谁的原话）"
+    }
+
+    /// 一行一条说法，写整句：在窗口里跟着小名字看得懂的短句，单拿出来就不知道在说谁了
+    private static func row(_ claim: Knowledge.Claim, _ numbers: [String: Int]) -> String {
+        "- " + tag(claim, numbers) + claim.text + notes(claim, numbers)
+    }
+
+    private static func tag(_ claim: Knowledge.Claim, _ numbers: [String: Int]) -> String { "〔\(name(claim.mark))，说法 \(numbers[claim.id] ?? 0)〕" }
+
+    /// （只在浅烘的时候；2026-08 起；说不准：两份数对不上）
+    private static func notes(_ claim: Knowledge.Claim, _ numbers: [String: Int]) -> String {
+        let newer = claim.newer.map { one in
+            "用户自己定的，后来有收藏说得不一样" + (one.why.isEmpty ? "" : "：" + one.why) + (one.claim.flatMap { numbers[$0] }.map { "，见说法 \($0)" } ?? "")
+        }
+        let notes = [claim.holds.map { "只在：" + $0 }, claim.since.map { $0 + " 起" }, claim.until.map { "到 " + $0 }, claim.doubt.map { reason("说不准", $0) }, newer]
+            .compactMap { $0 }
+        return notes.isEmpty ? "" : "（" + notes.joined(separator: "；") + "）"
+    }
+
+    private static func reason(_ what: String, _ why: String) -> String { why.isEmpty ? what : what + "：" + why }
+
+    // MARK: - 以前的
+
+    /// 哪天发生了什么，最近的在前
+    private static func changes(_ topic: Knowledge.Topic, _ numbers: [String: Int]) -> String {
+        guard let moments = topic.timeline, !moments.isEmpty else { return "" }
+        return "## 时间线\n\n" + moments.map { one in
+            let claims = one.claims.compactMap { numbers[$0] }.map { "说法 \($0)" }.joined(separator: "、")
+            return "- \(one.on)\(one.published == true ? "（发布）" : "")：\(one.text)" + (claims.isEmpty ? "" : "（\(claims)）")
+        }.joined(separator: "\n")
+    }
+
+    /// 不算数了的几句，新划掉的在前。别当成现在的说
+    private static func past(_ topic: Knowledge.Topic, _ numbers: [String: Int], _ sources: [String: Knowledge.Item]) -> String {
+        guard let past = topic.past, !past.isEmpty else { return "" }
+        return "## 以前的说法，现在不算数了\n\n" + past.map { one in
+            let state = switch one.state {
+            case .ended: "已过时"
+            case .changed: "已改变"
+            case .wrong: "有误"
+            }
+            let notes = [one.until.map { "到 \($0) 为止" } ?? "", one.why, one.became.flatMap { numbers[$0] }.map { "现在看说法 \($0)" } ?? ""].filter { !$0.isEmpty }
+            let by = one.support.map { facts([sources[$0.item]?.author ?? "", "编号 " + $0.item]) } ?? ""
+            return "- 〔\(state)〕\(one.text)" + (notes.isEmpty ? "" : "（\(notes.joined(separator: "；"))）") + (by.isEmpty ? "" : "　" + by)
+        }.joined(separator: "\n")
+    }
+
+    // MARK: - 小件
+
+    /// 能直接拿去用的条目：全文照编号用 read 读
+    private static func uses(_ groups: [Knowledge.Uses]) -> String {
+        "## 相关资源\n\n" + groups.flatMap { group in
+            group.rows.map { one in "- \(group.direction.name)「\(one.title)」：\(one.summary)\(one.take?.url.map { "　" + $0 } ?? "")　编号 \(one.id)" }
+        }.joined(separator: "\n")
+    }
+
+    /// 正文里的 [^s…] 换成「〔已证实，说法 3〕」：对方不用翻到下面就知道这句靠不靠得住
+    private static func numbered(_ text: String, _ claims: [Knowledge.Claim], _ numbers: [String: Int]) -> String {
+        claims.reduce(text) { text, one in
+            text.replacingOccurrences(of: "[^\(one.id)]", with: "〔\(name(one.mark))，说法 \(numbers[one.id] ?? 0)〕")
+        }
+    }
+
+    private static func claim(_ claim: Knowledge.Claim, _ number: Int, _ sources: [String: Knowledge.Item], _ timeZone: TimeZone) -> String {
+        // 正文里已经一行写着整句的，这里只写它的小名字
+        let text = claim.row == true ? "「\(claim.label ?? KnowledgeWording.head(of: claim.text))」" : claim.text + notes(claim, [:])
+        var lines = ["\(number). 〔\(name(claim.mark))〕\(text)"]
+        if !claim.why.isEmpty { lines.append("   凭什么：\(claim.why)") }
+        // 说的是原来那句的，在下面「以前的说法」里
+        for support in claim.supports where support.removed != true && support.was != true {
+            let relation = switch support.relation {
+            case .same: "同一说法"
+            case .adds: "补充"
+            case .against: "相反的说法"
+            }
+            let item = sources[support.item]
+            let who = facts([item?.author ?? "", item.map { "存于 " + LocalTime.day($0.savedAt, timeZone) } ?? "", item?.url ?? ""])
+            let stake = support.stake.map { "（利害关系：\($0)）" } ?? "", quote = support.quotes.first.map { "原话「\($0.now ?? $0.text)」" } ?? support.text
+            lines.append("   - \(relation)：\(quote)\(fault(support))\(stake)　\(who)　编号 \(support.item)")
+        }
+        lines += claim.checked.map { "   - " + check($0) }
+        return lines.joined(separator: "\n")
+    }
+}

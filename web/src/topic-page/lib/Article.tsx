@@ -14,6 +14,9 @@ import { History } from './History';
 import { HEADS } from './outline';
 import { blockOf, briefOf, chunkOf, toldIn, type Chosen, type Part, type Section, type TopicPlan } from './plan';
 import { withDates } from './prose';
+import { Gone } from './rows/Gone';
+import { TimeLine } from './rows/TimeLine';
+import { Aka, Under } from './rows/Under';
 import type { Picking } from './Say';
 import { Spelled } from './Spelled';
 import { lookOf, type Fresh } from './steps/steps';
@@ -28,6 +31,8 @@ interface ArticleProps {
   plan: TopicPlan;
   /** 正文哪几处后面写是谁说的；老的页是 null */
   by: Picking['by'];
+  /** 以前是怎么说的；一步步看时是 null */
+  ages: Picking['ages'];
   now: Date;
   run: Change;
   chosen: Chosen | null;
@@ -36,6 +41,8 @@ interface ArticleProps {
   onPick(chosen: Chosen): void;
   /** 去页上那一句 */
   onGo(claim: string): void;
+  /** 滑到时间线那一节 */
+  onTimeLine(): void;
   /** 各节收着，哪几节展开了；不收的是 null */
   folds: (Folds & { all: boolean; onAll(): void }) | null;
   /** 窗口窄、依据没地方放旁边时，放在点中的那一块（那一段、那张表）下面 */
@@ -107,7 +114,7 @@ function Paragraph({ part, proof, told, onCopy, ...picking }: ParagraphProps) {
 
 /** 页上从上到下的几样，先后照这一页有没有结论排 */
 export function Article(props: ArticleProps) {
-  const { topic, plan, by, now, run, chosen, fresh, folds, onPick, onGo, onOpenUrl, inline, below } = props;
+  const { topic, plan, by, ages, now, run, chosen, fresh, folds, onPick, onGo, onOpenUrl, inline, below } = props;
   const editing = useEditing();
   const rename = async (name: string) => {
     await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id, draft: name }) });
@@ -119,7 +126,7 @@ export function Article(props: ArticleProps) {
   const proofIn = (part: Part) => (chosen && home === part.id ? { after: chunkOf(part, chosen), panel: panel(part.id) } : null);
   // 点着的是一整条结论时，别处同一句话不跟着亮
   const picked = chosen && !chosen.whole ? chosen.claim : null;
-  const picking: Picking = { byId: plan.byId, picked, pickedAt: chosen?.spot ?? null, fresh, by, onPick, onOpenUrl };
+  const picking: Picking = { byId: plan.byId, picked, pickedAt: chosen?.spot ?? null, fresh, by, ages, onPick, onOpenUrl };
 
   /** 有节题的一节；各节收着时连里面的收成一行，line 是收着时写的那一句 */
   const headed = (id: string, name: string, line: string, children: ReactNode) =>
@@ -134,12 +141,13 @@ export function Article(props: ArticleProps) {
       </Fragment>
     );
   const written = (section: Section, i: number) => {
-    const { facet, name, use, parts } = section;
-    const body = parts.map((part) => {
+    const { facet, name, use, parts, gone } = section;
+    const body = [...parts.map((part) => {
       const told = folds && part === parts[0] ? toldIn(section) : -1;
       const paragraph = <Paragraph key={part.id} part={part} proof={proofIn(part)} told={told} onCopy={props.onCopy} {...picking} />;
-      return fresh ? paragraph : <EditablePart key={part.id} {...{ part, topic, run }}>{paragraph}</EditablePart>;
-    });
+      // 一行一件事的一句一句改，不整段改
+      return fresh || part.blocks[0]?.kind === 'rows' ? paragraph : <EditablePart key={part.id} {...{ part, topic, run }}>{paragraph}</EditablePart>;
+    }), ages && gone.length > 0 && <Gone key="gone" olds={gone} ages={ages} />];
     return (
       <section key={facet ?? `own-${i}`} className="tp-sec" data-facet={facet ?? undefined} data-use={use ?? undefined}>
         {use === 'myths' && <h3 className="tp-label" data-head={facet}>{name}</h3>}
@@ -192,9 +200,11 @@ export function Article(props: ArticleProps) {
           <Words text={topic.name} />
         </h1>
       )}
+      <Aka aliases={topic.aliases} />
       <p className="tp-gist">
         <Words text={topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'} />
       </p>
+      {!fresh && <Under topic={topic} now={now} onTimeLine={props.onTimeLine} onOpenTopic={props.onOpenTopic} />}
       {!folds && <>{twig}{below}{wrong}</>}
       {props.trouble}
       {folds && (
@@ -235,6 +245,9 @@ export function Article(props: ArticleProps) {
             </li>
           ))}
         </ul>
+      ))}
+      {ages && topic.timeline.length > 0 && headed('time', HEADS.time, withDates(topic.timeline[0]!.text, now), (
+        <TimeLine moments={topic.timeline} ages={ages} picked={picked} has={(claim) => plan.byId.has(claim)} />
       ))}
       {/* 一步步看时，前几步没有，走到最后和别的几节一起出来 */}
       {(!fresh || topic.uses.length > 0) && <Uses topic={topic} run={run} onCopy={props.onCopy} onOpenEntry={props.onOpenEntry} onOpenUrl={onOpenUrl} />}

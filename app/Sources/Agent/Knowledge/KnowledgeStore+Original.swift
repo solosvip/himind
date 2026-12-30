@@ -2,12 +2,21 @@ import Foundation
 
 // 读：一条收藏的原文，长在树上的几句标在字上。
 extension KnowledgeStore {
-    /// 一条收藏里长到树上的几句，和它们长成的那一句：移出去的、收起来的条目不算
+    /// 一处出处（SQL 里叫 o，撑着的说法叫 c）是改成新说法时从旧的那句抄过来的：他说的是旧的那句，新的不算在他头上
+    static let isInherited = """
+        (o.saying IS NULL AND o.relation = 'adds' AND EXISTS (
+          SELECT 1 FROM kb_claims b JOIN kb_sources x ON x.claim = b.id AND x.item = o.item WHERE b.became = c.id AND b.state = 'changed'))
+        """
+    /// 一条收藏里长到树上的几句，和它们长成的那一句：经过条目的（移出去的、收起来的条目不算），和直接从收藏读出来的（原话找得到的才算）
     static let grownSayings = """
-        SELECT s.entry, s.text, s.quotes, o.relation, o.fault, o.note, c.id, c.mark, c.mine, c.why, c.checked, p.unused, f.name, f.mine, f.parent
-        FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id AND s.state = 'settled' JOIN kb_sources o ON o.saying = s.id
-          JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL JOIN kb_places p ON p.id = \(firstPlace) JOIN kb_nodes f ON f.id = p.facet
-        WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL ORDER BY e.made_at, e.position, e.id, s.position, s.id
+        SELECT COALESCE(s.entry, o.id), o.text, o.quotes, o.relation, o.fault, o.note, c.id, c.mark, c.mine, c.why, c.checked, p.unused, f.name, f.mine,
+          f.parent,
+          c.state, c.because
+        FROM kb_sources o JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL JOIN kb_places p ON p.id = \(firstPlace) JOIN kb_nodes f ON f.id = p.facet
+          LEFT JOIN kb_sayings s ON s.id = o.saying LEFT JOIN kb_entries e ON e.id = s.entry
+        WHERE o.item = ? AND CASE WHEN o.saying IS NULL THEN o.quotes != '[]' AND NOT \(isInherited)
+          ELSE s.state = 'settled' AND e.aside_at IS NULL AND e.removed_at IS NULL END
+        ORDER BY o.saying IS NULL, e.made_at, e.position, e.id, s.position, s.id, o.rowid
         """
     /// 一条收藏拆出来的几份，先看哪一份：查证过的在前，再看哪份长到树上的句子多
     static let rankedEntries = """
@@ -55,11 +64,12 @@ extension KnowledgeStore {
         for row in try database.rows(Self.grownSayings, [.integer(kept)]) {
             guard let entry = row[0].text, let claim = row[6].text, let topic = try row[14].text.flatMap({ try shape[$0] }) else { continue }
             let mine = KnowledgeTable.mine(row[8].text), said = (Self.read([KeptQuote].self, row[2]) ?? []).map(\.shown)
-            let mark = Knowledge.Standing(fault: row[4].text.flatMap(Knowledge.Fault.init(rawValue:)),
+            let past = row[15].text.flatMap(Knowledge.Past.State.init(rawValue:))
+            let mark = Knowledge.Standing(fault: row[4].text.flatMap(Knowledge.Fault.init(rawValue:)) ?? past?.fault,
                                           mark: (mine["mark"] ?? row[7].text).flatMap(Knowledge.Mark.init(rawValue:)) ?? .single,
                                           relation: row[3].text.flatMap(Knowledge.Relation.init(rawValue:)) ?? .same)
             // 差在哪的那句最说得清；没差的，照树上那一句凭什么这么标
-            let why = row[5].text.flatMap { $0.isEmpty ? nil : $0 } ?? (mine["mark"] == nil ? row[9].text ?? "" : "手动标记")
+            let why = row[5].text.flatMap { $0.isEmpty ? nil : $0 } ?? (past == nil ? nil : row[16].text) ?? (mine["mark"] == nil ? row[9].text ?? "" : "手动标记")
             if let same = found.firstIndex(where: { $0.claim == claim && $0.mark == mark && $0.why == why }) {
                 quotes[same] += said.filter { !quotes[same].contains($0) }
                 continue
@@ -83,6 +93,11 @@ extension KnowledgeStore {
         let shown = text.media.compactMap { one in thumbs[one.cover ?? one.url].map { Knowledge.Media(kind: one.kind, n: one.n, thumb: $0) } }
         return shown.isEmpty ? nil : shown
     }
+}
+
+extension Knowledge.Past.State {
+    /// 后来不算数了的一句，在说它的那条收藏里怎么标
+    var fault: Knowledge.Fault { self == .wrong ? .wrong : .outdated }
 }
 
 extension Knowledge.Standing {

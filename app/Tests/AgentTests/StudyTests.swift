@@ -28,9 +28,10 @@ import Testing
         var settler: Settler { agent.agent.settler }
     }
 
-    /// 新的资料库里先有一根主干「咖啡」，开着「每存一条，自己读一遍」
-    static func start(_ model: Model = Model(facts, pages: pages), on: Bool = true) async throws -> Run {
-        let clock = TestClock(), agent = try await TestAgent.start(clock: clock, localAskers: { id, _ in id == "fake0" ? model : nil })
+    /// 新的资料库里先有一根主干「咖啡」，开着「每存一条，自己读一遍」。rest 是用户改完多久才接着写
+    static func start(_ model: Model = Model(facts, pages: pages), on: Bool = true, rest: TimeInterval = 0) async throws -> Run {
+        let clock = TestClock()
+        let agent = try await TestAgent.start(clock: clock, localAskers: { id, _ in id == "fake0" ? model : nil }, settlePace: .init(rest: rest))
         let run = Run(agent: agent, model: model, clock: clock)
         for feature in ["knowledgeSplit", "knowledgeSettle"] { try await use(run, feature, "fake0") }
         _ = try await run.library.withKnowledge { try $0.change(.init(op: .create, kind: .trunk, name: "咖啡"), at: clock.date).reply }
@@ -216,7 +217,9 @@ import Testing
         try await Self.keep(run, "102", [Self.paper.says, "手冲咖啡的另一篇"] + peel.map(\.says))
         let shown = try await tree(), trunk = try #require(shown.trunks.first)
         #expect(trunk.topics == 2, "\(trunk)")
-        #expect(try await Self.page(run, "陈皮手冲")?.path.map(\.name) == ["咖啡", "手冲咖啡"])
+        let peelPage = try #require(try await Self.page(run, "陈皮手冲")), brewPage = try #require(try await Self.page(run, "手冲咖啡"))
+        #expect(peelPage.path.map(\.name) == ["咖啡"] && peelPage.above?.map(\.name) == ["手冲咖啡"] && peelPage.below == nil)
+        #expect(brewPage.above == nil && brewPage.below?.map(\.name) == ["陈皮手冲"])
         let branch = try await run.library.withKnowledge { try $0.branch(trunk.id, rows: 6) }
         #expect(Set(branch.groups.flatMap(\.rows).map(\.name)) == ["手冲咖啡", "陈皮手冲"], "\(branch.groups)")
         #expect(try await KnowledgeTreeTests.broken(run.library).isEmpty)
@@ -271,19 +274,29 @@ import Testing
         #expect(try await run.library.knowledgeTopic(ids[0]).claims.contains { $0.text == moved.old } == false, "划掉了，页上不列")
         #expect(try run.agent.rows("SELECT state, because FROM kb_claims WHERE text = '\(moved.old)'") == [[.text("ended"), .text("新的这份说了")]])
         let did = try #require(try await Self.recent(run).first).did
-        #expect(did.map(\.text) == ["划掉「\(moved.old)」", "新建这一页，1 句"], "改过旧的那几页在前：\(did)")
+        #expect(did.map(\.text) == ["划掉「\(moved.old)」", KnowledgeTurn.laidOut, "新建这一页，1 句"], "改过旧的那几页在前，老页顺手换了排法：\(did)")
     }
 
-    @Test("用户改过字、标过的旧说法，AI 要动也不动；别的照写") func usersOwn() async throws {
+    @Test("用户改过字、标过的旧说法，AI 要动也不动，只在旁边提一句有新的说法，新的挨着它另放一条；用户再给个准话，那一句就不提了；撤掉和原来一样")
+    func usersOwn() async throws {
         let run = try await Self.start()
         defer { run.agent.stop() }
         try await Self.keep(run, "101", [Self.warm.says])
         let claim = try #require(try await Self.page(run, "手冲咖啡")?.claims.first)
         _ = try await run.library.withKnowledge { try $0.change(.init(op: .edit, id: claim.id, field: "mark", text: "disputed"), at: TestAgent.now).reply }
-        try await Self.keep(run, "102", [Self.hotter.says, Self.paper.says], by: Walk.mu)
-        let claims = try #require(try await Self.page(run, "手冲咖啡")).claims
-        #expect(claims.map(\.text) == [Self.warm.says, Self.paper.says] && claims[0].mark == .disputed, "\(claims)")
+        try await Self.step(run, "102", [Self.hotter, Self.paper]) {
+            let page = try #require(try await Self.page(run, "手冲咖啡")), claims = page.claims
+            #expect(Set(claims.map(\.text)) == [Self.warm.says, Self.hotter.text, Self.paper.says], "\(claims.map(\.text))")
+            let own = try #require(claims.first { $0.id == claim.id }), new = try #require(claims.first { $0.text == Self.hotter.text })
+            #expect(own.mark == .disputed && own.newer == .init(why: "新的这份说了", claim: new.id) && own.over == "x/102" && page.past == nil, "\(own)")
+            #expect(new.supports.map(\.item) == ["x/102"] && new.label == own.label && new.was == nil, "旧的那句还在，它的出处不算在新的头上：\(new)")
+            #expect(try await Self.recent(run).first?.did.map(\.text) == ["「\(Self.warm.says)」有了新的说法", "新增 1 句"])
+        }
         #expect(run.model.asked == "读读", "没真动它，也就没有靠着它要改的")
+
+        try await Self.keep(run, "103", [Self.hotter.says], by: Walk.mu)
+        _ = try await run.library.withKnowledge { try $0.change(.init(op: .edit, id: claim.id, field: "mark", text: "opinion"), at: TestAgent.now).reply }
+        #expect(try await Self.page(run, "手冲咖啡")?.claims.first { $0.id == claim.id }.map { $0.newer == nil && $0.over == nil } == true)
         #expect(try await KnowledgeTreeTests.broken(run.library).isEmpty)
     }
 }

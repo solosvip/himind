@@ -91,13 +91,14 @@ final class KnowledgeTurn {
     /// 中间退回过一步（SAVEPOINT）：读过的几行、各方向照哪一栏分组，重新读
     func forget() { (known, groups) = ([:], [:]) }
 
-    /// 改几栏；一样的不算。回有没有真改。under：AI 重拆条目时，用户改过的那一栏底下那份照新的换（用户的那格不碰）
+    /// 改几栏；一样的不算。回有没有真改。under：AI 重拆条目时，用户改过的那一栏底下那份照新的换（用户的那格不碰）。
+    /// handed：用户交给 AI 接着写的那一格（reword）
     @discardableResult
-    func update(_ table: KnowledgeTable, key: [String], _ values: Row, under: Bool = false) throws -> Bool {
+    func update(_ table: KnowledgeTable, key: [String], _ values: Row, under: Bool = false, handed: Bool = false) throws -> Bool {
         guard let current = try row(table, key: key) else { throw Misuse(what: "要改的一行不在了：\(table.rawValue) \(key)") }
         let changed = values.filter { current[$0.key] ?? .null != $0.value }
         guard !changed.isEmpty else { return false }
-        if hand == .ai { try guardUser(table, key, current, changed.keys, under: under) }
+        if hand == .ai, !handed { try guardUser(table, key, current, changed.keys, under: under) }
         remember(table, key, current)
         if table == .directions {
             try directions.update(key[0], changed)

@@ -149,6 +149,14 @@ final class KnowledgeShape {
         try database.each("SELECT DISTINCT topic FROM kb_paragraphs WHERE gone_at IS NULL \(filter)", ids.map(SQLite.Value.text)) { row in
             if let topic = row[0].text { found.insert(topic) }
         }
+        // 没有正文、一行一件事摆着的，也是写好了的
+        try database.each("""
+            SELECT DISTINCT f.parent FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL AND p.unused = ''
+              JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+            WHERE f.kind = 'facet' AND f.gone_at IS NULL \(filter.replacingOccurrences(of: "topic", with: "f.parent"))
+            """, ids.map(SQLite.Value.text)) { row in
+            if let topic = row[0].text { found.insert(topic) }
+        }
         return found
     }
 }

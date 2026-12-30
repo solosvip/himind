@@ -3,7 +3,8 @@ import { directionRef, use } from './entry';
 import { hand, item, kind, mark, marks, origin, quote, ref } from './parts';
 import { count, flag, list, maybe, oneOf, record, text, texts, time, withDefault, type Read } from './reader';
 
-export const facet = record({ id: text, name: text, updatedAt: time });
+/** line 是收着时写的那一句：这一节讲了什么 */
+export const facet = record({ id: text, name: text, updatedAt: time, line: maybe(text) });
 export type Facet = Read<typeof facet>;
 
 /** 撑着一句说法的一处：哪个条目里的哪一句 */
@@ -27,6 +28,8 @@ const support = record({
   removed: maybe(flag),
   /** 这个条目没有自己的一页，它的话都长在知识树上：要看它，看那条收藏的原文 */
   onTree: withDefault(flag, false),
+  /** 他说的是原来那句，改成现在这样时跟过来的：不算撑着现在这句 */
+  was: withDefault(flag, false),
 });
 export type Support = Read<typeof support>;
 
@@ -57,8 +60,64 @@ const claim = record({
   ai: maybe(texts),
   /** 这句没写进正文：为什么（一句话） */
   unused: maybe(text),
+  /** 在自己那一节里照一行写，不等 AI 写成正文 */
+  row: withDefault(flag, false),
+  /** 一行左边的小名字、右边的短句。整句改了、短句没跟着改的没有短句：写整句 */
+  label: maybe(text),
+  short: maybe(text),
+  /** 只在什么条件下算数 */
+  holds: maybe(text),
+  /** 从哪天起、到哪天为止：2026-08-15、2026-08 */
+  since: maybe(text),
+  until: maybe(text),
+  /** 现在说不准：为什么 */
+  doubt: maybe(text),
+  /** 用户自己定过的一句，后来有收藏说得不一样：为什么，新的是页上哪一句 */
+  newer: maybe(record({ why: text, claim: maybe(text) })),
+  /** 整份留着的（表、步骤、诗），原样看原文 */
+  whole: withDefault(flag, false),
+  /** 原来是哪几句（past 里有），新的在前 */
+  was: withDefault(list(text), []),
+  /** 还放在哪几页 */
+  also: withDefault(list(ref), []),
 });
 export type Claim = Read<typeof claim>;
+
+/** 不算数了的一句 */
+const past = record({
+  id: text,
+  facet: text,
+  label: maybe(text),
+  text,
+  short: maybe(text),
+  mark,
+  /** 不再是这样了、换成了新的、当时就说错了 */
+  state: oneOf('ended', 'changed', 'wrong'),
+  /** 到哪天为止 */
+  until: maybe(text),
+  why: text,
+  /** 换成了哪一句，或者凭哪一句划掉的 */
+  became: maybe(text),
+  /** 哪条收藏一来，它就不算数了（key） */
+  over: maybe(text),
+  /** 当时是谁说的、哪天说的 */
+  support: maybe(support),
+  day: maybe(text),
+});
+export type Past = Read<typeof past>;
+
+/** 时间线上的一条：哪天、发生了什么、讲的是页上哪几句、那天起不算数了的几句、谁说的 */
+const moment = record({
+  on: text,
+  /** 不知道事情是哪天的，写的是发布的日子 */
+  published: withDefault(flag, false),
+  text,
+  claims: list(text),
+  olds: list(text),
+  who: list(text),
+  item: maybe(text),
+});
+export type Moment = Read<typeof moment>;
 
 const paragraph = record({
   id: text,
@@ -96,12 +155,21 @@ export const topic = record({
   marks,
   updatedAt: time,
   path: list(ref),
+  /** 归在哪几页下面，从上往下；自己下面又有哪几页 */
+  above: withDefault(list(ref), []),
+  below: withDefault(list(ref), []),
+  /** 别的叫法 */
+  aliases: withDefault(list(text), []),
   facets: list(facet),
   sources: list(item),
   voices: count,
   /** 其中查证过的，各能信多少 */
   verdicts: withDefault(list(record({ item: text, entry: text, text, why: text })), []),
   claims: list(claim),
+  /** 以前写在这一页、现在不算数了的，新的在前 */
+  past: withDefault(list(past), []),
+  /** 这件事是怎么走到今天的，最近的在前 */
+  timeline: withDefault(list(moment), []),
   paragraphs: list(paragraph),
   uses: withDefault(list(uses), []),
   gaps: list(record({ id: text, text, why: text })),

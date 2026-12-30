@@ -4,7 +4,7 @@ import type { Claim, Support } from '../../bridge';
 import { aimDone, claimFrom, noteAimed, readOriginal } from './aim';
 
 const support = (entry: string, claim: string, removed = false) => ({ entry, claim, removed }) as unknown as Support;
-const claim = (id: string, ...supports: Support[]) => ({ id, supports }) as unknown as Claim;
+const claim = (id: string, ...supports: Support[]) => ({ id, supports, was: [] }) as unknown as Claim;
 
 const claims = [
   claim('s1', support('e1', 'c1')),
@@ -24,6 +24,11 @@ test('搜到的那一句、条目里的一句、整个条目，都找得到它�
 test('条目有几句进了这个主题：点页上最前面那一句（防：一进来就停在中间，前面那句漏看）', () => {
   expect(claimFrom(page(['s1', 's2', 's3', 's4']), 'e2')).toBe('s2');
   expect(claimFrom(page(['s3', 's1', 's2', 's4']), 'e2')).toBe('s3');
+});
+
+test('走来的那一句已经换成了新的：点中换成的那一句（防：从原文、最近更新点过来，什么都没点着）', () => {
+  const now = { ...claim('s5', support('e5', 'c6')), was: ['s7', 's6'] };
+  expect(claimFrom({ byId: new Map([...claims, now].map((one) => [one.id, one])), order: ['s1', 's5'] }, 's6')).toBe('s5');
 });
 
 test('那一句不在了、条目移出了知识库：不硬点一句（防：点着一句不相干的）', () => {

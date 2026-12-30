@@ -24,7 +24,7 @@ interface BasisProps {
 export function Basis({ claims, sources, now, onOpen }: BasisProps) {
   const under = (claim: Claim) => {
     const said = saidBy([claim], sources, now);
-    return <small>{MARK_WORDS[claim.mark]}{said.length > 0 && <> · <People said={said} /></>}</small>;
+    return <small>{MARK_WORDS[claim.mark]} · {said.length ? <People said={said} /> : '未注明出处'}</small>;
   };
   return (
     <>

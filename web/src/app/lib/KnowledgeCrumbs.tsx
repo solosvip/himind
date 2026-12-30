@@ -6,17 +6,18 @@ import { useBranch, useEntry, useTopicIf } from '../../knowledge';
 import { kbPage, navGo, ORIGINAL, topicAt } from '../../nav';
 import './knowledgeCrumbs.css';
 
-/** 上面几层点得回去；here 是现在这一页的名字，数据没到时不写 */
-function Trail({ above, here }: { above: readonly Ref[]; here: string | undefined }) {
+/** 上面几层点得回去：above 是主干、分支，pages 是它归在下面的那几页；here 是现在这一页的名字，数据没到时不写 */
+function Trail({ above, pages = [], here }: { above: readonly Ref[]; pages?: readonly Ref[]; here: string | undefined }) {
+  const steps = [...above.map((one) => ({ ...one, kind: 'node' })), ...pages.map((one) => ({ ...one, kind: 'topic' }))];
   return (
     <span className="tb-crumb">
       <button type="button" className="part-focus" onClick={() => navGo(kbPage(), { root: true })}>
         知识树
       </button>
-      {above.map((step) => (
+      {steps.map((step) => (
         <Fragment key={step.id}>
           <Icon name="chevronR" size="sm" />
-          <button type="button" className="part-focus" onClick={() => navGo(kbPage(['node', step.id]))}>
+          <button type="button" className="part-focus" onClick={() => navGo(kbPage([step.kind, step.id]))}>
             {step.name}
           </button>
         </Fragment>
@@ -37,10 +38,11 @@ function BranchCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
   return <Trail above={page?.path ?? []} here={page?.node.name} />;
 }
 
-/** 主题页：路上只写到它挂着的那一层，题目在页面里写着。看一条收藏的原文也一样，那个主题的名字在题目上面；没有主题的写「原文」 */
+/** 主题页：路上只写到它挂着的那一层、归在下面的那一页，题目在页面里写着。看一条收藏的原文也一样，那个主题的名字在题目上面；没有主题的写「原文」 */
 function TopicCrumbs({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   const topic = useTopicIf(shell, topicAt(path)), alone = path[0] === ORIGINAL && (!topic || topic.phase === 'failed');
-  return <Trail above={topic?.phase === 'ready' ? topic.value.path : []} here={alone ? '原文' : undefined} />;
+  const { path: above, above: pages } = topic?.phase === 'ready' ? topic.value : { path: [], above: [] };
+  return <Trail above={above} pages={pages} here={alone ? '原文' : undefined} />;
 }
 
 /** 条目页：它是哪个拆解方向的（点一下看那个方向的列表） › 题目。没有自己列表的那一样写「知识树」 */

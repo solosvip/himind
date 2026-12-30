@@ -39,12 +39,14 @@ export function ClaimTools({ claim, page, run, nearby }: { claim: Claim; page: s
       { align: 'end' },
     );
   };
+  // 照一行写的，改的是那一行的短句；别的页上的、整句，后台跟着改意思
+  const said = claim.row && claim.short ? claim.short : claim.text;
   const more = (event: MouseEvent<HTMLButtonElement>) => {
     const at = event.currentTarget;
     openMenu(
       at,
       [
-        { label: '改这句', onSelect: () => startEditing({ kind: 'claim', id: claim.id, base: claim.text }) },
+        { label: '改这句', onSelect: () => startEditing({ kind: 'claim', id: claim.id, base: said }) },
         { label: '移到别的主题', onSelect: () => void move(at) },
         ...claim.editedFields.map((field) => ({
           label: field === 'mark' ? '标记恢复为 AI 定的' : '恢复为 AI 写的内容',
@@ -54,11 +56,13 @@ export function ClaimTools({ claim, page, run, nearby }: { claim: Claim; page: s
       { align: 'end' },
     );
   };
-  const base = open?.base ?? claim.text;
+  const base = open?.base ?? said;
   const save = async (text: string) => {
     if (text !== base) {
       const again = () => startEditing({ kind: 'claim', id: claim.id, draft: text, base });
-      await run({ op: 'edit', id: claim.id, field: 'text', text }, { label: '接着改', run: again });
+      const short = claim.row && claim.short;
+      const change = { op: 'edit', id: claim.id, text } as const;
+      await run(short ? { ...change, to: page, field: 'short' } : { ...change, field: 'text' }, { label: '接着改', run: again });
     }
     stopEditing(claim.id);
   };

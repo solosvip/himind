@@ -27,7 +27,8 @@ export function readOriginal(item: string, topic?: string, claim?: string): void
 export function claimFrom(plan: Pick<TopicPlan, 'byId' | 'order'>, from: string): string | null {
   const led = (id: string) => {
     const claim = plan.byId.get(id)!;
-    return id === from || claim.supports.some((one) => !one.removed && (one.entry === from || one.claim === from));
+    // 不算数了的一句，去换成了的那一句
+    return id === from || claim.was.includes(from) || claim.supports.some((one) => !one.removed && (one.entry === from || one.claim === from));
   };
   return plan.order.find(led) ?? null;
 }

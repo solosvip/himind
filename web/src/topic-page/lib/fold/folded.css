@@ -20,7 +20,7 @@
 .tp-fold[data-open] > h2 .icon { transform: rotate(180deg); }
 .tp-fold-body { padding: var(--sp-4) 0 var(--kb-s14); }
 /* 收着的最后一行底下也有一根线 */
-.tp-art > .tp-fold:last-child { box-shadow: inset 0 .5px 0 var(--c-kb-line), inset 0 -.5px 0 var(--c-kb-line); }
+.tp-art > :is(.tp-fold:last-child, .tp-sec:last-child > .tp-fold) { box-shadow: inset 0 .5px 0 var(--c-kb-line), inset 0 -.5px 0 var(--c-kb-line); }
 
 @container tp-art (width < 460px) { /* 样式例外：名字和那句话并排放不下的宽 */
   .tp-fold > h2 button { grid-template-columns: minmax(0, 1fr) var(--kb-src-icon); }

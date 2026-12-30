@@ -1,12 +1,13 @@
-// 主题页工具栏右边那一组：星标、更多（改名、移动到…、合并到…）。
+// 主题页工具栏右边那一组：星标、更多（改名、移动到…、合并到…；以前写成一段段正文的，换成一行一件事的排法）。
 import type { MouseEvent } from 'react';
 import type { Topic, WindowShell } from '../../bridge';
-import { useTopic, useTree } from '../../knowledge';
+import { useDirections, useTopic, useTree } from '../../knowledge';
 import { kbPage, navReplace } from '../../nav';
 import { CapButton, Capsule, openMenu, showToast } from '../../parts';
 import { startEditing } from './editing';
 import { nearbyOf } from './nearby';
 import { placeEntries } from './places';
+import { hasProse } from './plan';
 import { useChange, type Run } from './useChange';
 
 /** 改完说一句，能撤回 */
@@ -38,14 +39,19 @@ async function mergeMenu(shell: WindowShell, run: Run, topic: Topic, at: HTMLEle
 export function TopicTools({ shell, id }: { shell: WindowShell; id: string }) {
   const { topic } = useTopic(shell, id);
   const { tree } = useTree(shell);
+  const { directions } = useDirections(shell);
   const run = useChange(shell);
   if (topic.phase !== 'ready') return null;
   const value = topic.value;
   const more = (event: MouseEvent<HTMLButtonElement>) => {
     const at = event.currentTarget;
-    const move = tree.phase === 'ready' ? placeEntries(tree.value.trunks, value.path.at(-1)?.id, (node) => {
+    // 归在别的一页下面的，也能移回它那个分支里
+    const move = tree.phase === 'ready' ? placeEntries(tree.value.trunks, value.above.length ? undefined : value.path.at(-1)?.id, (node) => {
       void run({ op: 'move', ids: [value.id], to: node.id }).then((result) => result.ok && done(run, `已移动到「${node.name}」`, result.value.turn));
     }) : [];
+    // 每存一条自己读一遍开着，才有往下接着写的人
+    const canLayOut = directions?.phase === 'ready' && directions.value.studies && hasProse(value);
+    const layOut = () => void run({ op: 'layout', id: value.id }).then((result) => result.ok && done(run, '已换成新的排法', result.value.turn));
     const restore = () => void run({ op: 'reset', id: value.id, field: 'name' });
     openMenu(
       at,
@@ -54,6 +60,7 @@ export function TopicTools({ shell, id }: { shell: WindowShell; id: string }) {
         ...(value.editedFields.includes('name') ? [{ label: '恢复为 AI 写的名称', onSelect: restore }] : []),
         { label: '移动到', submenu: move, disabled: !move.length },
         { label: '合并到', onSelect: () => void mergeMenu(shell, run, value, at) },
+        ...(canLayOut ? [{ kind: 'separator' as const }, { label: '换成新的排法', onSelect: layOut }] : []),
       ],
       { align: 'end' },
     );

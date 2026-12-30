@@ -1,4 +1,4 @@
-// 开头写了结论的一页，下面哪几节展开着：点进别的页再回来还是刚才那样；要去里面的一句时先把那一节打开。
+// 各节先收着的一页（开头写了结论的、行太多的），下面哪几节展开着：点进别的页再回来还是刚才那样；要去里面的一句时先把那一节打开。
 import { useMemo, useState } from 'react';
 import { saidIn, type Section, type TopicPlan } from '../plan';
 import type { Head } from '../outline';
@@ -34,7 +34,7 @@ export function useFolds(topic: string, plan: TopicPlan, heads: readonly Head[],
     kept.set(topic, next);
     set({ opened: next, still });
   };
-  const on = plan.verdict !== null && !off;
+  const on = plan.folded && !off;
   const folds = useMemo(() => {
     if (!on) return null;
     // 常见误解、待补充排在上面，不收
@@ -48,11 +48,13 @@ export function useFolds(topic: string, plan: TopicPlan, heads: readonly Head[],
       onAll: () => open(all ? new Set() : new Set(rows)),
     };
   }, [on, plan, heads, opened, still]);
+  /** 展开一节，马上要滑过去看它 */
+  const unfold = (id: string) => void (opened.has(id) || open(new Set([...opened, id]), true));
   /** 展开这一句在的那一节；点的就是开头那几条里的（spot），已经在眼前，下面的不动 */
   const reveal = (claim: string, spot: string | null = null) => {
     if (spot && plan.sections.some((one) => onTop(one) && one.parts.some((part) => spot.startsWith(`${part.id}.`)))) return;
     const home = homeOf(plan, claim);
-    if (home && !opened.has(home)) open(new Set([...opened, home]), true);
+    if (home) unfold(home);
   };
-  return { folds, reveal };
+  return { folds, reveal, unfold };
 }

@@ -32,11 +32,11 @@ window.__verdict = (() => {
   const headed = (at) => q(`${at} header`)?.textContent.replace('综合', '综合 ');
   /** 旁边列的：由几句得来，那几句各是什么 */
   const panel = () => [headed('.tp-proof'), ...all('.tp-basis button > span:last-child > span').map((one) => one.textContent)].join('｜');
-  /** 几句下面的小灰字：一个人一截，每截在一行里；有没写日子的 */
+  /** 几句下面的小灰字：一个人一截，每截在一行里；原文没写日子的写着哪天存的 */
   const people = () => {
     const each = all('.tp-basis .tp-who'), said = each.map((one) => one.textContent.replace('，', ''));
     if (each.some((one) => one.getClientRects().length > 1 || one.scrollWidth > one.clientWidth + 1)) return '有个人拆成了两行，或者截断了';
-    return (said.some((one) => / · \d+月\d+日$/.test(one)) && said.some((one) => !one.includes('·'))) || said.join('；');
+    return (said.some((one) => / · \d+月\d+日$/.test(one)) && said.some((one) => / · 存于 \d+月\d+日$/.test(one))) || said.join('；');
   };
   const picked = () => all('.tp-choices > li[data-on] .tp-held').map(bare).join('、') || '一条都没亮';
   const proof = () => [q('.tp-proof .tp-why')?.textContent, q('.tp-proof header b')?.textContent, picked()].join('｜');

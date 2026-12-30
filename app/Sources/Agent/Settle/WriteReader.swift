@@ -210,14 +210,18 @@ struct WriteReader {
         return ([name, short] + words).map(SettleText.letters).filter { $0.count > 1 && $0.contains(where: \.isLetter) }
     }
 
-    /// 说话的样子
     private func wording(_ text: String) -> [String] {
+        let people = Set(question.page.facets.flatMap(\.claims).flatMap(\.sources).flatMap { [$0.from.author, $0.from.who ?? ""] })
+        return Self.wording(text, question.numbers, question.evidence, people: people)
+    }
+
+    /// 说话的样子。people 是材料里的几个人：名字里带着「我」「他」的不算
+    static func wording(_ text: String, _ numbers: SettleNumbers, _ evidence: String, people: Set<String>) -> [String] {
         var said = text.split(separator: "\n").filter { !$0.drop(while: \.isWhitespace).hasPrefix(">") }.joined(separator: "\n")
         var found: [String] = []
-        if question.numbers.spoken(said, source: question.evidence) != said { found.append("把 S12、F2 这种号写进了句子里，读的人看不懂") }
+        if numbers.spoken(said, source: evidence) != said { found.append("把 S12、F2 这种号写进了句子里，读的人看不懂") }
         // 引号里教人照着念的「我」照留
         said = said.replacing(/「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|"[^"\n]*"|`[^`\n]*`/, with: "")
-        let people = Set(question.page.facets.flatMap(\.claims).flatMap(\.sources).flatMap { [$0.from.author, $0.from.who ?? ""] })
         for name in people where !name.isEmpty { said = said.replacingOccurrences(of: name, with: "") }
         let words = said.replacing(/其他|吉他|他人|自我/, with: "")
             .matches(of: /[他她]们?|我们?|收藏里|文章(?:里|中)?(?:介绍|提到|讲)|总之|综上|已证实|单一来源/).map { String($0.output) }
@@ -272,7 +276,7 @@ struct WriteReader {
     private static func isLong(_ size: Int, _ most: Int) -> Bool { size * 10 > most * 11 }
 
     /// 只留给人读的字：记号、代码块去掉
-    private static func plain(_ text: String) -> String {
+    static func plain(_ text: String) -> String {
         SettleText.fenced(text).filter { !$0.inside }.map { String($0.line) }.joined(separator: "\n").replacing(/\[\^[^\]\s]+\]/, with: "")
     }
 }

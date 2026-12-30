@@ -215,10 +215,13 @@ extension KnowledgeTurn {
         }
     }
 
-    /// 写着写进正文了，可那一页哪一段都没引它的，重新轮到写
+    /// 写着写进正文了，可那一页哪一段都没引它的，重新轮到写。那一节没有写成正文、一行一件事摆着的，它自己就是一行，不用
     func reconsider(ifUncited claim: String) throws {
         guard let row = try row(.claims, claim), row["gone_at"] ?? .null == .null else { return }
         for place in try places(of: claim) where place.row["unused"] == .text("") {
+            guard try !database.rows("""
+                SELECT 1 FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL AND json_extract(mine, '$.text') IS NULL LIMIT 1
+                """, [.text(place.facet)]).isEmpty else { continue }
             if try !isCited(claim, onPageOf: place.facet) { try update(.places, place.id, ["unused": .null]) }
         }
     }

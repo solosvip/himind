@@ -4,7 +4,7 @@ import Foundation
 // 记着没成时它是什么样（那一行的 updated_at）：后来又变过的等于没记，照新的样子重新来。
 struct SettleStuck {
     struct Row: Equatable, Sendable {
-        /// 条目 e…、主题 n…、收藏 i…（item 加它在资料库里的编号）
+        /// 条目 e…、主题 n…、等着改整句的说法 s…、收藏 i…（item 加它在资料库里的编号）
         var what: String
         /// 没成时那一行是什么时候改的
         var seen: String
@@ -64,6 +64,7 @@ struct SettleStuck {
         try database.execute("""
             DELETE FROM kb_stuck WHERE NOT EXISTS (SELECT 1 FROM kb_entries WHERE id = what AND updated_at = seen)
               AND NOT EXISTS (SELECT 1 FROM kb_nodes WHERE id = what AND updated_at = seen)
+              AND NOT EXISTS (SELECT 1 FROM kb_claims WHERE id = what AND updated_at = seen)
               AND NOT (what LIKE '\(Self.item)%' AND EXISTS (SELECT 1 FROM items WHERE id = CAST(substr(what, 2) AS INTEGER) AND updated_at = seen))
             """)
     }

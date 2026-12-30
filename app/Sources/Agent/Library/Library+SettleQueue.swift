@@ -55,10 +55,14 @@ extension Library {
     /// 是哪条收藏；条目、主题是 nil
     private func studied(_ what: String) -> Int64? { what.hasPrefix(SettleStuck.item) ? Int64(what.dropFirst()) : nil }
 
-    /// 条目、主题、收藏是什么时候改的；没了是 nil
+    /// 条目、主题、说法、收藏是什么时候改的；没了是 nil
     private func settleSeen(_ what: String) throws -> String? {
         if let item = studied(what) { return try knowledge.database.rows("SELECT updated_at FROM items WHERE id = ?", [.integer(item)]).first?[0].text }
-        let table = KnowledgeID.kind(of: what) == .entry ? "kb_entries" : "kb_nodes"
+        let table = switch KnowledgeID.kind(of: what) {
+        case .entry: "kb_entries"
+        case .claim: "kb_claims"
+        default: "kb_nodes"
+        }
         return try knowledge.database.rows("SELECT updated_at FROM \(table) WHERE id = ?", [.text(what)]).first?[0].text
     }
 

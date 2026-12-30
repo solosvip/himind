@@ -51,6 +51,7 @@ final class KnowledgeEditing {
         case .hide: try hide(change)
         case .place: return try place(change)
         case .accept: return try accept(change)
+        case .layout: try layOut(change)
         case .undo: break
         }
         return nil
@@ -63,6 +64,7 @@ final class KnowledgeEditing {
         if id == DirectionFiles.words { return try editWords(field, change) }
         switch KnowledgeID.kind(of: id) {
         case .node?, .facet?: try editNode(id, field, try written(change, empty: field != "name"))
+        case .claim? where field == "short": try editRow(id, change, try written(change))
         case .claim?: try editClaim(id, field, try written(change))
         case .paragraph?: try editParagraph(id, field, try written(change))
         case .entry?: try editEntry(id, field, try written(change, empty: field != "title"))
@@ -100,7 +102,9 @@ final class KnowledgeEditing {
         guard old != text else { return }
         let said: String
         switch field {
-        case "text": said = "修改一条说法"
+        case "text":
+            said = "修改一条说法"
+            try unword(id)
         case "kind":
             guard Knowledge.Kind(rawValue: text) != nil else { throw Rejection(status: 400, message: "没有「\(text)」这个类别") }
             said = "\(KnowledgeTurn.brief(KnowledgeTurn.shown(there.row)))归类为「\(text)」"
@@ -110,7 +114,7 @@ final class KnowledgeEditing {
         default: throw Rejection(status: 400, message: "说法没有「\(field)」这一栏")
         }
         try turn.own(.claims, id, field, text, written: there.row[field]?.text)
-        try turn.update(.claims, id, ["updated_at": .text(turn.stamp)])
+        try field == "kind" ? touch(id) : settled(id)
         try turn.stale(citing: id)
         if field != "kind" { try turn.reconsider(id) }
         for place in try turn.places(of: id) {
@@ -218,6 +222,7 @@ final class KnowledgeEditing {
         let written = key == field ? row[field]?.text : KnowledgeStore.read([Knowledge.Field].self, row["fields"])?.first { $0.name == field }?.text
         guard let written, !written.isEmpty else { throw Self.neverWritten }
         try turn.disown(table, id, key)
+        if table == .claims, key == "text" { try unword(id) }
         switch table {
         case .entries:
             try turn.update(.entries, id, ["updated_at": .text(turn.stamp)])
