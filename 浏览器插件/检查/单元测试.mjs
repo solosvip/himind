@@ -6,7 +6,7 @@ import * as fake from "./仿推特数据.mjs";
 import { load, plain, read } from "./vm装载.mjs";
 import { collects, flowHarness, ok, prepareOk } from "./保存流程替身.mjs";
 
-// 每条断言后面的话说明它防的是什么问题。插件脚本按 manifest 的分组装进隔离的 vm 里跑（vm装载.mjs）；公众号的在 公众号单元测试.mjs。
+// 每条断言后面的话说明它防的是什么问题。插件脚本按 manifest 的分组装进隔离的 vm 里跑（vm装载.mjs）；公众号的在 公众号单元测试.mjs，himind 连不上时的在 连不上单元测试.mjs。
 
 const ids = (list) => plain(list).map((item) => item.rest_id);
 const extractor = () => load(["平台/推特/换成旧结构.js", "平台/推特/抽取响应.js"]).HimindXExtract;
@@ -330,60 +330,6 @@ test("保存流程：要等一会儿才准备好的（YouTube 等播放器要字
   await second;
   assert.equal(bad.dataset.state, "default", "防：没准备好的一直转圈");
   assert.deepEqual(toasts.at(-1), ["这个视频现在放不了，存不了", "notLoaded"]);
-});
-
-test("保存流程：himind 没开时提示带「打开 himind」；点了打开 himind，等它起来自动再存一次（待定 33）", async () => {
-  let online = false;
-  const reply = (message) => {
-    if (!online) return { kind: "connection" };
-    return message.type === "himind:collect" ? ok("accepted") : ok("ok");
-  };
-  const { flowApi, toasts, actions, opened, sent } = flowHarness({ reply });
-  const flow = flowApi.create({ source: "x", keyOf: String, prepare: prepareOk, reconnect: { every: 5, within: 2000 } });
-  const button = flow.makeButton("100");
-  await button.activate();
-  assert.equal(button.dataset.state, "failed");
-  const open = actions.at(-1);
-  assert.equal(open?.label, "打开 himind", "防止 himind 没开时只说连不上，用户不知道怎么办");
-  const retrying = open.run();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.deepEqual(plain(opened), ["himind://open"], "防止点了「打开 himind」没去打开");
-  assert.deepEqual(toasts.at(-1), ["正在打开 himind", "waiting"], "防止点了以后没动静，用户以为没点上");
-  assert.equal(button.dataset.state, "loading", "防止等 himind 起来时按钮还是红的");
-  const before = collects(sent).length;
-  online = true;
-  await retrying;
-  assert.equal(collects(sent).length, before + 1, "防止 himind 起来了还要用户再点一次保存");
-  assert.equal(button.dataset.state, "saved");
-  assert.deepEqual(toasts.at(-1), ["已保存 100", "success"]);
-});
-
-test("保存流程：点了「打开 himind」等不到它起来：停下来再说一回，还能再点", async () => {
-  const { flowApi, toasts, actions, opened, sent } = flowHarness({ reply: () => ({ kind: "connection" }) });
-  // 等 300 毫秒、每 1 毫秒问一次：只要问过不止一两回。原来只等 30 毫秒，CI 里几路同时跑、机器满时定时器慢，
-  // 30 毫秒里只来得及问一两回（2026-12-02 #282 撞到）
-  const flow = flowApi.create({ source: "x", keyOf: String, prepare: prepareOk, reconnect: { every: 1, within: 300 } });
-  const button = flow.makeButton("100");
-  await button.activate();
-  await actions.at(-1).run();
-  assert.equal(sent.filter((message) => message.type === "himind:collected" && message.payload.ids.includes("100")).length >= 3, true);
-  assert.deepEqual(toasts.at(-1), ["仍无法连接 himind", "failure"], "防止一直转圈、一直等");
-  assert.equal(button.dataset.state, "failed");
-  assert.equal(actions.at(-1)?.label, "打开 himind", "防止等不到以后就没法再试");
-  assert.equal(opened.length, 1);
-});
-
-test("保存流程：himind 卡住时每回要等一会儿才说没连上：照样按时间停，不按问了几回", async () => {
-  const slow = () => new Promise((resolve) => setTimeout(() => resolve({ kind: "connection" }), 40));
-  const { flowApi, toasts, actions, sent } = flowHarness({ reply: (message) => (message.type === "himind:collected" ? slow() : { kind: "connection" }) });
-  const flow = flowApi.create({ source: "x", keyOf: String, prepare: prepareOk, reconnect: { every: 1, within: 60 } });
-  const button = flow.makeButton("100");
-  await button.activate();
-  const started = Date.now();
-  await actions.at(-1).run();
-  assert.ok(Date.now() - started < 300, "防止后台卡住时一回回等下去，「正在打开」一挂好几分钟");
-  assert.ok(sent.filter((message) => message.type === "himind:collected" && message.payload.ids.includes("100")).length <= 4);
-  assert.deepEqual(toasts.at(-1), ["仍无法连接 himind", "failure"]);
 });
 
 test("保存流程：按钮出现后批量问 himind 哪些存过；别的标签页存好也变蓝", async () => {

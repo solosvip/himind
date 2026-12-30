@@ -10,6 +10,7 @@ export function flowHarness({ reply, runtimeId = "extension", session = new Map(
   const sent = [];
   const buttons = [];
   const channels = [];
+  const backs = [];
   const FakeButton = {
     create(id, { onActivate }) {
       const button = { dataset: { himindId: id }, activate: () => onActivate(button) };
@@ -42,11 +43,18 @@ export function flowHarness({ reply, runtimeId = "extension", session = new Map(
       },
     },
   };
+  // 几秒以后才再问的（himind 没连上）：不为它吊着，小测试查完就能走
+  const later = (run, ms) => {
+    const timer = setTimeout(run, ms);
+    if (ms > 1000) timer.unref();
+    return timer;
+  };
   const context = load(["通用/协议.js", "通用/保存流程.js"], {
     chrome,
-    window: { setTimeout, clearTimeout },
+    window: { setTimeout: later, clearTimeout },
     document: {
-      addEventListener() {},
+      visibilityState: "visible",
+      addEventListener: (name, run) => name === "visibilitychange" && backs.push(run),
       createElement: () => ({ href: "", click() { opened.push(this.href); } }),
     },
     // 这个标签页的 sessionStorage（自动保存记「这一篇存过了」）：同一个 Map 传给两回，就是同一个标签页刷新了
@@ -60,7 +68,9 @@ export function flowHarness({ reply, runtimeId = "extension", session = new Map(
       },
     },
   });
-  return { flowApi: context.HimindSaveFlow, toasts, actions, opened, sent, channels };
+  /** 切走又回到这个标签页 */
+  const back = () => backs.forEach((run) => run());
+  return { flowApi: context.HimindSaveFlow, toasts, actions, opened, sent, channels, back };
 }
 
 export const ok = (status) => ({ kind: "ok", data: { status, collected_ids: [] } });
@@ -71,4 +81,12 @@ export const prepareOk = (id, action) => ({
   payload: { version: 2, source: "x", action, root: { kind: "tweet", id, url: "" }, raw: { conversation_id: id, tweets: [{ rest_id: id }] } },
   savedText: `已保存 ${id}`,
 });
+/** 等到 done() 是真的；等满 5 秒算没过 */
+export async function until(done) {
+  for (let turn = 0; turn < 500; turn += 1) {
+    if (done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`等了 5 秒没等到：${done}`);
+}
 export const collects = (sent) => sent.filter((message) => message.type === "himind:collect");
