@@ -98,12 +98,14 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
 const BRIEF = 14;
 
 /** 答完了、停下了、没答成，框收着时那一行写什么 */
-export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo' | 'edit'>>): string {
+export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo' | 'edit' | 'notes'>>): string {
   if (line.undo === 'done') return '已撤销修改';
   // 做到一半的：改好的还在，撤不撤他自己定
   const half = line.edit?.done ? `，已改好 ${line.edit.done} 处` : '', problem = line.problem ?? '未能回答';
   if (line.state === 'failed') return half ? problem.replace(/。$/, '') + half : problem;
   if (line.state === 'stopped') return `已停止${half}`;
   const said = plainAnswer(line);
+  // 新建的那一类空了跟着撤，也算改了一处
+  if (line.edit?.done && line.notes) return `照标注改好了 ${Math.min(line.notes.length, line.edit.done)} 处`;
   return line.edit?.done && said.length > BRIEF ? `改好了 ${line.edit.done} 处` : said;
 }

@@ -12,6 +12,8 @@ export type Other = 'ask' | 'list';
 export interface WaysInput extends EnterInput {
   /** 展开着说过的话，或者拿着选中的一段字 */
   talking: boolean;
+  /** 带着写好的标注：一个字不写也交得出去，写了的也不拿去搜 */
+  noted: boolean;
 }
 
 const empty = ({ items, topics, claims, entries, prompts, failed }: Found) =>
@@ -20,8 +22,9 @@ const empty = ({ items, topics, claims, entries, prompts, failed }: Found) =>
 /** 在指定的地方搜：放了来源、分类、作者、收藏时间里的哪一样 */
 export const narrowedTo = ({ source, category, author, time }: EnterInput['query']) => [source, category, author, time].some((one) => one !== null);
 
-export function waysOf({ talking, ...input }: WaysInput): { enter: Does; other: Other | null } {
+export function waysOf({ talking, noted, ...input }: WaysInput): { enter: Does; other: Other | null } {
   const { q, query, picking, on, found } = input;
+  if (noted) return { enter: 'ask', other: null };
   if (talking) return q ? { enter: 'ask', other: 'list' } : { enter: 'none', other: null };
   if (picking) return { enter: enterDoes(input), other: null };
   const search = { enter: enterDoes(input), other: q ? ('ask' as const) : null };

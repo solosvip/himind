@@ -23,13 +23,25 @@ public enum AssistantAPI {
 
     public static let noModelStatus = 428
     public static let noModel = "未选择模型，请在设置的「AI 功能」中为「助手」选择"
-    /// 一句话最多几个字
-    public static let longest = 20_000
+    /// 一句话最多几个字；一回最多带几处标注，一处最多几个字
+    public static let longest = 20_000, mostNotes = 50, longestNote = 500
 
     public struct Saying: Codable, Sendable, Equatable {
+        /// 带着标注的可以是空的
         public var text: String
         public var place: Place?
-        public init(text: String, place: Place? = nil) { (self.text, self.place) = (text, place) }
+        /// 指着同一批改动里的几处，各写了一句，照着重做
+        public var notes: [Note]?
+        public init(text: String, place: Place? = nil, notes: [Note]? = nil) { (self.text, self.place, self.notes) = (text, place, notes) }
+    }
+
+    /// 一处标注：row 是一批改动里哪一处（EditAPI.Row），text 是他写的
+    public struct Note: Codable, Sendable, Equatable {
+        public var row: Int64
+        /// 那一处说的是哪条收藏、哪个分类；窗口发过来的不用写
+        public var title: String?
+        public var text: String
+        public init(row: Int64, title: String? = nil, text: String) { (self.row, self.title, self.text) = (row, title, text) }
     }
 
     /// 说的时候窗口里开着什么：他说的「这条」「这几条」「这句」照它认。没有的不写
@@ -102,6 +114,8 @@ public enum AssistantAPI {
         public var problem: String?
         /// 说的时候选中的那段字
         public var quote: String?
+        /// 带着的几处标注
+        public var notes: [Note]?
         /// 正在做哪一步；正在写、答完了不写
         public var doing: Doing?
         public var refs: [Ref]
@@ -111,10 +125,10 @@ public enum AssistantAPI {
         public var edit: EditAPI.Summary?
 
         public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, quote: String? = nil,
-                    doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil, edit: EditAPI.Summary? = nil) {
+                    notes: [Note]? = nil, doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil, edit: EditAPI.Summary? = nil) {
             (self.id, self.said, self.askedAt, self.state) = (id, said, askedAt, state)
             (self.answer, self.problem, self.quote, self.doing, self.refs, self.undo) = (answer, problem, quote, doing, refs, undo)
-            self.edit = edit
+            (self.notes, self.edit) = (notes, edit)
         }
     }
 

@@ -4,6 +4,7 @@
 import type { EditBatch, EditDone, Item, Result, WindowShell } from '../../bridge';
 import { createFeedCore, type ItemsFeed } from '../../item-list';
 import { createStore, showToast } from '../../parts';
+import { keepNote, settleNotes } from './notes';
 import type { Tab } from './readEdits';
 
 export interface EditView {
@@ -26,6 +27,8 @@ export interface EditFeed extends ItemsFeed {
   readonly view: ReturnType<typeof createStore<EditView>>;
   /** 正看着它归的；归完了离开过，就不算了 */
   live(): boolean;
+  /** 刚照标注改好的几处：页面滚过去、亮一下，看过就清掉 */
+  readonly met: ReturnType<typeof createStore<readonly number[]>>;
   /** 把一条滚进眼里：页面摆好以后给 */
   reveal: ((id: number) => void) | null;
 }
@@ -47,7 +50,7 @@ const MOST = 3000;
 
 export function createEditFeed(shell: FeedShell, id: number): EditFeed {
   let batch: EditBatch | null = null, asking = false, again = false, whole = false, watching = false, live = false, off: (() => void) | undefined;
-  const known = new Map<number, Item>();
+  const known = new Map<number, Item>(), met = createStore<readonly number[]>([]);
   const core = createFeedCore(shell as WindowShell, { items: [], start: 0, total: 0, counted: true, status: 'loading', held: null }, {
     all: () => void ask(true),
     ids: (ids) => void refresh(ids),
@@ -93,6 +96,8 @@ export function createEditFeed(shell: FeedShell, id: number): EditFeed {
     whole = false;
     if (missing.length) await look(missing);
     show(now);
+    const done = settleNotes(now);
+    if (done.length) met.set(done);
   }
 
   function show(now: EditBatch) {
@@ -120,6 +125,7 @@ export function createEditFeed(shell: FeedShell, id: number): EditFeed {
     pick: (row, category) => turn(shell.edits.pick(row, category), '放进分类'),
     view: createStore<EditView>({ tab: 'fit', open: new Set() }),
     live: () => live,
+    met,
     reveal: null,
     ...core.shared,
     start() {
@@ -130,6 +136,8 @@ export function createEditFeed(shell: FeedShell, id: number): EditFeed {
     },
     stop() {
       watching = false;
+      keepNote();
+      met.set([]);
       // 归完了、人也离开了：再来照侧栏的先后排
       live = batch?.state === 'running';
       off?.();

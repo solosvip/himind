@@ -22,9 +22,10 @@
 
 /* 每一行：左边点开这条收藏，右边撤销；平时淡一点，指着才深 */
 .ed-item, .ed-own > li { transition: background-color var(--dur-fast); }
-.ed-turn-room { flex: none; width: var(--h-tag); }
-.ed-turn { opacity: .72; transition: opacity var(--dur-fast), background-color var(--dur-fast), color var(--dur-fast); }
-:is(.ed-item, .ed-row, .item-row):is(:hover, :focus-within) .ed-turn, [data-off] .ed-turn { opacity: 1; }
+.ed-acts { display: flex; flex: none; gap: var(--sp-2); }
+.ed-acts > i { width: var(--h-tag); }
+.ed-acts > .row-button { opacity: .72; transition: opacity var(--dur-fast), background-color var(--dur-fast), color var(--dur-fast); }
+:is(.ed-item, .ed-row, .item-row, .ed-made > header):is(:hover, :focus-within) .ed-acts > .row-button, [data-off] .ed-acts > .row-button { opacity: 1; }
 .ed-item :is(b, small, .avatar, .ed-shot, .ed-way), .ed-own b, .ed-did-one { transition: opacity var(--dur-fast); }
 .ed-item[data-off] :is(b, small, .avatar, .ed-shot, .ed-way), .ed-own > [data-off] b, .ed-did-one[data-off] { opacity: var(--edit-off); }
 .ed-open {
@@ -33,6 +34,37 @@
 }
 .ed-open > .avatar[data-size] { --avatar-size: var(--edit-face); }
 .ed-item :is(b, small), .ed-own b { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 一处下面的标注：在写的是白底一格，写好的蓝底，照着改好的只剩灰字。号是一颗小圆，和聊天里列着的一样 */
+.ed-note {
+  display: flex; align-items: flex-start; gap: var(--sp-8); box-sizing: border-box; min-height: var(--h-control-in);
+  margin: var(--sp-2) 0 var(--sp-6) calc(var(--edit-face) + var(--sp-8)); padding: 0 var(--sp-4) 0 var(--sp-8); border-radius: var(--r-side);
+  background: var(--c-accent-soft); font: var(--type-ui); color: var(--c-edit-new); animation: ed-in var(--dur-control) var(--ease-out) backwards;
+}
+.ed-note > b {
+  display: grid; flex: none; place-items: center; width: var(--ask-cite); height: var(--ask-cite);
+  margin-top: calc((var(--h-control-in) - var(--ask-cite)) / 2); border-radius: var(--r-full);
+  background: var(--c-accent); font: var(--type-micro-strong); font-variant-numeric: tabular-nums; color: var(--c-on-accent);
+}
+.ed-note-text {
+  flex: 1; min-width: 0; padding: var(--sp-6) 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere;
+}
+button.ed-note-text { border-radius: var(--r-xs); cursor: text; }
+.ed-note > .row-button { margin-top: calc((var(--h-control-in) - var(--h-tag)) / 2); color: inherit; }
+.ed-note > .keycap { flex: none; align-self: center; }
+.ed-note[data-writing] { padding-right: var(--sp-8); background: var(--c-block); box-shadow: 0 0 0 1px var(--c-accent); }
+.ed-note input {
+  flex: 1; min-width: 0; height: var(--h-control-in); padding: 0; border: 0; outline: none; background: none; font: inherit; color: var(--c-text);
+}
+.ed-note input::placeholder { color: var(--c-text-2); }
+.ed-note[data-done] { background: none; color: var(--c-text-2); }
+.ed-note[data-done] > b { background: var(--c-fill-press); color: inherit; }
+.ed-card > .ed-note { margin: var(--sp-4) 0 0; }
+.ed-foot > .ed-note { margin: var(--sp-8) 0 0; }
+
+/* 刚照标注改好的亮一下 */
+[data-edit-lit] { animation: ed-lit var(--dur-lit) ease-out; }
+@keyframes ed-lit { from, 40% { background-color: var(--c-accent-soft); } }
 
 /* 归好的：一类一组 */
 .ed-group { margin-top: var(--sp-20); }
@@ -62,7 +94,10 @@
 /* 新建的：一面图墙 */
 .ed-made { margin-top: var(--sp-16); }
 .ed-made + .ed-made { margin-top: var(--sp-32); }
-.ed-made > header { display: flex; align-items: center; gap: var(--sp-12); }
+.ed-made > header { display: flex; align-items: center; gap: var(--sp-12); border-radius: var(--r-block); }
+.ed-made > header > div { flex: 1; min-width: 0; }
+.ed-made > header > .ed-acts { margin-right: calc(-1 * var(--sp-6)); }
+.ed-made > .ed-note { margin: var(--sp-8) 0 0; }
 .ed-made-icon {
   display: grid; flex: none; place-items: center; width: var(--edit-badge); height: var(--edit-badge); border-radius: var(--r-float);
   background: var(--c-accent-soft); color: var(--c-accent);
@@ -92,7 +127,7 @@
   position: relative; display: flex; align-items: center; gap: var(--sp-12); min-height: var(--edit-line); margin: 0 calc(-1 * var(--sp-12));
   padding: 0 var(--sp-6) 0 var(--sp-12); border-radius: var(--r-side);
 }
-.ed-line + .ed-line::before {
+.ed-line + .ed-line::before, .ed-note + .ed-line::before {
   content: ''; position: absolute; inset: 0 var(--sp-12) auto calc(var(--sp-12) + var(--edit-face) + var(--sp-8)); height: var(--line-box);
   box-shadow: var(--sh-line-top); pointer-events: none;
 }
@@ -112,7 +147,8 @@
 @container edits (max-width: 459px) {
   .ed-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ed-line { flex-wrap: wrap; gap: 0 var(--sp-8); padding-bottom: var(--sp-8); }
-  .ed-line .ed-open { flex: 1 0 calc(100% - var(--h-tag) - var(--sp-8)); max-width: calc(100% - var(--h-tag) - var(--sp-8)); padding-bottom: var(--sp-6); }
+  .ed-line { --ed-acts-w: calc(var(--h-tag) * 2 + var(--sp-2) + var(--sp-8)); }
+  .ed-line .ed-open { flex: 1 0 calc(100% - var(--ed-acts-w)); max-width: calc(100% - var(--ed-acts-w)); padding-bottom: var(--sp-6); }
   .ed-line > :is(.ed-way, .ed-picks) { order: 1; flex: 0 0 100%; max-width: 100%; padding-left: calc(var(--edit-face) + var(--sp-8)); box-sizing: border-box; }
   .ed-ask .ed-open { flex-basis: 100%; max-width: 100%; }
 }
@@ -135,11 +171,12 @@
 .ed > .ed-head { padding: 0; }
 .ed-own { margin-top: var(--sp-6); }
 .ed-own > li > .icon { flex: none; color: var(--c-icon); }
-.ed-did { display: flex; flex: 1; align-items: center; gap: var(--sp-6); min-width: 0; font: var(--type-caption); color: var(--c-text-2); }
+.ed-foot { flex: 1; min-width: 0; }
+.ed-did { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; font: var(--type-caption); color: var(--c-text-2); }
 .ed-did-one { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; white-space: nowrap; }
-.ed-did > .ed-turn { margin: 0 calc(-1 * var(--sp-6)) 0 auto; }
-.ed-did .tag[data-new] { flex: 0 1 auto; background: var(--c-accent-soft); color: var(--c-edit-new); }
-.ed-did .tag[data-new] > .icon, .ed-did .tag[data-new] .ed-up { color: inherit; }
+.ed-did > .ed-acts { margin: 0 calc(-1 * var(--sp-6)) 0 auto; }
+:is(.ed-did, .ed-open) .tag[data-new] { flex: 0 1 auto; background: var(--c-accent-soft); color: var(--c-edit-new); }
+:is(.ed-did, .ed-open) .tag[data-new] :is(.icon, .ed-up) { color: inherit; }
 
 /* 右边：每类几条 */
 .ed-big { display: flex; align-items: baseline; gap: var(--sp-12); margin: 0 0 var(--sp-24); font: var(--type-body); color: var(--c-text); }

@@ -119,13 +119,21 @@ struct AssistantDesk {
     }
 
     /// 说一句，不等它答
-    func begin(_ text: String, _ place: [String: JSONValue]? = nil) async throws -> API.Line {
-        try Self.read(try await post(API.say, ["text": .string(text)].merging(place.map { ["place": .object($0)] } ?? [:]) { a, _ in a }))
+    func begin(_ text: String, _ place: [String: JSONValue]? = nil, notes: [(Int64, String)] = []) async throws -> API.Line {
+        try Self.read(try await sent(text, place, notes: notes))
+    }
+
+    /// notes 是指着的几处各写的一句
+    func sent(_ text: String, _ place: [String: JSONValue]? = nil, notes: [(Int64, String)]) async throws -> TestAgent.Reply {
+        var body: [String: JSONValue] = ["text": .string(text)]
+        body["place"] = place.map { .object($0) }
+        if !notes.isEmpty { body["notes"] = .array(notes.map { .object(["row": .int($0.0), "text": .string($0.1)]) }) }
+        return try await post(API.say, body)
     }
 
     /// 说一句，等它答完、该压的也压完
-    @discardableResult func say(_ text: String, _ place: [String: JSONValue]? = nil) async throws -> API.Line {
-        let line = try await begin(text, place)
+    @discardableResult func say(_ text: String, _ place: [String: JSONValue]? = nil, notes: [(Int64, String)] = []) async throws -> API.Line {
+        let line = try await begin(text, place, notes: notes)
         await agent.agent.assistant.idle()
         return try await self.line(line.id)
     }

@@ -90,7 +90,8 @@ actor Assistant {
             guard let asker = try await models.asker(for: .assistant) else {
                 throw Rejection(status: AssistantAPI.noModelStatus, message: AssistantAPI.noModel)
             }
-            let chosen = try await library.chosenModel(for: .assistant), line = try await library.hearAssistant(saying.text, saying.place), draft = Draft()
+            let chosen = try await library.chosenModel(for: .assistant), draft = Draft()
+            let line = try await library.hearAssistant(saying.text, saying.place, notes: saying.notes ?? [])
             answering = Answering(line: line.id, draft: draft, task: Task { await self.answer(line, asker, chosen, draft) })
             return try await shown(line)
         } catch {
@@ -144,7 +145,8 @@ actor Assistant {
     /// 正在答的带上写到哪了；记着「正在答」、其实没人在答的，是上回答到一半关了
     private func shown(_ line: AssistantRecords.Line) async throws -> AssistantAPI.Line {
         var shown = AssistantAPI.Line(id: line.id, said: line.said, askedAt: line.askedAt, state: line.state, answer: line.answer, problem: line.problem,
-                                      quote: PickedWords.read(in: line.place))
+                                      quote: PickedWords.read(in: line.place),
+                                      notes: line.notes.isEmpty ? nil : line.notes.map { .init(row: $0.row, title: $0.title, text: $0.text) })
         if line.state == .running {
             if let answering, answering.line == line.id {
                 (shown.answer, shown.doing) = (answering.draft.shown, answering.draft.doing)
@@ -186,8 +188,8 @@ actor Assistant {
 
     /// 问一回；它回的是单子就照着做，把结果交回去再问，直到它答话
     private func reply(to line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?], _ draft: Draft) async -> Result<String, AIClient.Failure> {
-        draft.begin(.init(kind: .search, what: String(line.said.prefix(80))))
-        let found = await hands.look(for: line.said, most: limits.first)
+        draft.begin(line.notes.isEmpty ? .init(kind: .search, what: String(line.said.prefix(80))) : .init(kind: .change))
+        let found = await hands.look(for: line, most: limits.first), by = Library.EditBy(line, asker.name)
         var turn = Turn(line: line, chosen: chosen, said: AssistantScript.said(line, library.timeZone), found), broken = 0
         // left：这一回以后还能再问几回
         for left in (0..<limits.rounds).reversed() {
@@ -210,6 +212,7 @@ actor Assistant {
                 case .said(let result): return result
                 case .unfit(let why): turn.next(said, why + "。" + Self.left(left))
                 }
+            case .sort where by.only: turn.next(said, "他标注了几处，只改那几处，别整理一遍。" + Self.left(left))
             case .sort(let one):
                 switch await sort(one, for: line, asker, draft) {
                 case .said(let result): return result
@@ -217,8 +220,12 @@ actor Assistant {
                 }
             case .order where left == 0: break
             case .order(let steps):
-                let done = await hands.run(steps, by: .init(line: line.id, model: asker.name)) { draft.begin($0) }
-                turn.next(said, done.text + "\n\n" + Self.left(left), did: done.did)
+                let done = await hands.run(steps, by: by) { draft.begin($0) }, noted = await noted(line)
+                if by.only, let told = noted.done {
+                    await leave()  // 这一句是 himind 说的，会话里没有
+                    return .success(told)
+                }
+                turn.next(said, [done.text, noted.left, Self.left(left)].compactMap(\.self).joined(separator: "\n\n"), did: done.did)
             case .broken(let why):
                 broken += 1
                 guard broken < 2 else { return .failure(.init(message: "模型的回复格式有误，已停止。请换一种说法，或换一个模型再试")) }
@@ -226,6 +233,13 @@ actor Assistant {
             }
         }
         return .failure(.init(message: "连续查找 \(limits.rounds) 次仍没有得出答案，已停止。请把问题说得更具体一些，再试一次"))
+    }
+
+    /// 照标注改到哪了：都改好了的回聊天里答的那句，还有没改的说是哪几处
+    private func noted(_ line: AssistantRecords.Line) async -> (done: String?, left: String?) {
+        guard !line.notes.isEmpty, let unmet = try? await library.unmet(line.notes, by: line.id) else { return (nil, nil) }
+        guard unmet.isEmpty else { return (nil, "他标注的还有 \(unmet.count) 处没有改：\n" + unmet.map { "- \($0.spot)。他写：「\($0.text)」" }.joined(separator: "\n")) }
+        return (try? await library.redone(line.notes, by: line.id), nil)
     }
 
     private static func left(_ count: Int) -> String {

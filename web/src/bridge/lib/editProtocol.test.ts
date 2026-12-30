@@ -18,7 +18,8 @@ describe('助手改过的', () => {
     expect([batch.total, batch.seen, batch.unsorted, batch.problem, batch.counts.get(3), kept]).toEqual([30, 24, 26, '余额不足', 12, [83]]);
     expect(filed).toMatchObject({ state: 'undone', item: 7, to: [{ id: 3, name: '折纸', up: '手工' }], mine: false, why: '讲的是怎么折' });
     expect(made).toMatchObject({ kind: 'made', item: null, place: { id: 9, name: '造船', up: null } });
-    expect(moved).toMatchObject({ from: [{ id: null, name: '旧名字', up: null }], mine: true, why: null });
+    expect(moved).toMatchObject({ from: [{ id: null, name: '旧名字', up: null }], mine: true, why: null, note: '讲的是船' });
+    expect(made!.note).toBeNull();
     expect(unsure).toMatchObject({ state: 'unsure', options: [{ id: 3 }] });
     expect([star!.on, reason!.on, reason!.text, renamed!.text]).toEqual([true, false, '想试试', '折纸']);
   });
@@ -29,6 +30,17 @@ describe('助手改过的', () => {
     });
     expect(parseLine(samples.assistantChanged)).toMatchObject({ undo: 'can', edit: { id: 9, kind: 'change', done: 2 } });
     expect(parseLine(samples.assistantReporting)!.edit).toBeUndefined();
+  });
+
+  test('带着标注的一句：读得懂指着哪几处、各写了什么；发出去的和样例一样，没带的不写', () => {
+    const { said, notes } = parseLine(samples.assistantNoted)!;
+    expect([said, notes]).toEqual(['', [{ row: 83, title: '纸船遇见纸鲸', text: '放进折纸' }, { row: 82, title: '造船', text: '叫船坞' }]]);
+    expect(parseLine(samples.assistantChanged)!.notes).toBeUndefined();
+    const sent: object[] = [], { assistant } = createShell({ post: (message) => sent.push(message), listen: () => {} });
+    void assistant.say(said, { edit: 8 }, notes);
+    void assistant.say('第二条撤回来', { page: '整理尚未归类的', edit: 8 }, []);
+    const { sayWithNotes, sayAboutEdit } = samples.webToShell, mine = sent.slice(-2);
+    expect([{ ...mine[0], id: sayWithNotes.id }, { ...mine[1], id: sayAboutEdit.id }]).toEqual([sayWithNotes, sayAboutEdit]);
   });
 
   test('有一处读不懂就整批不认（防：少列了一处，用户以为没动过）', () => {

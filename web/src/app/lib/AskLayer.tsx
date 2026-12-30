@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AskBar, foldOpen, type BarGo } from '../../assistant';
 import type { AssistantPlace, AssistantRef, WindowShell } from '../../bridge';
+import { useNotes } from '../../edits';
 import { goFind } from '../../knowledge-find';
 import { editOf, inPrompts, inUnsorted, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
 import { tokenPx } from '../../parts';
@@ -46,7 +47,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   const view = promptView(shell), openPrompt = useSyncExternalStore(view.subscribe, () => view.get().open);
   const prompt = inPrompts(page) ? openPrompt : null, [kind, id] = page.path, spot = `${pageKey(page)}|${detail ?? ''}|${prompt ?? ''}`;
   const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1;
-  const report = reportOf(page), edit = editOf(page);
+  const report = reportOf(page), edit = editOf(page), notes = useNotes(edit);
   const showing: AssistantPlace = {
     page: title,
     ...(detail !== null && !several && { item: detail }),
@@ -89,7 +90,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   };
   return (
     <AskBar
-      {...{ shell, data, names, fallbackSource, showing, spot, here }}
+      {...{ shell, data, names, fallbackSource, showing, notes, spot, here }}
       unsorted={inUnsorted(page)}
       lane={{ left: width - stage, width: whole ? width : (layout.list ?? stage) }}
       window={{ width, height: window.innerHeight }}

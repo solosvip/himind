@@ -1,4 +1,4 @@
-// 框里放着的条件：一颗颗小胶囊，点 × 去掉。先后是来源、分类、作者、收藏时间。拿着选中的一段字（⌘J）时只有它这一颗。
+// 框里放着的条件：一颗颗小胶囊，点 × 去掉。先后是来源、分类、作者、收藏时间。拿着选中的一段字（⌘J）时只有它这一颗，带着页面上写好的标注时前面写有几处。
 import { categoryIcon } from '../../categories';
 import type { IconName } from '../../icons';
 import { KB } from '../../nav';
@@ -13,18 +13,25 @@ const SHOWN = 60;
 export interface BarChipsProps {
   query: Conditions;
   quote: Quoted | null;
+  /** 带着几处标注 */
+  noted: number;
   data: PickData;
   names: PickNames;
   onChange(query: Conditions): void;
 }
 
-export function BarChips({ query, quote, data, names, onChange }: BarChipsProps) {
+export function BarChips({ query, quote, noted, data, names, onChange }: BarChipsProps) {
   const { source, category, author, time } = query, who = data.authors.find((one) => one.author.id === author)?.author;
-  if (quote !== null) {
+  if (quote !== null || noted) {
     return (
-      <span className="askbar-chip" data-content="">
-        <Tag icon="quote" keepFocus onRemove={dropQuote} removeLabel="移除选中的内容">{quote.text.replace(/\s+/g, ' ').slice(0, SHOWN)}</Tag>
-      </span>
+      <>
+        {noted > 0 && <span className="askbar-noted">{noted} 处标注</span>}
+        {quote !== null && (
+          <span className="askbar-chip" data-content="">
+            <Tag icon="quote" keepFocus onRemove={dropQuote} removeLabel="移除选中的内容">{quote.text.replace(/\s+/g, ' ').slice(0, SHOWN)}</Tag>
+          </span>
+        )}
+      </>
     );
   }
   // 分类、作者的名字是用户、作者自己起的（写法检查不管，data-content）

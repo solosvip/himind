@@ -61,6 +61,8 @@ export interface EditRow {
   /** 原来是用户自己放的 */
   mine: boolean;
   why: string | null;
+  /** 照他在这一处写的哪句标注改过，现在还是那样的 */
+  note: string | null;
 }
 
 export interface EditBatch {
@@ -145,9 +147,9 @@ function parseRow(raw: unknown): EditRow | null {
   const kind = known(ROWS, raw.kind), state = known(ROW_STATES, raw.state), place = raw.place === undefined ? null : parsePlace(raw.place);
   const from = every(raw.from, parsePlace), to = every(raw.to, parsePlace), options = every(raw.options, parsePlace);
   if (!kind || !state || !from || !to || !options || (raw.place !== undefined && !place)) return null;
-  const { id, item, on, text, mine, why } = raw;
+  const { id, item, on, text, mine, why, note } = raw;
   return {
-    ...{ id, kind, state, place, from, to, options, text: words(text), why: words(why) },
+    ...{ id, kind, state, place, from, to, options, text: words(text), why: words(why), note: words(note) },
     ...{ item: isInteger(item) ? item : null, on: on === true, mine: mine === true },
   };
 }

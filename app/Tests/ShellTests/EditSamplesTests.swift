@@ -20,11 +20,15 @@ extension WindowMessageSamplesTests {
         let changed = AssistantAPI.Line(id: 16, said: "讲折纸的都标星", askedAt: began.addingTimeInterval(60), state: .done, answer: "标好了，一共 2 条。",
                                         undo: .can, edit: starring)
         #expect(try written(changed) == json(sample("assistantChanged")))
+        let noted = AssistantAPI.Line(id: 17, said: "", askedAt: began.addingTimeInterval(120), state: .running, answer: "", notes: [
+            .init(row: 83, title: "纸船遇见纸鲸", text: "放进折纸"), .init(row: 82, title: "造船", text: "叫船坞"),
+        ], doing: .init(kind: .change))
+        #expect(try written(noted) == json(sample("assistantNoted")))
         let batch = API.Batch(id: 8, kind: .sort, title: "整理尚未归类的和放错的", state: .failed, problem: "余额不足", beganAt: began, total: 30, seen: 24,
                               unsorted: 26, counts: [.init(category: 3, count: 12)], rows: [
             .init(id: 81, kind: .filed, state: .undone, item: 7, to: [paper], why: "讲的是怎么折"),
             .init(id: 82, kind: .made, state: .done, place: ship, why: "怎么造船"),
-            .init(id: 83, kind: .filed, state: .done, item: 8, from: [.init(id: nil, name: "旧名字")], to: [ship], mine: true),
+            .init(id: 83, kind: .filed, state: .done, item: 8, from: [.init(id: nil, name: "旧名字")], to: [ship], mine: true, note: "讲的是船"),
             .init(id: 84, kind: .filed, state: .unsure, item: 9, options: [paper]),
             .init(id: 85, kind: .starred, state: .done, item: 7, on: true),
             .init(id: 86, kind: .reason, state: .done, item: 7, on: false, text: "想试试"),
@@ -32,17 +36,21 @@ extension WindowMessageSamplesTests {
         ])
         #expect(try written(API.Done(batch: batch, kept: [83])) == json(sample("assistantEditDone")))
 
+        let noting = #"{"text":"","place":{"edit":8},"notes":[{"row":83,"text":"放进折纸"},{"row":82,"text":"叫船坞"}]}"#
         let saying = #"{"text":"第二条撤回来","place":{"page":"整理尚未归类的","edit":8}}"#
         let sent: [(String, Int, String, String, String?)] = [
             ("requestEdits", 1055, "GET", API.list, nil), ("requestEdit", 1056, "GET", API.one + "?id=8", nil),
             ("undoEdits", 1057, "POST", API.undo, #"{"batch":8}"#), ("undoEdit", 1058, "POST", API.undo, #"{"batch":8,"rows":[81]}"#),
             ("redoEdit", 1059, "POST", API.redo, #"{"batch":8,"rows":[81]}"#), ("pickEdit", 1060, "POST", API.pick, #"{"row":84,"category":3}"#),
             ("unpickEdit", 1061, "POST", API.pick, #"{"row":84}"#), ("sayAboutEdit", 1062, "POST", AssistantAPI.say, saying),
+            ("sayWithNotes", 1063, "POST", AssistantAPI.say, noting),
         ]
         for (name, id, method, path, body) in sent {
             #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: method, path: path, body: body), "\(name)")
         }
         let asked = try WindowAPI.decoder.decode(AssistantAPI.Saying.self, from: Data(saying.utf8))
         #expect(asked.place == .init(page: "整理尚未归类的", edit: 8), "防：网页写的，后台读不出来")
+        let pointed = try WindowAPI.decoder.decode(AssistantAPI.Saying.self, from: Data(noting.utf8))
+        #expect(pointed == .init(text: "", place: .init(edit: 8), notes: [.init(row: 83, text: "放进折纸"), .init(row: 82, text: "叫船坞")]))
     }
 }

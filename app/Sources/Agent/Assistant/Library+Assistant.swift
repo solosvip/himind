@@ -14,9 +14,10 @@ extension Library {
     func assistantLine(_ id: Int64) throws -> AssistantRecords.Line? { try database.assistant.line(id) }
 
     /// 用户说了一句：接在现在这段后面，还没有就开一段
-    func hearAssistant(_ said: String, _ place: AssistantAPI.Place? = nil) throws -> AssistantRecords.Line {
-        let place = try place.flatMap(described), line = try database.together {
-            try database.assistant.add(said, place: place, to: (database.assistant.current() ?? database.assistant.begin(at: now())).id, at: now())
+    func hearAssistant(_ said: String, _ place: AssistantAPI.Place? = nil, notes: [AssistantAPI.Note] = []) throws -> AssistantRecords.Line {
+        let place = try place.flatMap(described), notes = try heard(notes), line = try database.together {
+            let talk = try database.assistant.current() ?? database.assistant.begin(at: now())
+            return try database.assistant.add(said, place: place, notes: notes, to: talk.id, at: now())
         }
         changes.recordAssistant()
         return line

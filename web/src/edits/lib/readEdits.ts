@@ -1,5 +1,5 @@
 // 把助手改过的一批摊成画得出来的样子（纯函数）：归过类的分四格——归好的、新建的、放错的、拿不准的，右边每类原来几条、现在几条；
-// 点名改的一条收藏一行，改分类自己的另列。认同一类照「名字＋上一层」：撤掉的新分类没有编号了。
+// 点名改的一条收藏一行，改分类自己的另列。认同一类照编号，改过名的还是它；撤掉的新分类没有编号了，照「名字＋上一层」。
 import type { EditBatch, EditPlace, EditRow } from '../../bridge';
 
 /** 归好的、新建的、放错的、拿不准的 */
@@ -24,19 +24,27 @@ export interface Sorted {
 }
 
 export const keyOf = ({ name, up }: Pick<EditPlace, 'name' | 'up'>) => `${up ?? ''}\n${name}`;
+/** 这一批里提到的分类，各认作哪一类 */
+function namer(rows: readonly EditRow[]): (place: EditPlace) => string {
+  const keys = new Map<number, string>(), made = rows.filter((one) => one.kind === 'made');
+  for (const { place, from, to } of [...made, ...rows]) {
+    for (const one of [place, ...from, ...to]) if (one && one.id !== null && !keys.has(one.id)) keys.set(one.id, keyOf(one));
+  }
+  return (place) => (place.id === null ? undefined : keys.get(place.id)) ?? keyOf(place);
+}
 const doneIn = (rows: readonly EditRow[]) => rows.filter((one) => one.state === 'done').length;
 
 /** order 是一类排在第几；不写照先来后到（正看着它归的：往后长，不插到前面去） */
 export function sortedOf({ rows }: Pick<EditBatch, 'rows'>, order?: (place: EditPlace) => number): Sorted {
-  const shelves = new Map<string, Shelf>(), wrong: Sorted['wrong'] = { ai: [], mine: [] }, ask: EditRow[] = [];
-  for (const row of rows) if (row.kind === 'made' && row.place) shelves.set(keyOf(row.place), { key: keyOf(row.place), place: row.place, made: row, rows: [] });
+  const keyIn = namer(rows), shelves = new Map<string, Shelf>(), wrong: Sorted['wrong'] = { ai: [], mine: [] }, ask: EditRow[] = [];
+  for (const row of rows) if (row.kind === 'made' && row.place) shelves.set(keyIn(row.place), { key: keyIn(row.place), place: row.place, made: row, rows: [] });
   for (const row of rows) {
     const [to] = row.to;
     if (row.kind !== 'filed') continue;
     if (row.state === 'unsure' || row.options.length) ask.push(row);
     else if (row.from.length) wrong[row.mine ? 'mine' : 'ai'].push(row);
     else if (to) {
-      const key = keyOf(to), shelf = shelves.get(key) ?? { key, place: to, made: null, rows: [] };
+      const key = keyIn(to), shelf = shelves.get(key) ?? { key, place: to, made: null, rows: [] };
       shelf.rows.push(row);
       shelves.set(key, shelf);
     }
@@ -74,6 +82,14 @@ export function shownIn(sorted: Sorted, tab: Tab, open: ReadonlySet<string>): nu
   return rows.map((one) => one.item!);
 }
 
+/** 这一处在哪一格；归好的一组里先列的几条看不到它的，shut 是那一组 */
+export function spotOf(sorted: Sorted, row: number, open: ReadonlySet<string>): { tab: Tab; shut: string | null } | null {
+  const all = rowsIn(sorted), here = ({ id }: EditRow) => id === row, tab = TABS.find((one) => all[one].some(here));
+  if (!tab) return sorted.made.some((one) => one.made?.id === row) ? { tab: 'made', shut: null } : null;
+  const shelf = tab === 'fit' ? sorted.fit.find((one) => one.rows.some(here))! : null;
+  return { tab, shut: shelf && !open.has(shelf.key) && shelf.rows.findIndex(here) >= FEW ? shelf.key : null };
+}
+
 /** 一组里现在放着几条（撤了的不算） */
 export const onIn = ({ rows }: Shelf) => doneIn(rows);
 
@@ -101,9 +117,9 @@ export interface Chart {
 
 /** 每类原来几条、现在几条。排在哪、最长的是多少，照一处都没撤时算：撤一处只有它自己变短，别的不跟着动 */
 export function chartOf({ rows, counts, unsorted }: Pick<EditBatch, 'rows' | 'counts' | 'unsorted'>, order: (place: EditPlace) => number, live = false): Chart {
-  const bars = new Map<string, Bar & { full: number }>();
+  const bars = new Map<string, Bar & { full: number }>(), keyIn = namer(rows);
   const at = (place: EditPlace) => {
-    const key = keyOf(place), was = (place.id !== null && counts.get(place.id)) || 0;
+    const key = keyIn(place), was = (place.id !== null && counts.get(place.id)) || 0;
     const bar = bars.get(key) ?? { key, place, made: false, gone: false, was, now: was, full: was };
     bars.set(key, bar);
     return bar;

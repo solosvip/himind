@@ -9,6 +9,12 @@ extension Library {
     /// 谁叫它改的：聊天里的哪一句、哪个模型
     struct EditBy: Sendable {
         let line: Int64, model: String
+        /// 他指着的几处；only 是没有另外写话：只动这几处
+        var notes: [EditNote] = [], only = false
+
+        init(_ line: AssistantRecords.Line, _ model: String) {
+            (self.line, self.model, notes, only) = (line.id, model, line.notes, !line.notes.isEmpty && line.said.isEmpty)
+        }
     }
 
     // MARK: - 列
@@ -111,30 +117,21 @@ extension Library {
             return (reason, one.reasons.contains(name))
         }
 
-        var touched = Touched(), done: [EditRow] = []
+        // 他标注了几处的，那几条接着原来那一处改；没写别的话，没标注的一条都不动
+        let mine = ids.filter { id in by.notes.contains { $0.item == id } }, others = by.only ? [] : ids.filter { !mine.contains($0) }
+        var touched = Touched(), done: [EditRow] = [], redone: [EditRow] = []
         let batch = try database.together {
+            for id in mine {
+                guard let note = by.notes.first(where: { $0.item == id }) else { continue }
+                for ask in try asks(one, id, into: into, everywhere: everywhere, reasons) {
+                    if case .done(let row) = try rework(note, ask, id, why: one.why, by: by, &touched) { redone.append(row) }
+                }
+            }
+            if let note = by.notes.first { redone += try swept(note.batch, by: by, &touched) }
+            guard !others.isEmpty else { return by.notes.first?.batch ?? 0 }
             let batch = try editing(by, Self.title(of: one))
-            for id in ids {
-                let source = try database.categories.set(of: id)
-                var edits: [Edit] = []
-                if !one.into.isEmpty || !one.out.isEmpty {
-                    let to = into[source] ?? [], homes = try database.categories.homes(of: id).keys
-                    let from = everywhere ? homes.filter { !to.contains($0) } : one.out.compactMap { names.find($0, in: source) }.filter { !to.contains($0) }
-                    let refiled = try database.categories.refile(id, out: from, into: to, by: nil, at: now())
-                    if !refiled.isEmpty { edits.append(.filed(refiled)) }
-                }
-                if let star = one.star, try !database.marks.mark(.init(ids: [id], starred: star)).isEmpty { edits.append(.starred(star)) }
-                if let read = one.read, try !database.marks.mark(.init(ids: [id], read: read)).isEmpty { edits.append(.read(read)) }
-                for (reason, add) in reasons {
-                    if let step = try database.reasons.mark(.init(id: id, reason: reason.id, add: add), at: now()), let edit = Edit.reason(step, reason.name) {
-                        edits.append(edit)
-                    }
-                }
-                if let trash = one.trash, let moved = try database.trash.move([id], to: trash ? .trash : .here, at: now()).first,
-                   let state = try database.trash.state(id) {
-                    edits.append(.stowed(from: .init(moved.before), to: .init(state)))
-                    touched.stowed = true
-                }
+            for id in others {
+                let edits = try asks(one, id, into: into, everywhere: everywhere, reasons).compactMap { try $0.apply(&touched) }
                 for edit in edits { done.append(try noted(edit, id, one.why, batch)) }
                 if !edits.isEmpty { touched.items.insert(id) }
             }
@@ -142,12 +139,61 @@ extension Library {
             return batch
         }
         tell(touched)
-        var said = [done.isEmpty ? "一处都没改：本来就是这样的" : try told(done, batch)]
-        let left = ids.count - touched.items.count
+        var said: [String] = []
+        if let note = by.notes.first, !redone.isEmpty { said.append(try told(redone, note.batch)) }
+        if !done.isEmpty { said.append(try told(done, batch)) }
+        if said.isEmpty { said.append("一处都没改：本来就是这样的") }
+        let left = others.count - Set(done.compactMap(\.item)).count
         if !done.isEmpty, left > 0 { said.append("另外 \(left) 条本来就是这样的，没动。") }
+        if by.only, ids.count > mine.count { said.append("有 \(ids.count - mine.count) 条他没有标注，没有动。") }
         if !missing.isEmpty { said.append("没有这几条：\(missing.joined(separator: "、"))") }
         for (source, names) in lost { said.append("\(CategoryNames.title(source))里没有「\(names.joined(separator: "」「"))」，那几条没放进去。") }
         return said.joined(separator: "\n")
+    }
+
+    /// 这一条要改的几样
+    private func asks(_ one: AssistantOrder.Change, _ id: Int64, into: [String?: [Int64]], everywhere: Bool,
+                      _ reasons: [(ReasonAPI.Reason, Bool)]) throws -> [EditAsk] {
+        var asks: [EditAsk] = []
+        if !one.into.isEmpty || !one.out.isEmpty {
+            let source = try database.categories.set(of: id), names = CategoryNames(try database.categories.all()), to = into[source] ?? []
+            // 先放的在前
+            let homes = try database.categories.homes(of: id).sorted { ($0.value, $0.key) < ($1.value, $1.key) }.map(\.key)
+            let out = Set(everywhere ? homes : one.out.compactMap { names.find($0, in: source) })
+            let wanted = homes.filter { !out.contains($0) && !to.contains($0) } + to
+            asks.append(.init(same: { if case .filed? = $0 { true } else { $0 == nil } }, already: Set(wanted) == Set(homes)) { [self] _ in
+                let was = try database.categories.homes(of: id).keys
+                let out = was.filter { !wanted.contains($0) }, into = wanted.filter { !was.contains($0) }
+                let done = try database.categories.refile(id, out: out, into: into, by: nil, at: now())
+                return done.isEmpty ? nil : .filed(done)
+            })
+        }
+        let state = try database.marks.states([id])[id]
+        if let star = one.star {
+            asks.append(.init(same: { if case .starred? = $0 { true } else { false } }, already: state?.starred == star) { [self] _ in
+                try database.marks.mark(.init(ids: [id], starred: star)).isEmpty ? nil : .starred(star)
+            })
+        }
+        if let read = one.read {
+            asks.append(.init(same: { if case .read? = $0 { true } else { false } }, already: state?.read == read) { [self] _ in
+                try database.marks.mark(.init(ids: [id], read: read)).isEmpty ? nil : .read(read)
+            })
+        }
+        for (reason, add) in reasons {
+            let has = try database.reasons.of([id])[id]?.contains(reason.id) ?? false
+            asks.append(.init(same: { if case .reason(let one)? = $0 { one.id == reason.id } else { false } }, already: has == add) { [self] _ in
+                try database.reasons.mark(.init(id: id, reason: reason.id, add: add), at: now()).flatMap { Edit.reason($0, reason.name) }
+            })
+        }
+        if let trash = one.trash {
+            asks.append(.init(same: { if case .stowed? = $0 { true } else { false } }, already: try database.trash.isTrashed(id) == trash) { [self] touched in
+                guard let moved = try database.trash.move([id], to: trash ? .trash : .here, at: now()).first,
+                      let state = try database.trash.state(id) else { return nil }
+                touched.stowed = true
+                return .stowed(from: .init(moved.before), to: .init(state))
+            })
+        }
+        return asks
     }
 
     /// 点名的几条；报告写它用到的那几条。没有的、不给看的另外回
@@ -182,6 +228,7 @@ extension Library {
         let batch: Int64
         do {
             batch = try database.together {
+                if let batch = try rework(one, in: source, by: by, &done, &touched) { return batch }
                 let batch = try editing(by, Self.title(of: one))
                 for work in one.work {
                     if let edit = try edit(one.name, source, work, &touched) { done.append(try noted(edit, nil, one.why, batch)) }
@@ -195,21 +242,59 @@ extension Library {
         return try told(done, batch)
     }
 
+    /// 他指着的就是这一类：接着那一处改。只写了标注的，跟着新建的几类也记在那一批里。都不是的回 nil
+    private func rework(_ one: AssistantOrder.Shelf, in source: String?, by: EditBy, _ done: inout [EditRow], _ touched: inout Touched) throws -> Int64? {
+        let id = try CategoryNames(try database.categories.all()).find(one.name, in: source)
+        if let id, let note = try by.notes.first(where: { try isAbout($0, id) }) {
+            for work in one.work {
+                let same = { [self] (edit: Edit?) in work.isLike(edit) && (edit?.place).flatMap { try? database.categories.now($0) } == id }
+                let ask = EditAsk(same: same, already: try isAlready(id, work)) { [self] in try edit(id, source, work, &$0) }
+                if case .done(let row) = try rework(note, ask, nil, why: one.why, by: by, &touched) { done.append(row) }
+            }
+            return note.batch
+        }
+        guard by.only, let batch = by.notes.first?.batch else { return nil }
+        for work in one.work {
+            if let edit = try edit(one.name, source, work, &touched) { done.append(try added(edit, nil, why: one.why, for: nil, in: batch, by: by)) }
+        }
+        return batch
+    }
+
+    /// 他指着的那一处说的是不是这一类
+    private func isAbout(_ note: EditNote, _ category: Int64) throws -> Bool {
+        guard note.item == nil, let place = try database.edits.row(note.row)?.edit?.place else { return false }
+        return try database.categories.now(place) == category
+    }
+
+    private func isAlready(_ id: Int64, _ work: AssistantOrder.Shelf.Work) throws -> Bool {
+        let one = try database.categories.one(id)
+        return switch work {
+        case .rename(let new): new == one.name
+        case .note(let new): new == one.note ?? ""
+        case .make, .move, .merge, .remove: false
+        }
+    }
+
+    private func known(_ name: String, in source: String?) throws -> Int64 {
+        let names = CategoryNames(try database.categories.all())
+        guard let id = names.find(name, in: source) else { throw unknown(name, names) }
+        return id
+    }
+
     private func edit(_ name: String, _ source: String?, _ work: AssistantOrder.Shelf.Work, _ touched: inout Touched) throws -> Edit? {
+        guard case .make(let under, let note) = work else { return try edit(try known(name, in: source), source, work, &touched) }
         let shelves = database.categories, names = CategoryNames(try shelves.all())
-        func known(_ name: String) throws -> Int64 {
-            guard let id = names.find(name, in: source) else { throw unknown(name, names) }
-            return id
-        }
-        if case .make(let under, let note) = work {
-            if let id = names.find(name, in: source) { throw Rejection.badRequest("已经有「\(names.path(id))」这个分类了，直接用它") }
-            // 「户外 › 露营」这样写的，前面那一截就是大类
-            let parts = name.split(separator: /\s*[›>]\s*/).map(String.init), up = try (under ?? (parts.count > 1 ? parts[0] : nil)).map(known)
-            let made = try shelves.create(parts.last ?? name, under: up, in: source, at: now())
-            if let note { _ = try shelves.setNote(made.id, to: String(note.prefix(CategoryAPI.maxNote))) }
-            return .made(try shelves.place(made.id), nil)
-        }
-        let id = try known(name), place = try shelves.place(id), one = try shelves.one(id)
+        if let id = names.find(name, in: source) { throw Rejection.badRequest("已经有「\(names.path(id))」这个分类了，直接用它") }
+        // 「户外 › 露营」这样写的，前面那一截就是大类
+        let parts = name.split(separator: /\s*[›>]\s*/).map(String.init), upper = under ?? (parts.count > 1 ? parts[0] : nil)
+        let up = try upper.map { try known($0, in: source) }
+        let made = try shelves.create(parts.last ?? name, under: up, in: source, at: now())
+        if let note { _ = try shelves.setNote(made.id, to: String(note.prefix(CategoryAPI.maxNote))) }
+        return .made(try shelves.place(made.id), nil)
+    }
+
+    private func edit(_ id: Int64, _ source: String?, _ work: AssistantOrder.Shelf.Work, _ touched: inout Touched) throws -> Edit? {
+        let shelves = database.categories, place = try shelves.place(id), one = try shelves.one(id)
         switch work {
         case .make: return nil
         case .rename(let new):
@@ -220,9 +305,9 @@ extension Library {
             guard new != one.note else { return nil }
             _ = try shelves.setNote(id, to: new)
             return .noted(place, from: one.note, to: new)
-        case .move(let under): return try shelves.moving(id, under: under.isEmpty ? nil : try known(under)).map(Edit.moved)
+        case .move(let under): return try shelves.moving(id, under: under.isEmpty ? nil : try known(under, in: source)).map(Edit.moved)
         case .merge(let other):
-            let merged = try shelves.merge(id, into: try known(other), at: now())
+            let merged = try shelves.merge(id, into: try known(other, in: source), at: now())
             touched.items.formUnion(merged.snapshot.members.keys)
             for child in merged.snapshot.children { touched.items.formUnion(child.members.keys) }
             return .merged(merged)
@@ -235,7 +320,7 @@ extension Library {
 
     // MARK: - 撤哪一批
 
-    func edit(_ one: AssistantOrder.Undo) throws -> String {
+    func edit(_ one: AssistantOrder.Undo, by: EditBy? = nil) throws -> String {
         let name = "b\(one.batch)"
         guard try database.edits.batch(one.batch) != nil else { throw Rejection.badRequest("没有 \(name) 这一批改动") }
         let rows = Self.counted(try database.edits.rows(of: one.batch))
@@ -249,11 +334,34 @@ extension Library {
             guard !ids.isEmpty else { throw Rejection.badRequest("\(name) 里没有这几处。先 read \(name) 看它改了哪几处") }
             picked = ids
         }
-        let asked = EditAPI.Asked(batch: one.batch, rows: picked), before = Set(rows.filter { $0.state == .done }.map(\.id))
-        let done = try one.redo ? redoEdits(asked) : undoEdits(asked)
-        let count = before.symmetricDifference(done.batch.rows.filter { $0.state == .done }.map(\.id)).count
-        let kept = done.kept.isEmpty ? "" : "\n有 \(done.kept.count) 处后来又改过，没有动：\n" + (try told(rows.filter { done.kept.contains($0.id) }))
-        return (count == 0 ? "一处都没有变" : one.redo ? "又照 \(name) 改了 \(count) 处" : "\(name) 撤回了 \(count) 处") + kept
+        // 他标注了几处的：没写是哪几处就是那几处；没写别的话，没标注的不动
+        let notes = (by?.notes ?? []).filter { $0.batch == one.batch }, before = Set(rows.filter { $0.state == .done }.map(\.id))
+        var kept = Set(try unpicked(notes, picked, redo: one.redo, by)), others = picked
+        if !notes.isEmpty { others = by?.only == true ? [] : (picked ?? []).filter { id in !notes.contains { $0.row == id } } }
+        if others?.isEmpty != true {
+            let asked = EditAPI.Asked(batch: one.batch, rows: others)
+            kept.formUnion(try (one.redo ? redoEdits(asked) : undoEdits(asked)).kept)
+        }
+        let count = before.symmetricDifference(try database.edits.rows(of: one.batch).filter { $0.state == .done }.map(\.id)).count
+        let left = kept.isEmpty ? "" : "\n有 \(kept.count) 处后来又改过，没有动：\n" + (try told(rows.filter { kept.contains($0.id) }))
+        return (count == 0 ? "一处都没有变" : one.redo ? "又照 \(name) 改了 \(count) 处" : "\(name) 撤回了 \(count) 处") + left
+    }
+
+    /// 他标注的几处退回去，或者又改回来；回没退成的几处
+    private func unpicked(_ notes: [EditNote], _ picked: [Int64]?, redo: Bool, _ by: EditBy?) throws -> [Int64] {
+        guard let by, let first = notes.first else { return [] }
+        // 没写是哪几处的：这一句里照着别的改好了的不算
+        let met = Set(try database.edits.redos(by: by.line).compactMap(\.noted))
+        var touched = Touched(), kept: [Int64] = []
+        try database.together {
+            for note in notes where picked?.contains(note.row) ?? !met.contains(note.row) {
+                guard let row = try database.edits.row(note.row) else { continue }
+                if case .kept = try rework(note, back: row, redo: redo, by: by, &touched) { kept.append(row.id) }
+            }
+            _ = try swept(first.batch, by: by, &touched)
+        }
+        tell(touched)
+        return kept
     }
 
     // MARK: - 记
@@ -292,6 +400,16 @@ extension Library {
         case .move: "移动「\(one.name)」"
         case .merge(let other): "「\(one.name)」并入「\(other)」"
         case .remove: "删除「\(one.name)」"
+        }
+    }
+}
+
+private extension AssistantOrder.Shelf.Work {
+    /// 改的是同一样
+    func isLike(_ edit: Edit?) -> Bool {
+        switch (self, edit) {
+        case (.rename, .renamed?), (.note, .noted?), (.move, .moved?): true
+        default: false
         }
     }
 }

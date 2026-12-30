@@ -318,6 +318,7 @@ AgentTests.ReaderPageTests	7	1.77	3/7
 AgentTests.AssistantReviseTests	7	1.67	2/7
 AgentTests.AssistantEditTests	5	-	2/7
 AgentTests.AssistantSortTests	5	-	1/7
+AgentTests.AssistantNoteTests	6	-	1/7
 AgentTests.AIEffortTests	6	4.34	3/7
 AgentTests.BiliCaptionsTests	7	1.45	7/7
 AgentTests.BiliCommentsTests	6	0.66	1/7

@@ -37,6 +37,15 @@
   display: -webkit-box; overflow: hidden; margin-bottom: var(--sp-4); -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   font: var(--type-caption); color: var(--c-text-2); quotes: '「' '」'; white-space: normal;
 }
+/* 带着的标注：号和页面上那几处的一样，小字是哪一条 */
+.ask-notes { display: grid; gap: var(--sp-8); margin: 0; padding: var(--sp-2) 0; list-style: none; }
+.ask-me > p + .ask-notes { margin-top: var(--sp-6); }
+.ask-notes > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-8); white-space: normal; }
+.ask-notes b {
+  display: grid; place-items: center; width: var(--ask-cite); height: var(--ask-cite); border-radius: var(--r-full);
+  background: var(--c-accent); font: var(--type-micro-strong); font-variant-numeric: tabular-nums; color: var(--c-on-accent);
+}
+.ask-notes small { display: block; overflow: hidden; font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap; }
 
 .ask-ai { gap: var(--sp-8); overflow-wrap: anywhere; }
 .ask-ai :is(ul, ol):not(.ask-refs) { display: grid; gap: var(--sp-6); margin: 0; padding-left: var(--sp-20); }

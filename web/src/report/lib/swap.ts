@@ -49,7 +49,7 @@ export function useSwap(report: Report, body: RefObject<HTMLDivElement | null>, 
     if (!first || !end1) return;
     under.style.top = `${first.offsetTop - pad}px`;
     under.style.height = `${end1.offsetTop + end1.offsetHeight - first.offsetTop + pad * 2}px`;
-    animate(under, [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: tokenMs('--t-report-lit') });
+    animate(under, [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: tokenMs('--t-lit') });
   });
 
   const changing = changingAt(report);

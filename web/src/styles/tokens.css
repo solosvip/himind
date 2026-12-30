@@ -634,6 +634,7 @@
   --t-stagger: 40; /* 先后错开：一块里的东西比外框晚这么一点再动（详情的字比那一栏晚出来） */
   --t-breathe: 1400; /* 状态小点呼吸一次 */
   --t-ask-turn: 2600; /* 助手在答时那道光绕框一圈 */
+  --t-lit: 2200; /* 助手刚改好的一处（报告的一段、改动里的一处），底下那层浅蓝亮多久 */
   --t-walk: 720; /* 知识库里走进一层、走回来：线从原处走到新处 */
   --t-grow: 1700; /* 最近更新点中一回：线从那一条落进土里，再长到叶子；找到的主题引线也用它 */
   --ease-layout: linear(0, .059, .185, .328, .463, .582, .68, .758, .819, .866, .902, .928, .948, .962, .973, .981, .986, .99, .993, .995, 1);
@@ -647,6 +648,7 @@
   --dur-tick: calc(var(--t-tick) * var(--motion-scale) * 1ms);
   --dur-breathe: calc(var(--t-breathe) * var(--motion-scale) * 1ms);
   --dur-ask-turn: calc(var(--t-ask-turn) * var(--motion-scale) * 1ms);
+  --dur-lit: calc(var(--t-lit) * var(--motion-scale) * 1ms);
   --dur-walk: calc(var(--t-walk) * var(--motion-scale) * 1ms);
 
   /* 骨架 */

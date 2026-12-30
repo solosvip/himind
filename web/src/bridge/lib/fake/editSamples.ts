@@ -22,6 +22,7 @@ export interface WireRow {
   text?: string;
   mine?: boolean;
   why?: string;
+  note?: string;
 }
 
 export interface WireBatch {

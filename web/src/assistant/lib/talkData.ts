@@ -1,7 +1,7 @@
 // 和助手说的话：现在这段聊天的每一句，一扇窗口一份。himind 自己记着（docs/adr/0029），窗口只是照着画：头一回画框时要一遍，
 // 说完、停下、换了一段后台会推一声，再要一遍；正在答的那句写到哪了不推，隔一会儿问一次。
 // 开始写报告、归类了（onWrite）、一句答完了（onEnd）告诉听着的：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。没展开看过的那一句记在 fresh 里，框收着时写它。
-import type { AssistantClosed, AssistantLine, AssistantPlace, Result, WindowShell } from '../../bridge';
+import type { AssistantClosed, AssistantLine, AssistantNote, AssistantPlace, Result, WindowShell } from '../../bridge';
 import { createStore } from '../../parts';
 
 export interface TalkState {
@@ -23,8 +23,8 @@ export interface TalkData {
   subscribe(listener: () => void): () => void;
   /** 开始要、跟着变；叫几回都一样 */
   start(): void;
-  /** 说一句；没选模型 reason 是 unset，上一句没答完、没连上照后台的话 */
-  say(text: string, place: AssistantPlace, spot: string): Promise<Result<unknown>>;
+  /** 说一句，带着标注的可以没有字；没选模型 reason 是 unset，上一句没答完、没连上照后台的话 */
+  say(text: string, place: AssistantPlace, spot: string, notes?: readonly AssistantNote[]): Promise<Result<unknown>>;
   stop(): Promise<void>;
   renew(): Promise<void>;
   /** 接着收起来的那一段说 */
@@ -113,9 +113,9 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
         if (event.type === 'assistant' || (event.type === 'agent' && event.online)) void whole(assistant.lines());
       });
     },
-    async say(text, place, spot) {
+    async say(text, place, spot, notes) {
       set({ sending: true });
-      const reply = await assistant.say(text, place);
+      const reply = await assistant.say(text, place, notes);
       if (reply.ok) {
         spots.set(reply.value.id, spot);
         turn++;

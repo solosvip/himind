@@ -28,7 +28,7 @@ struct EditRecords {
 
     /// 一处。edit 是空的：拿不准，没动，options 是像的那几类
     struct Row: Sendable, Equatable {
-        enum State: String, Sendable { case done, undone, unsure }
+        enum State: String, Codable, Sendable { case done, undone, unsure }
 
         let id: Int64, batch: Int64
         /// 哪条收藏；改分类自己的没有
@@ -42,6 +42,26 @@ struct EditRecords {
     private struct What: Codable {
         var edit: Edit?
         var options: [ItemCategories.Place]?
+    }
+
+    /// 照标注重做的一处：改以前什么样，撤这一句时换回去
+    struct Redo: Sendable, Equatable {
+        struct Was: Codable, Sendable, Equatable {
+            var edit: Edit?
+            var why: String?
+            var state: Row.State
+        }
+
+        let id: Int64
+        /// 改的是哪一处、他指着的是哪一处（跟着新建的分类没有）
+        let change: Int64, noted: Int64?
+        var note: String?
+        /// nil 是这回新加的一处
+        var was: Was?
+        /// 改完以后那一处算改了，还是退回了原来的样子
+        var became: Row.State
+        /// 撤了，或者后来他自己又换过
+        var over = false
     }
 
     let database: SQLite
@@ -113,8 +133,8 @@ struct EditRecords {
     }
 
     func set(_ row: Row, at time: Date) throws {
-        try database.execute("UPDATE assistant_changes SET change = ?, state = ?, changed_at = ? WHERE id = ?",
-                             [try Self.what(row.edit, row.options), .text(row.state.rawValue), Self.stamp(time), .integer(row.id)])
+        try database.execute("UPDATE assistant_changes SET change = ?, why = ?, state = ?, changed_at = ? WHERE id = ?",
+                             [try Self.what(row.edit, row.options), .optional(row.why), .text(row.state.rawValue), Self.stamp(time), .integer(row.id)])
     }
 
     /// 一批的每一处，先改的在前
@@ -127,6 +147,38 @@ struct EditRecords {
                   let what = KnowledgeStore.read(What.self, row[3]) else { return nil }
             return Row(id: id, batch: batch, item: row[2].integer, edit: what.edit, options: what.options ?? [], why: row[4].text, state: state)
         }
+    }
+
+    // MARK: - 照标注重做的
+
+    func add(_ redo: Redo, line: Int64, at time: Date) throws {
+        try database.execute("INSERT INTO assistant_redos (change_id, noted_id, line_id, note, was, became, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                             [.integer(redo.change), redo.noted.map { .integer($0) } ?? .null, .integer(line), .optional(redo.note),
+                              try redo.was.map(KnowledgeStore.json) ?? .null, .text(redo.became.rawValue), Self.stamp(time)])
+    }
+
+    /// 聊天里这一句照标注改的，先改的在前；撤了的也在
+    func redos(by line: Int64) throws -> [Redo] { try redos("line_id = ? ORDER BY id", [.integer(line)]) }
+    /// 这一批里照标注改过、还算数的，先改的在前
+    func redos(of batch: Int64) throws -> [Redo] {
+        try redos("undone_at IS NULL AND change_id IN (SELECT id FROM assistant_changes WHERE batch_id = ?) ORDER BY id", [.integer(batch)])
+    }
+
+    private func redos(_ which: String, _ values: [SQLite.Value]) throws -> [Redo] {
+        try database.rows("SELECT id, change_id, noted_id, note, was, became, undone_at FROM assistant_redos WHERE \(which)", values).compactMap { row in
+            guard let id = row[0].integer, let change = row[1].integer, let became = row[5].text.flatMap(Row.State.init) else { return nil }
+            return Redo(id: id, change: change, noted: row[2].integer, note: row[3].text, was: KnowledgeStore.read(Redo.Was.self, row[4]), became: became,
+                        over: row[6].text != nil)
+        }
+    }
+
+    func endRedo(_ id: Int64, at time: Date) throws {
+        try database.execute("UPDATE assistant_redos SET undone_at = ? WHERE id = ?", [Self.stamp(time), .integer(id)])
+    }
+
+    /// 他自己又换过这一处了：前面照标注改的不再撤
+    func endRedos(of change: Int64, at time: Date) throws {
+        try database.execute("UPDATE assistant_redos SET undone_at = ? WHERE change_id = ? AND undone_at IS NULL", [Self.stamp(time), .integer(change)])
     }
 
     private static func what(_ edit: Edit?, _ options: [ItemCategories.Place]) throws -> SQLite.Value {

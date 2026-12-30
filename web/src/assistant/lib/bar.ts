@@ -24,11 +24,13 @@ export interface Bar {
   talk: boolean;
   /** ⌘J 时选中的那段字，说的时候一起交过去 */
   quote: Quoted | null;
+  /** ⌘F 叫开的：是来搜的，写好的标注这一回先不带 */
+  seek: boolean;
   /** 每叫开一回加一：光标放进去，里面的字全选上 */
   turn: number;
 }
 
-const START: Bar = { on: false, text: '', query: BLANK, picking: null, kept: '', talk: false, quote: null, turn: 0 };
+const START: Bar = { on: false, text: '', query: BLANK, picking: null, kept: '', talk: false, quote: null, seek: false, turn: 0 };
 export const bar = createStore(START);
 export const useBar = () => useSyncExternalStore(bar.subscribe, bar.get);
 
@@ -40,7 +42,7 @@ const draft = ({ picking, kept, text }: Bar) => (picking ? kept : text);
 /** 叫开它，放好这些条件；没写的什么条件都不放。条件里没带字的，打了一半的接着用。展开着的收起来：是来搜的 */
 export function openBar(query: Conditions | null = null) {
   const was = bar.get(), text = query?.q || draft(was);
-  set({ ...START, on: true, query: { ...(query ?? BLANK), q: '' }, text, turn: was.turn + 1 });
+  set({ ...START, on: true, seek: true, query: { ...(query ?? BLANK), q: '' }, text, turn: was.turn + 1 });
 }
 
 /** ⌘J：把光标放进去，跟助手说话。quote 是页面上选中的那段字；展开着的照旧展开 */
@@ -93,7 +95,7 @@ export const enterBar = () => bar.get().on || set({ on: true });
 /** 点到别处去了 */
 export function leaveBar() {
   const was = bar.get(), text = draft(was), typed = text.trim() !== '';
-  if (was.on) set({ on: false, picking: null, kept: '', text, query: typed ? was.query : BLANK, quote: typed ? was.quote : null });
+  if (was.on) set({ on: false, seek: false, picking: null, kept: '', text, query: typed ? was.query : BLANK, quote: typed ? was.quote : null });
 }
 
 /** 不要了、已经搜了：展开着的也收起来 */

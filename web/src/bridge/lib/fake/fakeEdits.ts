@@ -1,6 +1,7 @@
 // 假外框里助手改过的（助手第 07 张，照后台 app/Sources/Agent/Assistant/Library+Edits.swift 的样子回）：记在内存里，刷新复原。
 // 平常有编好的三批（editSamples.ts）；什么都没收过时一批都没有。撤、再改、点放哪，编的收藏和分类真的跟着变；用户后来又动过的不撤，写在 kept 里。
 // 在聊天里说「归一下」就现场归一批（begin，一步看几条），说「标星」「放进」就点名改一批（change），都在 fakeAssistant.ts 里叫。
+// 指着几处写的标注照字改（redo）：写了分类名字的换到那一类，写「拿出来」的拿出来，别的看不懂、不动。
 // 检查经 window.__fakeShell.edits 摆布。
 import type { Category } from '../categoryProtocol';
 import { categorySet } from '../categoryProtocol';
@@ -173,9 +174,50 @@ export function fakeEdits({ items, categories, put, moved }: FakeEditsAround) {
     take(id, some.map((item) => (star ? { ...filed(item, []), kind: 'starred', on: true } : filed(item, [place]))));
     return id;
   }
+  /** 照标注就地改。was 是动过的几处改以前的样子，撤这一句时照着放回去 */
+  function redo(notes: readonly { row: number; text: string }[]) {
+    const batch = controls.list.find((one) => one.rows.some((row) => row.id === notes[0]!.row))!, was: WireRow[] = [], said: string[] = [];
+    const now = (id: number) => controls.list.find((one) => one.id === batch.id)!.rows.find((one) => one.id === id)!;
+    const swap = (old: WireRow, next: WireRow) => {
+      was.push(old);
+      set(batch.id, { rows: controls.list.find((one) => one.id === batch.id)!.rows.map((one) => (one.id === old.id ? next : one)) });
+    };
+    for (const { row: id, text } of notes) {
+      const row = now(id), shelf = row.kind === 'filed' ? categories().find((one) => text.includes(one.name)) : undefined;
+      if (row.item === undefined || !(shelf || text.includes('拿出来'))) continue;
+      if (row.state === 'done') apply(row, false);
+      const back = !shelf || idsOf(row.from).includes(shelf.id), to = shelf && placeOf(shelf, categories());
+      const next: WireRow = back ? { ...row, note: text, ...(row.options.length ? { state: 'unsure', to: [] } : { state: 'undone' }) }
+        : { ...row, note: text, state: 'done', to: [to!] };
+      if (!back) apply(next, true);
+      swap(row, next);
+      said.push(`《${titleOf(row.item)}》：${shelf ? `放进了「${shelf.name}」` : '拿出来了，没有分类'}`);
+    }
+    // 新建的那一类搬空了，跟着没
+    for (const row of batch.rows) if (row.kind === 'made' && row.state === 'done' && apply(row, false)) swap(row, { ...row, state: 'undone' });
+    return { id: batch.id, said, was };
+  }
+  /** 撤那一句：放回标注以前的样子 */
+  function unredo(id: number, was: readonly WireRow[]) {
+    for (const old of was.toReversed()) {
+      const { rows } = controls.list.find((one) => one.id === id)!, now = rows.find((one) => one.id === old.id)!;
+      if (now.state === 'done') apply(now, false);
+      if (old.state === 'done') apply(old, true);
+      set(id, { rows: rows.map((one) => (one === now ? old : one)) });
+    }
+    moved();
+  }
+  const titleOf = (id: number) => items().find((one) => one.id === id)?.lead.replace(/\s+/g, ' ').slice(0, 24) ?? '';
+  /** 标注的那一处是哪条收藏、哪一类 */
+  const nameOf = (id: number) => {
+    const row = controls.list.flatMap((one) => one.rows).find((one) => one.id === id);
+    return row && (row.item === undefined ? (row.place?.name ?? '') : titleOf(row.item));
+  };
+
   const summaryOf = (id: number) => {
     const batch = controls.list.find((one) => one.id === id);
     return batch && summary(batch);
   };
-  return { controls, paths: EDIT_PATHS as readonly string[], answer, begin, change, summaryOf, undo: (id: number) => turn(id, undefined, false) };
+  const undo = (id: number) => turn(id, undefined, false);
+  return { controls, paths: EDIT_PATHS as readonly string[], answer, begin, change, redo, unredo, nameOf, summaryOf, undo };
 }

@@ -76,7 +76,8 @@ struct AssistantScript: Sendable {
 
     /// 用户说的一句；place 是他那会儿正看着什么
     static func said(_ line: AssistantRecords.Line, _ zone: TimeZone) -> String {
-        "【用户】（\(LocalTime.minute(line.askedAt, zone))）\n\(line.said)" + (line.place.map { "\n〔himind 附注：他\($0)〕" } ?? "")
+        "【用户】（\(LocalTime.minute(line.askedAt, zone))）\n\(line.said.isEmpty ? "（没有另外写话）" : line.said)"
+            + (line.place.map { "\n〔himind 附注：他\($0)〕" } ?? "") + EditNote.told(line.notes)
     }
 
     private func answered(_ line: AssistantRecords.Line) -> String {
@@ -96,7 +97,7 @@ struct AssistantScript: Sendable {
 
     // MARK: - 压
 
-    static func size(_ line: AssistantRecords.Line) -> Int { line.said.count + line.answer.count }
+    static func size(_ line: AssistantRecords.Line) -> Int { line.said.count + line.answer.count + EditNote.told(line.notes).count }
 
     /// 压前几句：最近的留够 keep 个字；spare 是最后几句再长也留着。0 是没有可压的
     static func folding(_ lines: [AssistantRecords.Line], keep: Int, spare: Int) -> Int {
