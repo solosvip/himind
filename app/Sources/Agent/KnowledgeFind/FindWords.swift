@@ -38,6 +38,13 @@ enum FindWords {
         (0x3400...0x9FFF).contains(scalar.value) || (0xF900...0xFAFF).contains(scalar.value) || (0x20000...0x3FFFF).contains(scalar.value)
     }
 
+    /// 一份字里每个词（英文、数字整个词，中文两个字一段）各出现几回
+    static func counted(_ text: String) -> [String: Int] {
+        runs(text).reduce(into: [:]) { counts, run in
+            for word in run.han ? pairs(run.text) : [run.text] { counts[word, default: 0] += 1 }
+        }
+    }
+
     private static func pairs(_ run: String) -> [String] {
         let characters = Array(run)
         guard characters.count > 1 else { return [run] }

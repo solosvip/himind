@@ -153,16 +153,8 @@ actor KnowledgeFinder {
     /// urgent：用户在等（后台别的本地模型让路）；后台自己归类时不是
     private func byMeaning(_ q: String, instruction: String, paragraphs: Bool, urgent: Bool) async -> Meant? {
         do {
-            let query = try await setup.vectors([q], instruction: instruction, urgent: urgent)[0]
-            if query.count != dimensions {
-                try await library.dropKnowledgeVectors(otherThan: query.count * MemoryLayout<Float16>.size)
-                dimensions = query.count
-                wake()
-            }
-            uses += 1
-            try await refresh(query.count)
-            forgetLater()
-            let matches = matrix.best(query, comments: paragraphs, limit: Self.pool)
+            let query = try await setup.vectors([q], instruction: instruction, urgent: urgent)
+            let matches = try await nearest(query, paragraphs: paragraphs, limit: Self.pool)[0]
             let things = try await library.knowledgeThings(matches.map(\.item))
             var found: [KnowledgeIndex.Kind: [String]] = [:]
             var topics: Set<String> = []
@@ -179,6 +171,20 @@ actor KnowledgeFinder {
             AgentLog.write("知识库里按意思找：这一回只按字找：\(error)")
             return nil
         }
+    }
+
+    /// 几段话（算好的向量）各自最像的几样（索引里的号），最像的在前
+    func nearest(_ queries: [[Float]], paragraphs: Bool, limit: Int) async throws -> [[SemanticMatrix.Match]] {
+        guard let width = queries.first?.count else { return [] }
+        if width != dimensions {
+            try await library.dropKnowledgeVectors(otherThan: width * MemoryLayout<Float16>.size)
+            dimensions = width
+            wake()
+        }
+        uses += 1
+        try await refresh(width)
+        forgetLater()
+        return queries.map { matrix.best($0, comments: paragraphs, limit: limit) }
     }
 
     /// 两路的名次合起来：每一样是 1/(fusion + 按字第几) 加 2/(fusion + 按意思第几)；名称里整句有的排最前

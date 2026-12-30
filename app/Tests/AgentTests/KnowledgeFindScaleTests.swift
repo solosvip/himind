@@ -44,6 +44,16 @@ import Testing
         try await within(300, "找：打一个字") { _ in _ = try await find("一") }
         try await within(300, "找：打一句话") { _ in _ = try await find("他说的一句摘要是什么") }
         try await within(300, "找：打主题的名字") { _ in _ = try await find("主题42") }
+        // 新存进来一篇长文，拿全文找旧页，连装成给 AI 看的（工单 知识库 34；按意思那一路用存的时候算好的向量，不在这里量）
+        let long = (0..<300).map { "第 \($0) 段讲主题\($0) 的一件编的事，他说的一句摘要是什么。" }.joined(separator: "\n")
+        try await within(1000, "找：拿一篇长文找旧页") { _ in
+            let pages = try await library.knowledgeTelling(long, kind: .topic, limit: 60)
+            let claims = try await library.knowledgeTelling(long, kind: .claim, limit: 180)
+            let named = try await library.knowledgeNamed(title: "主题42", long)
+            _ = try await library.knowledgeHomes(claims)
+            let past = try await library.knowledgePast(pages: KnowledgeFinder.fused([(named, 1), (pages, 1)]), best: claims)
+            #expect(!past.isEmpty)
+        }
         try await within(500, "找：改一句以后再搜") { round in
             _ = try await KnowledgeTreeTests.change(library, .init(op: .edit, id: KnowledgeScaleTests.topic, field: "name", text: "改名\(round)"))
             _ = try await find("改名\(round)")
