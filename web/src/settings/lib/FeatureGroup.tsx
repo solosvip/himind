@@ -26,10 +26,11 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, translating, intro
   disabled: boolean;
   /** 接在「自动归类」下面的一行：图片照画面归，不用选模型（PhotoFilingRow） */
   photos: ReactNode;
-  /** 选了翻译的模型以后，接在那一行下面的几行（AutoTranslateRows）；subscribed：用的是订阅里的额度 */
-  translating(subscribed: boolean): ReactNode;
-  /** 选了写 GitHub 项目介绍的模型以后，接在那一行下面的几行（IntroRows）；subscribed：用的是订阅里的额度 */
-  intros(subscribed: boolean): ReactNode;
+  // 下面两样没选模型时不画，但一直挂着：等知道选了哪个再去要数据，晚一拍，这一页露出来以后才冒出来几行（待定第 276 张）
+  /** 接在「翻译」下面的几行（AutoTranslateRows）；subscribed：用的是订阅里的额度 */
+  translating(chosen: boolean, subscribed: boolean): ReactNode;
+  /** 接在「GitHub 项目介绍」下面的几行（IntroRows） */
+  intros(chosen: boolean, subscribed: boolean): ReactNode;
   /** 「重做封面」选了模型以后，那一行里多的一颗按钮：改提示词（CoverPromptButton） */
   prompt: ReactNode;
   /** id 是 null：这个功能先不用；options 是另选的模型、思考深度（没写的回默认） */
@@ -96,9 +97,9 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, translating, intro
                 />
               )}
             </Row>
-            {feature.key === 'translate' && chosen && translating(onPlan || !!tool)}
+            {feature.key === 'translate' && translating(!!chosen, onPlan || !!tool)}
             {feature.key === 'quickDecide' && photos}
-            {feature.key === 'projectIntro' && chosen && intros(onPlan || !!tool)}
+            {feature.key === 'projectIntro' && intros(!!chosen, onPlan || !!tool)}
           </Fragment>
         );
       })}

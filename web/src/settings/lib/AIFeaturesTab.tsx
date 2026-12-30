@@ -24,8 +24,8 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
         chatgpt={login.state}
         disabled={off}
         photos={<PhotoFilingRow shell={shell} online={online} />}
-        translating={(subscribed) => <AutoTranslateRows shell={shell} online={online} subscribed={subscribed} />}
-        intros={(subscribed) => <IntroRows shell={shell} online={online} subscribed={subscribed} />}
+        translating={(chosen, subscribed) => <AutoTranslateRows shell={shell} online={online} chosen={chosen} subscribed={subscribed} />}
+        intros={(chosen, subscribed) => <IntroRows shell={shell} online={online} chosen={chosen} subscribed={subscribed} />}
         prompt={<CoverPromptButton shell={shell} disabled={off} />}
         onUse={(feature, id, options) => void use(feature, id, options)}
       />

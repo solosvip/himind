@@ -84,7 +84,10 @@ ab eval "Object.assign($AT, { on: true, waiting: 12, filling: 0, failed: 0, stop
 to_tab 'AI 功能'
 expect "停住了：红字写原因，能重试（防：半天不动，不知道要做什么）" "$(auto_label 自动翻译-now) === '自动翻译已停止，还剩 12 条' && $(auto_desc 自动翻译-now) === '余额不足' \
   && !!$(auto_row 自动翻译-now).querySelector('[data-tone=error]') && $(auto_row 自动翻译-now).querySelector('button').textContent === '重试'"
-ab eval "window.__fakeShell.ai.uses.translate = undefined; window.__fakeShell.setOnline(false); window.__fakeShell.setOnline(true)" >/dev/null
+# 断开画出来了再连上：写在同一下里，页面偶尔把两下并成一下，没有重新去读选了哪个模型
+ab eval "window.__fakeShell.ai.uses.translate = undefined; window.__fakeShell.setOnline(false)" >/dev/null
+expect "（后台先断开）" "$(auto_row 保存后自动翻译).querySelector('[role=switch]').disabled"
+ab eval "window.__fakeShell.setOnline(true)" >/dev/null
 expect "没选翻译的模型：这几行都不出（防：开着的开关其实什么都不做）" "!$(auto_row 保存后自动翻译) && !$(auto_row 自动翻译-now)"
 no_page_errors "自动翻译：设置"
 fi
