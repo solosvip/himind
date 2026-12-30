@@ -143,11 +143,11 @@ function OriginalPage({ shell, item, topicId, reach }: { shell: WindowShell; ite
 }
 
 /** 待归类 */
-function Waiting({ shell, reach }: { shell: WindowShell; reach: Reach }) {
+function Waiting({ shell, reach, onPeek }: { shell: WindowShell; reach: Reach; onPeek(on: boolean): void }) {
   const { held, again, more } = useWaiting(shell);
   if (!held || held.phase === 'loading') return null;
   if (held.phase === 'failed') return <Failed offline={held.offline} message={held.message} again={again} />;
-  return <WaitingPage shell={shell} waiting={held.value} onMore={more} onOpenItem={toItem(reach)} onOpen={open} />;
+  return <WaitingPage shell={shell} waiting={held.value} onMore={more} onOpenItem={toItem(reach)} onOpen={open} onPeek={onPeek} />;
 }
 
 /** 最近更新：右边一回一回，左边知识树跟着亮 */
@@ -208,17 +208,19 @@ function OneEntry({ shell, id, reach }: { shell: WindowShell; id: string; reach:
   return away ? null : <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} onResplit={resplit} />;
 }
 
-export function KnowledgePages({ shell, path, reach, items }: {
+export function KnowledgePages({ shell, path, reach, items, onPeek }: {
   shell: WindowShell;
   path: readonly string[];
   reach: Reach;
   /** 收藏的列表在哪个来源：树还空着时「前往收藏」去那里 */
   items: string;
+  /** 拖着待归类里的一页时，收着的侧栏浮出来 */
+  onPeek(on: boolean): void;
 }) {
   const [kind, id] = path;
   if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
   if (kind === ORIGINAL && id) return <OriginalPage shell={shell} item={id} topicId={path[2]} reach={reach} />;
-  if (kind === 'waiting') return <Waiting shell={shell} reach={reach} />;
+  if (kind === 'waiting') return <Waiting shell={shell} reach={reach} onPeek={onPeek} />;
   if (kind === 'recent') return <Updates shell={shell} />;
   if (kind === 'find' && id) return <Found shell={shell} q={id} />;
   if (kind === 'list' && id) return <List shell={shell} id={id} />;

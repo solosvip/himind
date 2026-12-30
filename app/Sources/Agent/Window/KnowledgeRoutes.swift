@@ -71,8 +71,8 @@ struct KnowledgeRoutes: Sendable {
             let id = try text("id"), rows = try number("rows", Self.rows, in: 0...Self.most)
             return .encoded(try await library.withKnowledge { try $0.branch(id, rows: rows) })
         case KnowledgeAPI.topics:
-            let id = try text("id")
-            return .encoded(try await library.withKnowledge { try $0.topics(under: id, offset: offset, limit: limit) })
+            let id = try text("id"), heads = query["heads"] == "1"
+            return .encoded(try await library.withKnowledge { try $0.topics(under: id, heads: heads, offset: offset, limit: limit) })
         case KnowledgeAPI.topic: return .encoded(try await finder.topic(try text("id")))
         case KnowledgeAPI.entries:
             let direction = try text("direction"), group = query["group"], state = query["state"].flatMap(Knowledge.Idea.State.init(rawValue:))
@@ -87,7 +87,7 @@ struct KnowledgeRoutes: Sendable {
         case KnowledgeAPI.original:
             let (source, sourceId) = try key()
             return .encoded(try await library.knowledgeOriginal(source: source, sourceId: sourceId))
-        case KnowledgeAPI.waiting: return .encoded(try await library.withKnowledge { try $0.waiting(offset: offset, limit: limit) })
+        case KnowledgeAPI.waiting: return .encoded(try await finder.waiting(offset: offset, limit: limit))
         case KnowledgeAPI.recent: return .encoded(try await library.withKnowledge { try $0.recent(offset: offset, limit: limit) })
         default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
         }

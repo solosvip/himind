@@ -1,4 +1,4 @@
-// 主题页工具栏右边那一组：星标、更多（改名、移动到…、合并到…；以前写成一段段正文的，换成一行一件事的排法）。
+// 主题页工具栏右边那一组：星标、更多（改名、移动到…：分支里、别的主题下面；合并到…；以前写成一段段正文的，换成一行一件事的排法）。
 import type { MouseEvent } from 'react';
 import type { Topic, WindowShell } from '../../bridge';
 import { useDirections, useTopic, useTree } from '../../knowledge';
@@ -6,6 +6,7 @@ import { kbPage, navReplace } from '../../nav';
 import { CapButton, Capsule, openMenu, showToast } from '../../parts';
 import { startEditing } from './editing';
 import { nearbyOf } from './nearby';
+import { pickParent } from './ParentPanel';
 import { placeEntries } from './places';
 import { hasProse } from './plan';
 import { useChange, type Run } from './useChange';
@@ -45,10 +46,13 @@ export function TopicTools({ shell, id }: { shell: WindowShell; id: string }) {
   const value = topic.value;
   const more = (event: MouseEvent<HTMLButtonElement>) => {
     const at = event.currentTarget;
+    const moveTo = (to: string, place: string) => void run({ op: 'move', ids: [value.id], to })
+      .then((result) => result.ok && done(run, `已移动到${place}`, result.value.turn));
     // 归在别的一页下面的，也能移回它那个分支里
-    const move = tree.phase === 'ready' ? placeEntries(tree.value.trunks, value.above.length ? undefined : value.path.at(-1)?.id, (node) => {
-      void run({ op: 'move', ids: [value.id], to: node.id }).then((result) => result.ok && done(run, `已移动到「${node.name}」`, result.value.turn));
-    }) : [];
+    const spot = value.above.length ? undefined : value.path.at(-1)?.id;
+    const branches = tree.phase === 'ready' ? placeEntries(tree.value.trunks, spot, (node) => moveTo(node.id, `「${node.name}」`)) : [];
+    const under = () => pickParent(shell, at, value, (one) => moveTo(one.id, `「${one.name}」下面`));
+    const move = branches.length ? [...branches, { kind: 'separator' as const }, { label: '别的主题下面', onSelect: under }] : [];
     // 每存一条自己读一遍开着，才有往下接着写的人
     const canLayOut = directions?.phase === 'ready' && directions.value.studies && hasProse(value);
     const layOut = () => void run({ op: 'layout', id: value.id }).then((result) => result.ok && done(run, '已换成新的排法', result.value.turn));

@@ -1,10 +1,18 @@
-/* 工具栏里那条路：挤不下时各段都以「…」结尾 */
-.tb-crumb { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; font: var(--type-ui); color: var(--c-text-2); }
+/* 工具栏里那条路：占满标题到右边按钮之间那一段，量得出放得下几层（CrumbPath.tsx） */
+.tb-title:has(.tb-crumb), .tb-h:has(.tb-crumb) { flex: 1 1 0; }
+/* 头一颗指上去的灰底比字宽出一点，别被标题裁掉 */
+.tb-h:has(.tb-crumb) { margin-left: calc(-1 * var(--sp-4)); padding-left: var(--sp-4); }
+.tb-crumb { display: flex; align-items: center; gap: var(--sp-8); position: relative; min-width: 0; font: var(--type-ui); color: var(--c-text-2); }
 .tb-crumb .icon { flex: none; color: var(--c-icon); }
 .tb-crumb button, .tb-crumb [aria-current] { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 最后两层还放不下：两层平分，短的那层写全、让出来的给长的 */
+.tb-crumb [data-step] { flex: 1 1 0; max-width: max-content; }
+.tb-crumb[data-measuring] [data-step] { flex: none; }
 .tb-crumb button {
   margin: 0 calc(-1 * var(--sp-4)); padding: var(--sp-2) var(--sp-4); border: 0; border-radius: var(--r-side); background: none;
   appearance: none; font: inherit; color: inherit; cursor: pointer;
 }
-.tb-crumb button:hover { background: var(--c-fill); color: var(--c-text); }
+.tb-crumb .tb-crumb-more { display: flex; flex: none; align-items: center; align-self: stretch; }
+.tb-crumb button:is(:hover, [aria-expanded='true']) { background: var(--c-fill); color: var(--c-text); }
+.tb-crumb button:hover .icon { color: inherit; }
 .tb-crumb [aria-current] { color: var(--c-text); font: var(--type-ui-strong); }

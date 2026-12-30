@@ -18,8 +18,9 @@ extension KnowledgeStore {
         Int(try database.rows("SELECT COUNT(*) FROM kb_entries WHERE aside_at IS NULL AND removed_at IS NULL")[0][0].integer ?? 0)
     }
 
-    /// 几项等着归类
+    /// 几项等着归类：没归的几格、没地方放的几摞、可能是同一样的几对
     func waitingCount() throws -> Int {
-        Int(try database.rows("SELECT COUNT(*) FROM kb_waiting WHERE done_at IS NULL AND kind = 'claims'")[0][0].integer ?? 0)
+        let cells = Int(try database.rows("SELECT COUNT(*) FROM kb_waiting WHERE done_at IS NULL AND kind = 'claims'")[0][0].integer ?? 0)
+        return try cells + stackCount() + twinPairs().count
     }
 }

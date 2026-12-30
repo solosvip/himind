@@ -42,9 +42,6 @@ export function onText(on: string, now: Date): string {
   return `${Number(year) === now.getFullYear() ? '' : `${year}年`}${Number(month)}月`;
 }
 
-/** 夹在话里写，数和汉字之间空开：「到 8 月 15 日为止」 */
-const inSaid = (on: string, now: Date) => onText(on, now).replace(/\d+/g, ' $& ').trim();
-
 /** 条件读成一句：说的是什么时候、在哪儿的写「只在……」，说的是哪一种的写「仅限……」；自己写清了的照原样 */
 function onlyWhen(holds: string): string {
   if (/^(只|仅|除)/.test(holds)) return holds;
@@ -52,13 +49,13 @@ function onlyWhen(holds: string): string {
   return `${lead}${/^[\w]/.test(holds) ? ' ' : ''}${holds}`;
 }
 
-/** 一行后面绿的小字：只在什么时候算数、从哪天起、到哪天为止。happened：时间线上写着的那天，是那天发生的事，不写「起」。
- *  那句话自己已经写着这个日子的不再写一遍 */
-type Timed = Pick<Claim, 'holds' | 'since' | 'until' | 'short' | 'text'>;
-export function whenText({ holds, since, until, short, text }: Timed, happened: boolean, now: Date): string {
-  const said = withDates(saidOf({ short, text }), now).replace(/\s/g, '');
-  const from = since && !said.includes(onText(since, now)) ? `${onText(since, now)}${happened ? '' : '起'}` : '';
-  return [holds && onlyWhen(holds), from, until && `到 ${inSaid(until, now)}为止`].filter(Boolean).join('，');
+/** 一行后面绿的小字：只在什么时候算数、从哪天起、到哪天为止。happened：时间线上写着的那天，只是那天发生的一件事，不写「起」；
+ *  带条件的、写着到哪天为止的、换掉过旧句的，都是从那天起才这样，照写。那句话自己已经写着这个日子的不再写一遍 */
+type Timed = Pick<Claim, 'holds' | 'since' | 'until' | 'short' | 'text' | 'was'>;
+export function whenText({ holds, since, until, short, text, was }: Timed, happened: boolean, now: Date): string {
+  const said = withDates(saidOf({ short, text }), now).replace(/\s/g, ''), once = happened && !holds && !until && !was.length;
+  const from = since && !said.includes(onText(since, now)) ? `${onText(since, now)}${once ? '' : '起'}` : '';
+  return [holds && onlyWhen(holds), from, until && `到 ${onText(until, now)}为止`].filter(Boolean).join('，');
 }
 
 /** 事情就是那天发生的几句 */
@@ -69,7 +66,7 @@ export const happenedOn = (timeline: readonly Moment[], claims: readonly Claim[]
 
 /** 旧的那句下面写什么：到哪天为止，为什么 */
 export function endText({ state, until, why }: Pick<Past, 'state' | 'until' | 'why'>, now: Date): string {
-  const end = state === 'wrong' ? '说错了' : until ? `到 ${inSaid(until, now)}为止` : '不再算数';
+  const end = state === 'wrong' ? '说错了' : until ? `到 ${onText(until, now)}为止` : '不再算数';
   return [end, why && withDates(why, now)].filter(Boolean).join('，');
 }
 

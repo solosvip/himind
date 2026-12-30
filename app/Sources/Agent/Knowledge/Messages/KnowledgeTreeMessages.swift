@@ -104,7 +104,7 @@ extension Knowledge {
         struct Group: Codable, Sendable, Equatable {
             /// 下一层的一处；直接挂在这一处底下的主题自成一组，node 是它自己
             var node: Node
-            /// 这一组一共几个主题
+            /// 这一组一共几个主题；归在别的主题下面的不另算，写在那一行的 below 里
             var topics: Int
             /// 先给前几个
             var rows: [TopicRow]
@@ -139,11 +139,22 @@ extension Knowledge {
         var name: String
         /// 一句话说完；还没写的没有
         var line: String?
+        /// 直接归在它下面的几页；没有的不写
+        var below: [Below]?
         var items: Int
         var written: Bool
         var starred: Bool
         var marks: Marks
+        /// 几句现在说不准；没有的不写
+        var doubts: Int?
         var facets: [Facet]
         var updatedAt: Date
+    }
+
+    /// 归在一页下面的一页。short 是写在上面那一页里时的叫法：和它重的字不写（KnowledgeWording.shorts）
+    struct Below: Codable, Sendable, Equatable {
+        var id: String
+        var name: String
+        var short: String?
     }
 }

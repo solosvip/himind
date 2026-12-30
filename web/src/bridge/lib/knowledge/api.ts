@@ -28,8 +28,8 @@ export interface KnowledgeApi {
   tree(): Promise<Result<KnowledgeTree>>;
   /** 一个主干、分支、下级分支的页：下一层一处一组 */
   branch(id: string): Promise<Result<KnowledgeBranch>>;
-  /** 一处底下全部主题里的一截 */
-  topics(id: string, offset: number): Promise<Result<TopicPage>>;
+  /** 一处底下全部主题里的一截；heads：归在别的主题下面的不单列 */
+  topics(id: string, offset: number, heads?: boolean): Promise<Result<TopicPage>>;
   /** 一个主题的一页 */
   topic(id: string): Promise<Result<Topic>>;
   /** 一条收藏的原文，查过的几句标在字上；key 是「来源/平台编号」 */
@@ -59,8 +59,13 @@ export function knowledgeApi(shell: {
     tree: () => shell.get(KNOWLEDGE_TREE_PATH, [], (body) => tree(body) ?? null, '知识树'),
     // 直接挂着的那一组要全列：多要一些
     branch: (id) => shell.get(KNOWLEDGE_BRANCH_PATH, [at(id), `rows=${KNOWLEDGE_MOST}`], (body) => branch(body) ?? null, '这一页'),
-    topics: (id, offset) =>
-      shell.get(KNOWLEDGE_TOPICS_PATH, [at(id), `offset=${offset}`, `limit=${KNOWLEDGE_MOST}`], (body) => topics(body) ?? null, '这一页'),
+    topics: (id, offset, heads) =>
+      shell.get(
+        KNOWLEDGE_TOPICS_PATH,
+        [at(id), heads ? 'heads=1' : null, `offset=${offset}`, `limit=${KNOWLEDGE_MOST}`],
+        (body) => topics(body) ?? null,
+        '这一页',
+      ),
     topic: (id) => shell.get(KNOWLEDGE_TOPIC_PATH, [at(id)], (body) => topic(body) ?? null, '这个主题'),
     original: (key) => shell.get(KNOWLEDGE_ORIGINAL_PATH, [`key=${encodeURIComponent(key)}`], (body) => original(body) ?? null, '这条收藏的原文'),
     directions: () => shell.get(KNOWLEDGE_DIRECTIONS_PATH, [], (body) => directions(body) ?? null, '知识库'),

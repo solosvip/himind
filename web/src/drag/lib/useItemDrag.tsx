@@ -5,17 +5,18 @@
 // 侧栏收着时，拖了一会儿它自己浮出来（onPeek），放完再收回去。松手这一下不算点开那一条。
 // 拖到能滚的落点区（写着 data-drop-scroll 的，侧栏）的上下边附近，它自己滚（和访达的侧栏一样），离边越近滚得越快：
 // 废纸篓、靠下的分类被挤到看不见的地方时也拖得过去（第 15 张工单）。
-// 用法：给要拖的列表（list），每一行写 data-item-id；行里写着 data-drag-hold 的地方（正文）要先按住一会儿；按钮、链接、输入框按下去不拖。
+// 用法：给要拖的列表（list），每一行写 data-item-id；行里写着 data-drag-hold 的地方（正文）要先按住一会儿；按钮、链接、输入框按下去不拖（按钮上写了 data-drag-ok 的照拖）。
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../../icons';
 import { animate, Avatar, celebrate, flyTo, tokenMs } from '../../parts';
 import './drag.css';
 
-/** 卡片上画什么 */
+/** 卡片上画什么；不写 avatar 的不画头像 */
 export interface DragCard {
-  avatar: string | null;
+  avatar?: string | null;
   name: string;
-  seed: string;
+  seed?: string;
   text: string;
 }
 
@@ -83,7 +84,8 @@ export function useItemDrag(options: ItemDragOptions): { dragging: boolean; over
       const root = latest.current.list();
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !root || !(e.target instanceof Element)) return;
       const row = e.target.closest<HTMLElement>('[data-item-id]');
-      if (!row || !root.contains(row) || e.target.closest('button, a, input, textarea, [data-no-drag]')) return;
+      const held = e.target.closest('button, a, input, textarea, [data-no-drag]');
+      if (!row || !root.contains(row) || (held && !held.hasAttribute('data-drag-ok'))) return;
       const id = Number(row.dataset.itemId);
       const x0 = e.clientX;
       const y0 = e.clientY;
@@ -233,7 +235,8 @@ export function useItemDrag(options: ItemDragOptions): { dragging: boolean; over
     return () => document.removeEventListener('pointerdown', down);
   }, []);
 
-  const layer = session && (
+  // 画在整页最外面：画在哪个列表里，都不会被它裁掉、被侧栏盖住
+  const layer = session && createPortal(
     <div
       ref={token}
       className="drag-token"
@@ -246,10 +249,10 @@ export function useItemDrag(options: ItemDragOptions): { dragging: boolean; over
         {session.cards.map((card, i) => (
           <div key={i} className="drag-card" data-i={i}>
             <div className="drag-card-head">
-              <Avatar src={card.avatar} name={card.name} seed={card.seed} size="xs" />
+              {card.avatar !== undefined && <Avatar src={card.avatar} name={card.name} seed={card.seed ?? card.name} size="xs" />}
               <b>{card.name}</b>
             </div>
-            <div className="drag-card-text">{card.text}</div>
+            {card.text && <div className="drag-card-text">{card.text}</div>}
           </div>
         ))}
         {session.ids.length > 1 && <span className="drag-badge">{session.ids.length}</span>}
@@ -258,7 +261,8 @@ export function useItemDrag(options: ItemDragOptions): { dragging: boolean; over
           {label?.text}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
   return { dragging: live, over, layer };
 }

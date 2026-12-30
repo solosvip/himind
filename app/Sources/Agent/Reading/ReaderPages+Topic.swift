@@ -40,7 +40,7 @@ extension ReaderPages {
     private static func around(_ topic: Knowledge.Topic) -> String {
         func named(_ all: [Knowledge.Ref]) -> String { all.map { "「\($0.name)」编号 \($0.id)" }.joined(separator: "，") }
         return [topic.aliases.map { "也叫：" + $0.joined(separator: "、") }, topic.above.map { "归在这一页下面：" + named($0) },
-                topic.below.map { "下面还有：" + named($0) }].compactMap { $0 }.joined(separator: "\n")
+                topic.below.map { "下面还有：" + named($0.map { .init(id: $0.id, name: $0.name) }) }].compactMap { $0 }.joined(separator: "\n")
     }
 
     /// 「结论」「常见误解」不是哪条收藏的原话：写明是综合的、由哪几条得来

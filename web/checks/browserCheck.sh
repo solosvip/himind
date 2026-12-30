@@ -69,7 +69,7 @@
 #   sourceGrid.sh 再打开两遍：侧栏最上面那几格来源（一排四格、对齐、悬停说明、键盘、没收过的不占格）和分类那几行平时收着的数字（界面整理第 04 张）
 #   notes.sh    再接着：图文页（小红书、Instagram：卡片墙、↑↓ 按眼睛看到的走、详情两种排法、轮播一次一张、看大图、评论）（第 1 段第 32 张工单）
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
-#   tasks.sh    设置里的本地处理和本地模型（第 1 段第 34 张工单）
+#   tasks.sh    设置里的本地处理和本地模型（第 1 段第 34 张工单）；knowledgeUnder.sh 知识库里等着放的几页、一个主题归在另一个下面
 #   knowledge.sh 知识树、分支页、左栏；knowledgeFirst.sh 一个主题都没有时；knowledgeStates.sh 没开、在取、空着；knowledgeWhole.sh 样样齐全的主题页；knowledgeVerdict.sh 开头写了结论的；knowledgeRows.sh 一行一件事
 #   knowledgeTopic.sh 主题页；knowledgeUses.sh 相关资源；knowledgeOriginal.sh 看原文哪句能信；knowledgeEdit.sh、knowledgeMove.sh 在页上改内容；knowledgeRename.sh 改名；knowledgeFind.sh 找
 #   knowledgeSave.sh 存到知识库；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压、线穿不穿；knowledgeSteps.sh 按存入顺序看
@@ -327,7 +327,7 @@ chains=(
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
   "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar"
-  "knowledgeOriginal" "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows"
+  "knowledgeOriginal" "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows" "knowledgeUnder"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

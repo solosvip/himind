@@ -27,6 +27,8 @@ interface PaneBodyProps {
   /** 收藏的列表在哪个来源：知识树还空着时「前往收藏」去那里 */
   items: string;
   reach(page: string, id: number): void;
+  /** 拖着待归类里的一页时，收着的侧栏浮出来 */
+  onPeek(on: boolean): void;
   openTab(tab: string): void;
   /** 这一栏多宽，是不是正拖着窗口 */
   width: number;
@@ -34,7 +36,8 @@ interface PaneBodyProps {
   children: ReactNode;
 }
 
-export function PaneBody({ shell, nav, at, settings, online, inbox, authors, source, items, reach, openTab, width, resizing, children }: PaneBodyProps) {
+export function PaneBody(props: PaneBodyProps) {
+  const { shell, nav, at, settings, online, inbox, authors, source, items, reach, onPeek, openTab, width, resizing, children } = props;
   const { page } = nav, offline = online === false && !settings;
   return (
     <>
@@ -44,7 +47,7 @@ export function PaneBody({ shell, nav, at, settings, online, inbox, authors, sou
       ) : at.inbox ? (
         <InboxPage shell={shell} inbox={inbox} />
       ) : at.kb ? (
-        <KnowledgePages shell={shell} path={page.path} reach={reach} items={items} />
+        <KnowledgePages {...{ shell, reach, items, onPeek }} path={page.path} />
       ) : at.prompts ? (
         <PromptsPage {...{ shell, width, resizing, openTab }} offline={offline && <OfflineNote shell={shell} icon />}
           onItem={(prompt) => void openPromptItem(shell, reach, prompt)} />

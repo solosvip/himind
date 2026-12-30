@@ -33,6 +33,9 @@ function useFeed<T extends Waiting | Recent>(feed: Feed<T> | null): { held: Aske
 export const useWaiting = (shell: WindowShell, active = true) => useFeed(active ? waitingOf(shell) : null);
 export const useRecent = (shell: WindowShell, active = true) => useFeed(active ? recentOf(shell) : null);
 
+/** 待归类一共几样：几项、几摞、几对（左栏那个数也这么数） */
+export const waitingCount = ({ total, stacks, twins }: Waiting) => total + stacks.length + twins.length;
+
 /** 改过知识库：要过的这两份重要一遍（后台随后也会说知识库变了） */
 export function refreshRecords(shell: WindowShell): void {
   const held = windows.get(shell);

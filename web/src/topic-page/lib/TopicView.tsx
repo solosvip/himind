@@ -247,7 +247,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
         <ClaimTools claim={claim} page={topic.id} run={run} nearby={() => nearbyOf(shell, topic)} />
       </>
     );
-    const more = ages && <Also claim={claim} ages={ages} onOpenTopic={onOpenTopic} />;
+    const more = ages && <Also claim={claim} ages={ages} inline={columns === 1 && claim.row && !within} onOpenTopic={onOpenTopic} />;
     return <Proof {...{ claim, sources, head, more, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} spelled={within} now={today} />;
   };
   /** 点正文里的一句，看它的依据；一步步看时先回到整页，点的那一处不动 */

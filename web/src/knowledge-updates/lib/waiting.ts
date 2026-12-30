@@ -1,5 +1,5 @@
 // 待归类那一页怎么分组、办过的几项怎么留在原处、几条收藏的线往哪收。
-import type { WaitingCell } from '../../bridge';
+import type { WaitingCell, WaitingStack, WaitingTwin } from '../../bridge';
 
 /** 办过的一项：做了什么写一句，撤销用这一回的编号；gone 是不归类（整项变淡、叶子收起来） */
 export interface Done {
@@ -14,7 +14,7 @@ export interface Done {
  * 办过的那几项后台不再给，还要留在原处能撤销：照上一回摆的顺序、办的时候的样子留着（跟着后台换新的，会跳到别的组里去），
  * 没办过又不再给的拿掉，新来的插在后台排在它前面那一项的后面。
  */
-export function keep(before: readonly WaitingCell[], rows: readonly WaitingCell[], done: ReadonlyMap<string, Done>): WaitingCell[] {
+export function keep<T extends { readonly id: string }>(before: readonly T[], rows: readonly T[], done: ReadonlyMap<string, Done>): T[] {
   const fresh = new Map(rows.map((row) => [row.id, row]));
   const out = before.filter((row) => fresh.has(row.id) || done.has(row.id)).map((row) => (done.has(row.id) ? row : fresh.get(row.id)!));
   const have = new Set(out.map((row) => row.id));
@@ -27,6 +27,14 @@ export function keep(before: readonly WaitingCell[], rows: readonly WaitingCell[
   return out;
 }
 
+/** 一对没有自己的号：拿两页的号合起来认 */
+export const paired = (twins: readonly WaitingTwin[]) => twins.map((twin) => ({ ...twin, id: twin.pages.map((page) => page.id).join('+') }));
+
+/** 一摞一共几页，归在里面几页下面的也算 */
+export const pagesIn = ({ pages }: Pick<WaitingStack, 'pages'>) => pages.reduce((sum, page) => sum + 1 + page.below, 0);
+
+/** 等着主干点头的那一组：没地方放的几摞也在这里 */
+export const TRUNKS = '确认主干';
 /** 够单独开一个主题的要几条收藏 */
 export const ENOUGH = 3;
 
@@ -39,7 +47,7 @@ export interface Group {
 export function grouped(rows: readonly WaitingCell[]): Group[] {
   const placed = rows.filter((row) => !row.trunk), enough = (row: WaitingCell) => row.sources.length >= ENOUGH;
   return [
-    { name: '确认主干', rows: rows.filter((row) => row.trunk) },
+    { name: TRUNKS, rows: rows.filter((row) => row.trunk) },
     { name: '可以新建主题', rows: placed.filter(enough) },
     { name: '收藏还不够', rows: placed.filter((row) => !enough(row)) },
   ].filter((group) => group.rows.length > 0);

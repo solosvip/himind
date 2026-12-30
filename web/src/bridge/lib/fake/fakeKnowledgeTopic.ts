@@ -18,6 +18,9 @@ export interface AskedTopic {
   path: { id: string; name: string }[];
   /** 同一处的别的主题 */
   siblings: { id: string; name: string }[];
+  /** 归在哪几页下面、下面又有哪几页 */
+  above?: { id: string; name: string }[];
+  below?: { id: string; name: string }[];
 }
 
 /** 这四条照先后哪天存的：按存入顺序看时，一条在一条后面 */
@@ -235,7 +238,8 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   }));
   const timeline = (script.timeline ?? []).filter((one) => one.who < sources.length)
     .map(({ who, ...one }) => ({ ...one, who: [sources[who]!.author], item: sources[who]!.key }));
-  const near = script.near ? { above: asked.siblings.slice(0, 1), below: asked.siblings.slice(1, 3) } : {};
+  const { above, below } = asked;
+  const near = above || below ? { above, below } : script.near ? { above: asked.siblings.slice(0, 1), below: asked.siblings.slice(1, 3) } : {};
   const has = new Set(claims.map((claim) => claim.id));
   const paragraphs = asked.written
     ? script.paragraphs.filter(([, , text]) => [...text.matchAll(/\[\^([^\]\s]+)\]/g)].every(([, id]) => has.has(id!))).map(([at, by, text], i) => ({

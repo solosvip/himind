@@ -145,12 +145,13 @@ export function SayLine({ line, at, ...picking }: Picking & { line: Line; at: st
     };
     return (
       <Fragment key={i}>
-        {!bare && (
+        {run.body.length > 0 && (
           <span {...say}>
             <Pieces pieces={run.body} onOpenUrl={onOpenUrl} />
           </span>
         )}
-        <span className="tp-nb" data-seat={SEAT.test(run.tail.at(-1)?.text ?? '') || undefined}>
+        {/* 一句很短、没有前半句的，底色四个角都圆（data-whole） */}
+        <span className="tp-nb" data-whole={!run.body.length || undefined} data-seat={SEAT.test(run.tail.at(-1)?.text ?? '') || undefined}>
           {!bare && (
             <span {...say}>
               <Pieces pieces={run.tail} onOpenUrl={onOpenUrl} />

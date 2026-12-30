@@ -1,10 +1,11 @@
 // 假外框的待归类和最近更新：放一项、不归类、新增主干、撤回，都记着，两页照记下的回。字全是编的日常小事。
 // 页面地址写 ?kbwaiting=0 看待归类空着的样子，?kbrecent=0 看还没有更新的样子，?kbrecent=500 看很长的一列；
-// ?kbstudy=1 时最上面两回是 himind 自己读收藏写的：一回写了三页，一回来自拖进来的文件、写的那一页还没上树。
+// ?kbloose=1 时待归类里还有没上树的几页（fakeLoose.ts）；?kbstudy=1 时最上面两回是 himind 自己读收藏写的：一回写了三页，一回来自拖进来的文件、写的那一页还没上树。
 import type { WireItem } from '../protocol';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_RECENT_PATH, KNOWLEDGE_WAITING_PATH } from '../knowledge/api';
 import { topicNamed } from './fakeKnowledgeNames';
 import { lookEntry } from './fakeLibrary';
+import { changeLoose, looseNow, type Loose } from './fakeLoose';
 
 const NOW = Date.parse('2026-12-23T09:00:00Z');
 const ago = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString().replace('.000', '');
@@ -139,7 +140,9 @@ function studied(items: readonly WireItem[]): Row[] {
 
 interface Change {
   op?: string;
+  kind?: string;
   id?: string;
+  ids?: string[];
   to?: string;
   name?: string;
   turn?: string;
@@ -148,12 +151,13 @@ interface Change {
 export function fakeRecords() {
   let cells = asked('kbwaiting') === '0' ? [] : [...CELLS];
   let trunk = asked('kbwaiting') === '0' ? null : TRUNK;
+  let loose = looseNow();
   let rows: Row[] | null = null;
   let made = 0;
   /** 新建出来的主题、主干：一个一个号 */
   const fresh = (name: string, ...path: string[]) => ({ id: `n${String(901 + made).padStart(10, '0')}`, name, path, kind: 'topic' });
   /** 这一回之前是什么样，撤回时换回去 */
-  const before = new Map<string, { cells: Told[]; trunk: typeof trunk }>();
+  const before = new Map<string, { cells: Told[]; trunk: typeof trunk; loose: Loose }>();
   const all = (items: readonly WireItem[]) =>
     (rows ??= [...(asked('kbstudy') ? studied(items) : []), ...history(items, Number(asked('kbrecent') ?? 9))]);
 
@@ -163,6 +167,7 @@ export function fakeRecords() {
   });
 
   const waitingPage = (items: readonly WireItem[]) => ({
+    ...loose,
     total: cells.length,
     offset: 0,
     trunks: trunk ? [{ ...trunk, rows: cells.filter((c) => c.trunk === trunk!.id).length }] : [],
@@ -177,7 +182,7 @@ export function fakeRecords() {
 
   const turn = (items: readonly WireItem[], text: string, topic: (typeof TOPICS)[number]) => {
     const id = `r9${String((made += 1)).padStart(9, '0')}`;
-    before.set(id, { cells: [...cells], trunk });
+    before.set(id, { cells: [...cells], trunk, loose });
     all(items).unshift({ id, at: ago(0), by: 'user', can_undo: true, did: [{ what: 'add', topic, text }] });
     return { status: 200, body: { turn: id, topics: [topic.id] } };
   };
@@ -187,7 +192,7 @@ export function fakeRecords() {
       const row = all(items).find((one) => one.id === sent.turn);
       if (!row) return null;
       const was = before.get(row.id);
-      if (was) ({ cells, trunk } = was);
+      if (was) ({ cells, trunk, loose } = was);
       row.can_undo = false;
       row.undone_at = ago(0);
       return { status: 200, body: { turn: `${row.id}u`, topics: row.did.map((one) => one.topic.id) } };
@@ -203,6 +208,12 @@ export function fakeRecords() {
       const done = turn(items, '移出待归类', cell?.near[0] ?? TOPICS[0]!);
       if (cell) cells = cells.filter((one) => one !== cell);
       else trunk = null;
+      return done;
+    }
+    const placed = changeLoose(loose, sent);
+    if (placed) {
+      const done = turn(items, placed.text, TOPICS[0]!);
+      loose = placed.left;
       return done;
     }
     const offered = trunk;

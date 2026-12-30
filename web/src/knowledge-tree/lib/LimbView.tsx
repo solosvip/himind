@@ -79,11 +79,21 @@ function Row({ row, left, reach, onOpen, onMenu }: Acts & { row: LimbRow; left: 
       <span className="kt-row-text">
         <b data-walk={topic.id}>{topic.name}</b>
         {topic.line && <i>{topic.line}</i>}
+        {topic.below.length > 0 && (
+          <span className="kt-row-below">
+            {topic.below.map((one) => (
+              <span key={one.id} data-walk={one.id} onClick={(event) => (event.stopPropagation(), onOpen({ kind: 'topic', id: one.id }))}>
+                {one.short ?? one.name}
+              </span>
+            ))}
+          </span>
+        )}
       </span>
       <span className="kt-row-count">
         {!topic.written && <span>{`${topic.items} 条收藏 · 还没写`}</span>}
         {topic.written && topic.marks.confirmed > 0 && <span>{`已证实 ${topic.marks.confirmed}`}</span>}
         {topic.written && topic.marks.wrong > 0 && <span data-wrong>{`有误 ${topic.marks.wrong}`}</span>}
+        {topic.doubts > 0 && <span data-wrong>{`说不准 ${topic.doubts}`}</span>}
       </span>
     </button>
   );

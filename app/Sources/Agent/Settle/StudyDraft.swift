@@ -20,8 +20,9 @@ struct StudyDraft: Sendable {
         var under = ""
         /// 可能和哪一页是同一样（编的号）
         var maybe = ""
-        /// 并进了哪一页（编的号）、凭什么
+        /// 并进了哪一页（编的号）
         var into: String?
+        /// 凭什么说是同一样、可能是同一样
         var why = ""
         /// 没给它看的还有几条；一条都没给的（只露了个名字）是 nil
         var left: Int?
@@ -210,7 +211,7 @@ struct StudyDraft: Sendable {
         func code(_ asked: String) -> String { ids[asked] ?? ids[Self.bare(asked)] ?? Self.bare(asked) }
         for (thing, at) in zip(answer.things, taken.pages) {
             if let under = page(code(thing.under)) { pages[at].under = under == at ? "" : Self.pageCode(under) } else { pages[at].under = thing.under }
-            if let maybe = page(code(thing.maybe)), maybe != at { pages[at].maybe = Self.pageCode(maybe) }
+            if let maybe = page(code(thing.maybe)), maybe != at { (pages[at].maybe, pages[at].why) = (Self.pageCode(maybe), thing.why) }
         }
         for more in answer.aliases { if let at = page(code(more.id)) { more.aliases.forEach { add(alias: $0, to: at) } } }
         for one in answer.claims {

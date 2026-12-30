@@ -69,7 +69,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
         {row('recent', 'clock', '最近更新', value?.totals.recent)}
         {row('waiting', 'inbox', '待归类', value?.waiting)}
       </div>
-      <div className="sb-scope" ref={scope}>
+      <div className="sb-scope" data-drop-scroll="" ref={scope}>
         {value && value.trunks.length > 0 && (
           <>
             <button type="button" className="sb-sec sb-sec-cat sb-pack part-focus" aria-expanded={!shut.has('trunks')} onClick={() => shut.toggle('trunks')}>

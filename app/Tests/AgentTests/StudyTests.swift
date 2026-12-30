@@ -29,11 +29,11 @@ import Testing
     }
 
     /// 新的资料库里先有一根主干「咖啡」，开着「每存一条，自己读一遍」。rest 是用户改完多久才接着写
-    static func start(_ model: Model = Model(facts, pages: pages), on: Bool = true, rest: TimeInterval = 0) async throws -> Run {
+    static func start(_ model: Model = Model(facts, pages: pages), on: Bool = true, settles: Bool = true, rest: TimeInterval = 0) async throws -> Run {
         let clock = TestClock()
         let agent = try await TestAgent.start(clock: clock, localAskers: { id, _ in id == "fake0" ? model : nil }, settlePace: .init(rest: rest))
         let run = Run(agent: agent, model: model, clock: clock)
-        for feature in ["knowledgeSplit", "knowledgeSettle"] { try await use(run, feature, "fake0") }
+        for feature in settles ? ["knowledgeSplit", "knowledgeSettle"] : ["knowledgeSplit"] { try await use(run, feature, "fake0") }
         _ = try await run.library.withKnowledge { try $0.change(.init(op: .create, kind: .trunk, name: "咖啡"), at: clock.date).reply }
         if on { try await turn(run, true) }
         return run
@@ -221,7 +221,8 @@ import Testing
         #expect(peelPage.path.map(\.name) == ["咖啡"] && peelPage.above?.map(\.name) == ["手冲咖啡"] && peelPage.below == nil)
         #expect(brewPage.above == nil && brewPage.below?.map(\.name) == ["陈皮手冲"])
         let branch = try await run.library.withKnowledge { try $0.branch(trunk.id, rows: 6) }
-        #expect(Set(branch.groups.flatMap(\.rows).map(\.name)) == ["手冲咖啡", "陈皮手冲"], "\(branch.groups)")
+        #expect(branch.groups.flatMap(\.rows).map { [$0.name] + ($0.below ?? []).map(\.name) } == [["手冲咖啡", "陈皮手冲"]], "归在它下面的写在那一行里：\(branch.groups)")
+        #expect(branch.groups.map(\.topics) == [1] && branch.node.topics == 2)
         #expect(try await KnowledgeTreeTests.broken(run.library).isEmpty)
     }
 
@@ -264,9 +265,11 @@ import Testing
     @Test("原文是外文、头一遍没找着的旧说法：拿新写的几条再找一遍，给它看，该划的划") func glances() async throws {
         let moved = Fact(says: "Keep the router out of the metal box", text: "路由器从弱电箱里拿出来了", on: ["家里的网"], section: "摆放",
                          old: "路由器别塞进弱电箱里", how: .ended)
-        let run = try await Self.start(Model([moved]), on: false)
+        let run = try await Self.start(Model([moved]), on: false, settles: false)
         defer { run.agent.stop() }
+        // 建库时自己归：先不给沉淀选模型，不然它也抢着归一遍
         let ids = try await KnowledgeFindFixtures.build(run.library, [KnowledgeFindFixtures.subjects[14]])
+        try await Self.use(run, "knowledgeSettle", "fake0")
         run.clock.advance(seconds: 5)
         try await Self.turn(run, true)
         try await Self.keep(run, "101", [moved.says])

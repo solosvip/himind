@@ -211,9 +211,11 @@ final class StudyModel: AIAsker, @unchecked Sendable {
 
     // MARK: - 一格一格
 
+    static let looksAlike = "说的都是家里那一棵"
+
     static func thing(_ id: String, _ page: Page, under: String? = nil, maybe: String = "") -> JSONValue {
         .object(["id": .string(id), "名": .string(page.name), "别名": .array(page.aliases.map(JSONValue.string)), "是什么": .string(page.what),
-                 "归在哪下面": .string(under ?? page.under), "可能就是": .string(maybe)])
+                 "归在哪下面": .string(under ?? page.under), "可能就是": .string(maybe), "凭什么": .string(maybe.isEmpty ? "" : looksAlike)])
     }
 
     static func spot(_ page: String, _ fact: Fact) -> JSONValue {

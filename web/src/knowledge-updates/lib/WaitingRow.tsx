@@ -5,6 +5,7 @@ import type { Target } from '../../knowledge-tree';
 import { reachable, Source } from '../../library';
 import { Button, tokenPx } from '../../parts';
 import { Converge } from './Converge';
+import { DoneLine } from './DoneLine';
 import { nearest, nearName } from './places';
 import { converge, ENOUGH, type Done } from './waiting';
 
@@ -54,14 +55,7 @@ export function WaitingRow({ row, trunk, done, room, actions }: {
       <Converge count={row.sources.length} state={state} />
       <div className="kb-wt-to" style={{ '--kb-wt-lead': `${lead}px` } as CSSProperties}>
         <h3>{row.name}</h3>
-        {done ? (
-          <p className="kb-wt-done">
-            {done.text}
-            <Button autoFocus={done.byKey} busy={!done.turn} onClick={() => actions.undo(done)}>
-              撤销
-            </Button>
-          </p>
-        ) : (
+        {done ? <DoneLine done={done} onUndo={actions.undo} /> : (
           <>
             <p>{row.why}</p>
             {near && (

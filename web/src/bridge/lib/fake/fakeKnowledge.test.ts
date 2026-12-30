@@ -69,13 +69,13 @@ describe('假外框的知识树', () => {
   });
 });
 
-/** 一份数据里带着号和名字的，一样一个 */
+/** 一份数据里带着号和名字的，一样一个。待归类的一摞用的是头一页的号、写的是那一处的名字，它自己不算 */
 function namesIn(value: unknown, into = new Map<string, Set<string>>()): Map<string, Set<string>> {
   if (Array.isArray(value)) for (const one of value) namesIn(one, into);
   else if (value && typeof value === 'object') {
     const { id, name, title } = value as Record<string, unknown>;
     const called = name ?? title;
-    if (typeof id === 'string' && typeof called === 'string') into.set(id, (into.get(id) ?? new Set()).add(called));
+    if (typeof id === 'string' && typeof called === 'string' && !('pages' in value)) into.set(id, (into.get(id) ?? new Set()).add(called));
     for (const one of Object.values(value)) namesIn(one, into);
   }
   return into;

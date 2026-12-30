@@ -74,6 +74,12 @@ final class KnowledgeShape {
         return try (spot.kind == .topic ? [spot] : []) + children.flatMap { try topics(under: $0.id) }
     }
 
+    /// 底下的主题，归在别的主题下面的不单列：一页一行时照它
+    func heads(under id: String) throws -> [Spot] {
+        let all = try fresh()
+        return try topics(under: id).filter { $0.id == id || $0.parent.flatMap { all[$0] }?.kind != .topic }
+    }
+
     /// 几根主干（没上树的主题也没有上一层，不算）
     func trunks() throws -> [Spot] { try children(of: nil).filter { $0.kind == .trunk } }
 

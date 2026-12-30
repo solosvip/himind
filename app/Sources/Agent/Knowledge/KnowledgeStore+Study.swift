@@ -84,7 +84,7 @@ private final class KnowledgeStudying {
             // 老页写的是一段段的正文：这一回动到了它，换成一行一件事
             if try turn.layOut(id) { tell(id) { $0.laidOut = true } }
         }
-        try turn.climb(order)
+        try turn.climb()
         try tell()
     }
 
@@ -118,8 +118,9 @@ private final class KnowledgeStudying {
             let page = draft.pages[at]
             guard let id = pages[at] else { continue }
             let under = draft.page(page.under).map { pages[$0] ?? "" } ?? page.under, maybe = draft.page(page.maybe).flatMap { pages[$0] }
+            let why = maybe == nil ? nil : page.why.orNil
             try turn.update(.nodes, id, ["what": page.what.orNil.map(SQLite.Value.text) ?? .null, "wants": under.orNil.map(SQLite.Value.text) ?? .null,
-                                         "maybe": maybe.map(SQLite.Value.text) ?? .null])
+                                         "maybe": maybe.map(SQLite.Value.text) ?? .null, "maybe_why": why.map(SQLite.Value.text) ?? .null])
             tell(id) { $0.fresh = true }
         }
     }
@@ -176,7 +177,9 @@ private final class KnowledgeStudying {
               UNION ALL SELECT 1 FROM kb_places p JOIN kb_nodes f ON f.id = p.facet WHERE f.parent = ?1 AND p.gone_at IS NULL AND p.mine IS NOT NULL LIMIT 1
             """, [.text(old.id)]).isEmpty
         guard !busy else {
-            try turn.update(.nodes, old.id, ["maybe": .text(new.id)])
+            // 用户说过不是同一样的、已经等着他看的，不再提
+            guard try !turn.areApart(old.id, new.id), old.row["maybe"]?.text != new.id, new.row["maybe"]?.text != old.id else { return }
+            try turn.update(.nodes, old.id, ["maybe": .text(new.id), "maybe_why": draft.pages[at].why.orNil.map(SQLite.Value.text) ?? .null])
             wrote = true
             return tell(old.id) { $0.changed.append("可能和「\((try? self.turn.name(of: new.id)) ?? "")」是同一样") }
         }
@@ -194,12 +197,7 @@ private final class KnowledgeStudying {
         // 挂在它下面的几页、它的别的叫法、还缺的跟过去；它原来的名字也算一个叫法
         try turn.rehang(old.id, onto: new.id)
         try turn.follow(topic: old.id, into: new.id)
-        let key = PageNames.key(name)
-        if try key != PageNames.key(turn.name(of: new.id)),
-           try database.rows("SELECT 1 FROM kb_aliases WHERE topic = ? AND key = ?", [.text(new.id), .text(key)]).isEmpty {
-            try turn.insert(.aliases, ["id": .text(KnowledgeID.new(.alias)), "topic": .text(new.id), "name": .text(name), "key": .text(key), "item": .null,
-                                       "said": .integer(1)])
-        }
+        try turn.call(new.id, name)
         try turn.update(.nodes, old.id, ["gone_at": .text(turn.stamp), "gone_to": .text(new.id)])
         wrote = true
         tell(new.id) { $0.changed.append("合并「\(name)」") }

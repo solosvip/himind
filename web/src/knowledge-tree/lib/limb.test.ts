@@ -16,9 +16,11 @@ const row = (id: string, day: number, items = 4): TopicRow => ({
   id,
   name: `编的主题 ${id}`,
   line: null,
+  below: [],
   items,
   written: true,
   starred: false,
+  doubts: 0,
   marks: { confirmed: 1, single: 0, disputed: 0, wrong: 0 } as TopicRow['marks'],
   facets: [{ name: '做法', updatedAt: `2026-12-${String(day).padStart(2, '0')}T00:00:00Z` }],
   updatedAt: `2026-12-${String(day).padStart(2, '0')}T00:00:00Z`,
@@ -104,6 +106,27 @@ describe('一层那一页', () => {
         }
       }
     }
+  });
+
+  it('题目、一句话、下面几页的小名字都有的那一行高一截；没有一句话的不用；窄窗口只留题目，也不用（防：小名字压着下一行；行距忽大忽小）', () => {
+    const under = page(3, []), below = [{ id: 'b', name: '归在下面的', short: null }];
+    const rows = under.groups[0]!.rows.map((one, i) => ({ ...one, line: i ? '一句话' : null, below: i < 2 ? below : [] }));
+    const nested: KnowledgeBranch = { ...under, groups: [{ ...under.groups[0]!, rows }] };
+    const steps = (box: { width: number; height: number }) => {
+      const ys = lay(nested, box).rows.map((one) => Math.round(one.y));
+      return ys.slice(1).map((y, i) => y - ys[i]!);
+    };
+    expect(steps(DESK)).toEqual([86, 86]);
+    expect(new Set(steps({ width: 700, height: 760 })).size).toBe(1);
+  });
+
+  it('列出来的下面还归着几个时，「还有 N 个」那一股不把它们的收藏全算上（防：两个主题的那一股比四个的还粗）', () => {
+    const full = page(0, [6]), group = full.groups[0]!;
+    const rows = group.rows.map((one) => ({ ...one, below: ['一', '二'].map((name) => ({ id: `${one.id}${name}`, name, short: null })) }));
+    // 六个各四条，归在头四个下面的八个各四条
+    const out = lay({ ...full, groups: [{ ...group, node: { ...group.node, items: 56 }, rows }] });
+    const more = out.rows.find((one) => one.more)!;
+    expect(out.strands.filter((one) => one.key.startsWith(`${more.key}|`))).toHaveLength(8);
   });
 
   it('排两回一样（防：每次打开线都换样子）', () => {

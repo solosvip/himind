@@ -50,7 +50,10 @@ import Testing
         // 一页最上面的什么时候写、老页换排法
         Library.topQueue,
         Library.layOutQueue,
-        KnowledgeTurn.wanting,
+        KnowledgeLoose.readyPages,
+        KnowledgeLoose.standing,
+        KnowledgeTurn.followed,
+        KnowledgeStore.maybes,
         "SELECT 1 FROM kb_sources WHERE claim = ? AND item = ?",
         "SELECT id FROM kb_turns WHERE item = ?",
         // 选题只列未写的、各几个

@@ -20,9 +20,11 @@ export type KnowledgeChange =
   | { op: 'star'; id: string; on: boolean }
   /** 选题写没写过；写了的可以带发出去的网址，不带就是没有 */
   | { op: 'status'; id: string; state: IdeaState; url?: string }
-  /** 主题移到别的分支；说法、一个方面移到别的主题。说法能放在好几页上，page 写从哪一页（主题）移走，别的页上的还在 */
+  /** 主题移到别的分支、归到别的主题下面；说法、一个方面移到别的主题。说法能放在好几页上，page 写从哪一页（主题）移走，别的页上的还在 */
   | { op: 'move'; ids: readonly string[]; to: string; page?: string }
   | { op: 'merge'; ids: readonly string[]; into: string }
+  /** 这两页不是同一样东西：以后不再提 */
+  | { op: 'apart'; ids: readonly string[] }
   /** 在一个主题里添一段自己写的 */
   | { op: 'create'; kind: 'paragraph'; to: string; text: string }
   /** 段落照新的顺序排 */
@@ -31,6 +33,8 @@ export type KnowledgeChange =
   | { op: 'place'; id: string; to: string; name?: string }
   /** 同意新增一根主干 */
   | { op: 'accept'; id: string; name: string }
+  /** 新增一根主干：等着放在它下面的几页自己上去 */
+  | { op: 'create'; kind: 'trunk'; name: string }
   /** 删一段、移出一个条目；待归类里的一项、一句、一根提议的主干 */
   | { op: 'remove'; id: string }
   /** 从主题 to 的「相关资源」里移除一个条目：它还在知识库里 */

@@ -3,11 +3,12 @@ import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_ORIGINAL_PATH, 
 import type { WireItem } from '../protocol';
 import { sayIn, straySays } from './fakeGrown';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
-import { LATELY, placeId } from './fakeKnowledgeNames';
+import { LATELY, placeId, topicNamed } from './fakeKnowledgeNames';
 import { FAKE_KINDS, shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage, wholeAsked } from './fakeKnowledgeTopic';
 import { answerLibrary } from './fakeLibrary';
 import { directionRef, DIRECTIONS } from './fakeLibraryWords';
+import { loosePage } from './fakeLoose';
 import { fakeOriginal, type OpenTopic } from './fakeOriginals';
 import { fakeRecords } from './fakeRecords';
 
@@ -115,7 +116,7 @@ function build(kind: FakeKind, full: boolean) {
       // 近七天更新过几个
       recent: flat.filter((one) => NOW - Date.parse(one.updated_at) < 7 * DAY).length,
     },
-    waiting: kind === 'none' && !split ? 0 : 3,
+    waiting: kind === 'none' && !split ? 0 : asked.has('kbloose') ? 6 : 3,
     recent: [...flat]
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
       .slice(0, 4)
@@ -138,6 +139,22 @@ if (kindAsked() === 'huge') [false, true].forEach((full) => fakeTree('huge', ful
 
 type Place = ReturnType<typeof build>['trunks'][number];
 type Held = { id: string; name: string; items: number; written: boolean; updated_at: string; facets: number };
+
+/**
+ * ?kbunder=1：一处的主题五个一组，第二个归在头一个下面、第三个归在第二个下面；一层的页上只列没归在别人下面的，名字写在上面那一行里。
+ * 回这一处每个主题的上一页
+ */
+function nested(topics: readonly Held[]): Map<string, Held> {
+  if (!new URLSearchParams(globalThis.location?.search ?? '').has('kbunder')) return new Map();
+  return new Map(topics.flatMap((one, i) => (i % 5 === 1 || i % 5 === 2 ? [[one.id, topics[i - 1]!]] : [])));
+}
+
+/** 归在一个主题下面的几页；「手冲发酸怎么调」下面多两页，其中一页名字里带着它的名字 */
+function belowOf(topic: Held, above: ReadonlyMap<string, Held>, all: readonly Held[]) {
+  const own = all.filter((one) => above.get(one.id) === topic).map(({ id, name }) => ({ id, name }));
+  if (!above.size || topic.id !== topicNamed('手冲发酸怎么调').id) return own;
+  return [...own, topicNamed('浅烘怎么冲'), { ...topicNamed('手冲发酸怎么调的几个例子'), short: '几个例子' }];
+}
 
 const FACETS = ['先看什么', '怎么做', '多久一次', '常见的错', '换个办法'];
 
@@ -171,7 +188,14 @@ function fakeBranch(id: string, rows: number) {
   const node = ({ id, kind, name, topics, items, updated_at }: Place) => ({ id, kind, name, topics, items, updated_at });
   // 和后台一样：最近更新的在前
   const newest = (topics: Held[]) => [...topics].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, rows);
-  const group = (from: Place, topics: Held[]) => ({ node: node(from), topics: topics.length, rows: newest(topics).map(row) });
+  const group = (from: Place, topics: Held[]) => {
+    const above = nested(topics), heads = topics.filter((one) => !above.has(one.id));
+    const rowOf = (topic: Held, at: number) => {
+      const below = belowOf(topic, above, topics), doubts = above.size && at % 3 === 1 ? { doubts: at + 1 } : {};
+      return { ...row(topic, at), ...doubts, ...(below.length ? { below } : {}) };
+    };
+    return { node: node(from), topics: heads.length, rows: newest(heads).map(rowOf) };
+  };
   const own = place.list as Held[];
   return {
     node: node(place),
@@ -214,9 +238,17 @@ export function everyTopic(): EveryTopic[] {
 
 function fakeTopic(id: string, items: readonly WireItem[]) {
   const found = findTopic(fakeTree(kindAsked(), true).trunks as Place[], id);
+  const loose = found ? undefined : loosePage(id);
+  if (loose) {
+    const { above, under } = loose;
+    const near = { path: [], siblings: [], above: above.map(named), below: under.map(named) };
+    return fakeTopicPage({ ...loose, ...near, written: true, updated_at: new Date(NOW).toISOString() }, items);
+  }
   if (!found) return null;
-  const siblings = (found.path.at(-1)!.list as Held[]).filter((one) => one.id !== id);
-  return fakeTopicPage({ ...found.held, path: found.path.map(named), siblings: siblings.map(named) }, items);
+  const all = found.path.at(-1)!.list as Held[], up = nested(all), above: Held[] = [];
+  for (let at = up.get(id); at; at = up.get(at.id)) above.unshift(at);
+  const near = up.size ? { above: above.map(named), below: belowOf(found.held, up, all) } : {};
+  return fakeTopicPage({ ...found.held, ...near, path: found.path.map(named), siblings: all.filter((one) => one.id !== id).map(named) }, items);
 }
 
 /** 主题移过去以后挂在哪几层下面 */
