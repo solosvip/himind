@@ -65,6 +65,19 @@ expect "（撤销了，又是两页）" "$(state $pair) === 'open'"
 press $pair 不是同一样
 expect "不是同一样：说清以后不再提（防：每次打开又问一遍）" "$(state $pair) === 'gone' && $(said $pair).includes('以后不再提')"
 
+# 矮窗口里，靠下的按钮上挑放哪：名单开在按钮上面
+ab set viewport 1440 640 >/dev/null
+spot="[...$(wt $stall).querySelectorAll('button')].find((one) => one.textContent === '选择位置')"
+gap="(() => { const list = document.querySelector('$open_panel')?.getBoundingClientRect();
+  return list && Math.round($spot.getBoundingClientRect().top - list.bottom); })()"
+expect "（窗口矮了，按钮在下半截）" "innerHeight === 640 && $spot.getBoundingClientRect().top > 400"
+press $stall 选择位置
+expect "名单开在按钮上面" "$gap === 6 && $choices.length > 9"
+ab keyboard type 手冲发酸 >/dev/null
+expect "打字筛掉几行：名单还在按钮上面，贴着它（防：一变矮就翻到按钮下面，正要点的那一行跑了）" "$gap === 6 && $choices.length < 4 || $gap + ' ' + $choices.length"
+ab press Escape >/dev/null
+ab set viewport 1440 900 >/dev/null
+expect "（面板收了）" "!document.querySelector('$open_panel') && innerHeight === 900"
 ab eval "$(wt $stall).querySelector('[data-page] button').click()" >/dev/null
 expect "点页名：看那一页写了什么（防：只有一个名字，不知道该放哪）" "document.querySelector('.tp-art h1')?.textContent === '旧书摊' && !document.querySelector('.kb-walk')"
 no_page_errors "知识库：等着放的几页"
@@ -113,7 +126,7 @@ to_kb '&kbunder=1'
 to_page .kt-trunk '.kt-limb .kt-row'
 row="[...document.querySelectorAll('.kt-limb .kt-row')].find((one) => one.querySelector('b').textContent === '手冲发酸怎么调')"
 check "分支页：归在别人下面的不另列一行，写在上面那一页的下面，去掉重的字（防：五个名字差不多的主题排成五行）" \
-  "[...$row.querySelectorAll('.kt-row-below > span')].map((one) => one.textContent).join() === '水温多少合适,浅烘怎么冲,几个例子'
+  "[...$row.querySelectorAll('.kt-row-below > button')].map((one) => one.textContent).join() === '水温多少合适,浅烘怎么冲,几个例子'
     && ![...document.querySelectorAll('.kt-limb .kt-row b')].some((one) => one.textContent === '水温多少合适')"
 check "多写了一行小名字，也不压着下一行；说不准的写着几句" \
   "(() => { const all = [...document.querySelectorAll('.kt-limb .kt-row')].map((one) => one.getBoundingClientRect()).sort((a, b) => a.top - b.top);
@@ -135,7 +148,11 @@ for size in 760x900 520x800; do
 done
 ab set viewport 1440 900 >/dev/null
 expect "（又是宽窗口）" "$row.getBoundingClientRect().left > 700"
-ab eval "[...$row.querySelectorAll('.kt-row-below > span')][0].click()" >/dev/null
+ab eval "document.querySelector('.kt-limb .kt-scroll').style.width = '640px'" >/dev/null
+expect "放不下的那个小名字整个不写，键盘也不去（防：按 Tab 停在看不见的一个上）" "[...$row.querySelectorAll('.kt-row-below > button')].map((one) => one.inert).join() === 'false,false,true'"
+ab eval "document.querySelector('.kt-limb .kt-scroll').style.width = ''" >/dev/null
+expect "拉宽了又写出来" "![...$row.querySelectorAll('.kt-row-below > button')].some((one) => one.inert)"
+ab eval "[...$row.querySelectorAll('.kt-row-below > button')][0].click()" >/dev/null
 expect "点小名字：直接进那一页，工具栏写着它归在谁下面（防：点了进的是上面那一页）" "$steps === '知识树 › 咖啡 › 冲煮 › 手冲 › 手冲发酸怎么调' && !document.querySelector('.kb-walk')"
 ab eval "document.querySelector('.tp-facts .tp-links button').click()" >/dev/null
 expect "「下面的页」再往里走一层" "$steps === '知识树 › 咖啡 › 冲煮 › 手冲 › 手冲发酸怎么调 › 水温多少合适' && !document.querySelector('.kb-walk')"

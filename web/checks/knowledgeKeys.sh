@@ -57,9 +57,17 @@ no_page_errors "知识库：只用键盘走左栏和知识树"
 fi
 
 if section 2 分支页和主题页; then
-by_keys
+# 有几个主题归在另一个下面：它们是一行里跟着的小名字，也要一个个走得到
+by_keys '&kbunder=1'
 to_page .kt-trunk '.kt-limb .kt-row'
 tab_through 分支页 .list-pane '.kt-group|.kt-row, .tb >'
+check "分支页：跟在一行下面的小名字，一个个都轮到，走完接着下一行（防：只有鼠标点得着）" \
+  "$K.walk.stops.map((s) => s.name).join('、').includes('、水温多少合适、浅烘怎么冲、几个例子、浓缩流得太快怎么办')"
+ab eval "document.querySelector('.kt-row-below button').focus()" >/dev/null
+ab press Enter >/dev/null
+expect "停在小名字上按 Enter：进的是那一页，不是它上面那一页" "document.querySelector('.tp-art h1')?.textContent === '水温多少合适' && !document.querySelector('.kb-walk')"
+ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+expect "（退回分支页）" "!!document.querySelector('.kt-limb .kt-row') && !document.querySelector('.kb-walk')"
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
 tab_through 主题页 .list-pane '.tp-src, .tp-toc, .tp-more|.tp-undo|.tp-art, .tp-proof, .tp-dock >, .tb >'
 heard "五种标记读屏都念得出来，跟着那一句（防：标记只画成一片叶子，或者只有颜色不一样）" .tp-art \
@@ -77,10 +85,10 @@ repeat 362; do steps+=("press Tab" "eval $K.note()"); done
 ab batch --bail "${(@)steps}" >/dev/null
 check "三百行的一页一路按到底：六十个组名、三百行，每一处都轮到一次（防：组名先走完，页面滚到最底，前面几百行键盘走不到）" \
   "(() => { const names = (css) => new Set($K.walk.stops.filter((s) => s.el.matches(css)).map((s) => s.name)).size;
-     const many = [$K.walk.stops.length, names('.kt-group'), names('.kt-row')].join(' ');
+     const many = [$K.walk.stops.length, names('.kt-group'), names('.kt-row-open')].join(' ');
      return ($K.walk.out && many === '360 60 300') || '走到 ' + many; })()"
 check "三百行的一页：先后和从上到下看到的一样，每个组名后面跟着它自己那几行（防：一会儿上一会儿下）" \
-  "$K.fine([...$K.jumps('.kt-group|.kt-row'), ...$K.walk.stops.filter((s, i, all) => s.el.matches('.kt-row') &&
+  "$K.fine([...$K.jumps('.kt-group|.kt-row'), ...$K.walk.stops.filter((s, i, all) => s.el.matches('.kt-row-open') &&
      !s.name.startsWith(all.slice(0, i).findLast((one) => one.el.matches('.kt-group'))?.name)).map((s) => '不在自己那一组：' + s.name)])"
 check "三百行的一页：走到哪一行，哪一行都看得见（防：焦点跑到底下的框后面、淡没了的那一段里）" "$K.fine($K.wrong())"
 no_page_errors "知识库：只用键盘走三百行的一页"

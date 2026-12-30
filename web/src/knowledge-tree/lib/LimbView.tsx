@@ -26,6 +26,7 @@ interface LimbViewProps {
   onMenu(node: Ref, event: MouseEvent<HTMLElement>): void;
 }
 
+type LimbTopic = NonNullable<LimbRow['topic']>;
 type Acts = Pick<LimbViewProps, 'onOpen' | 'onMenu'>;
 
 function Tile({ scene, index, width, height }: { scene: Scene; index: number; width: number; height: number }) {
@@ -54,48 +55,68 @@ function GroupName({ name: { node, count, left, y }, onOpen, onMenu }: Acts & { 
   );
 }
 
+/** 归在它下面的几页：一排小名字。放不下的整个不写，键盘也不走到那儿去 */
+function Below({ pages, onOpen }: Pick<Acts, 'onOpen'> & { pages: LimbTopic['below'] }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  // 每回画完都看一遍：窗口拉宽拉窄，放得下几个跟着变
+  useLayoutEffect(() => {
+    const all = [...ref.current!.children] as HTMLElement[];
+    for (const one of all) one.inert = one.offsetTop > all[0]!.offsetTop;
+  });
+  return (
+    <span className="kt-row-below" ref={ref}>
+      {pages.map((one) => (
+        <button
+          key={one.id}
+          type="button"
+          className="part-focus"
+          onClick={(event) => (event.stopPropagation(), onOpen({ kind: 'topic', id: one.id }))}
+        >
+          <span data-walk={one.id}>{one.short ?? one.name}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** 一行一个主题。点整行哪儿都算；键盘停在里面那颗按钮上，按下去也是点在这一行 */
 function Row({ row, left, reach, onOpen, onMenu }: Acts & { row: LimbRow; left: number; reach: number }) {
   const style = { top: row.y, left, '--kt-reach': `${reach}px` } as CSSProperties;
   if (row.more) {
     const { node, count } = row.more;
     return (
-      <button type="button" className="kt-row kt-more part-focus" style={style} onClick={() => onOpen({ kind: 'node', id: node.id })}>
-        <b>
-          还有 {count} 个<Icon name="chevronR" size="sm" />
-        </b>
-      </button>
+      <div className="kt-row kt-more" style={style} onClick={() => onOpen({ kind: 'node', id: node.id })}>
+        <button type="button" className="kt-row-open part-focus">
+          <b>
+            还有 {count} 个<Icon name="chevronR" size="sm" />
+          </b>
+        </button>
+      </div>
     );
   }
   const { topic } = row;
   return (
-    <button
-      type="button"
-      className="kt-row part-focus"
+    <div
+      className="kt-row"
       data-soft={!topic.written || undefined}
       style={style}
       onClick={() => onOpen({ kind: 'topic', id: topic.id })}
       onContextMenu={(event) => onMenu(topic, event)}
     >
-      <span className="kt-row-text">
-        <b data-walk={topic.id}>{topic.name}</b>
-        {topic.line && <i>{topic.line}</i>}
-        {topic.below.length > 0 && (
-          <span className="kt-row-below">
-            {topic.below.map((one) => (
-              <span key={one.id} data-walk={one.id} onClick={(event) => (event.stopPropagation(), onOpen({ kind: 'topic', id: one.id }))}>
-                {one.short ?? one.name}
-              </span>
-            ))}
-          </span>
-        )}
-      </span>
-      <span className="kt-row-count">
-        {!topic.written && <span>{`${topic.items} 条收藏 · 还没写`}</span>}
-        {topic.written && topic.marks.confirmed > 0 && <span>{`已证实 ${topic.marks.confirmed}`}</span>}
-        {topic.written && topic.marks.wrong > 0 && <span data-wrong>{`有误 ${topic.marks.wrong}`}</span>}
-        {topic.doubts > 0 && <span data-wrong>{`说不准 ${topic.doubts}`}</span>}
-      </span>
-    </button>
+      <button type="button" className="kt-row-open part-focus">
+        <span className="kt-row-text">
+          <b data-walk={topic.id}>{topic.name}</b>
+          {topic.line && <i>{topic.line}</i>}
+        </span>
+        <span className="kt-row-count">
+          {!topic.written && <span>{`${topic.items} 条收藏 · 还没写`}</span>}
+          {topic.written && topic.marks.confirmed > 0 && <span>{`已证实 ${topic.marks.confirmed}`}</span>}
+          {topic.written && topic.marks.wrong > 0 && <span data-wrong>{`有误 ${topic.marks.wrong}`}</span>}
+          {topic.doubts > 0 && <span data-wrong>{`说不准 ${topic.doubts}`}</span>}
+        </span>
+      </button>
+      {topic.below.length > 0 && <Below pages={topic.below} onOpen={onOpen} />}
+    </div>
   );
 }
 

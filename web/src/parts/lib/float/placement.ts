@@ -8,13 +8,19 @@ export type Placed = { left: number; top: number; /** 从哪个角长出来（tr
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
 
-/** 贴着 anchor 下方（align 是左边对齐、右边对齐还是居中），下面放不下就放上面；左右、上下都夹在窗口里 */
-export function placeBelow(anchor: Box, size: Size, view: Size, { align = 'start', gap, margin }: { align?: 'start' | 'end' | 'center'; gap: number; margin: number }): Placed {
+/** 贴着 anchor 下方（align 是左边对齐、右边对齐还是居中），下面放不下就放上面；左右、上下都夹在窗口里。
+ *  里面变了大小再摆时，已经在上面的写 up：上面还放得下就不换边 */
+export function placeBelow(
+  anchor: Box,
+  size: Size,
+  view: Size,
+  { align = 'start', gap, margin, up = false }: { align?: 'start' | 'end' | 'center'; gap: number; margin: number; up?: boolean },
+): Placed {
   const x = align === 'end' ? anchor.left + anchor.width - size.width : align === 'center' ? anchor.left + anchor.width / 2 - size.width / 2 : anchor.left;
   const below = anchor.top + anchor.height + gap;
   const fitsBelow = below + size.height <= view.height - margin;
   const above = anchor.top - gap - size.height;
-  const y = fitsBelow || above < margin ? below : above;
+  const y = above >= margin && (up || !fitsBelow) ? above : below;
   const horizontal = align === 'end' ? 'right' : align === 'center' ? 'center' : 'left';
   return {
     left: clamp(x, margin, view.width - margin - size.width),

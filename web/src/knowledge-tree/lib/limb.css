@@ -34,37 +34,44 @@
 .kt-group small { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
 .kt-group:is(:hover, [data-context]) { background: var(--c-fill); }
 
-/* 一行一个主题 */
+/* 一行一个主题：左边题目、一句话，下面一排归在它下面的小名字；右边几个数，上下居中。按钮铺满整行，小名字另是几颗，叠在它上面 */
 .kt-row {
-  position: absolute; right: var(--sp-24); translate: 0 -50%; display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--sp-24); align-items: center; margin: 0; padding: 0; border: 0; background: none; appearance: none;
-  text-align: left; color: var(--c-text); cursor: pointer;
+  position: absolute; right: var(--sp-24); translate: 0 -50%; display: grid; grid-template: auto auto / minmax(0, 1fr) auto;
+  column-gap: var(--sp-24); color: var(--c-text); cursor: pointer;
+}
+.kt-row-open {
+  display: grid; grid-area: 1 / 1 / -1 / -1; grid-template: subgrid / subgrid; align-items: center; margin: 0; padding: 0; border: 0;
+  background: none; appearance: none; font: inherit; text-align: left; color: inherit; cursor: pointer;
 }
 /* 停上去那块底色从叶子那儿铺起 */
-.kt-row::before {
+.kt-row-open::before {
   content: ""; position: absolute; inset: calc(-1 * var(--sp-8)) calc(-1 * var(--sp-12)) calc(-1 * var(--sp-8)) var(--kt-reach);
   border-radius: var(--r-side);
 }
-.kt-row:is(:hover, [data-context], :focus-visible)::before { background: var(--c-fill); }
+.kt-row:is(:hover, [data-context]) > .kt-row-open::before, .kt-row-open:focus-visible::before { background: var(--c-fill); }
 /* 键盘走到时那一圈画在底色外面，不贴着字 */
-.kt-row.part-focus:focus-visible { outline: none; }
-.kt-row.part-focus:focus-visible::before { outline: var(--focus-w) solid var(--c-focus); }
-.kt-row > * { position: relative; }
-.kt-row-text { min-width: 0; }
+.kt-row-open.part-focus:focus-visible { outline: none; }
+.kt-row-open.part-focus:focus-visible::before { outline: var(--focus-w) solid var(--c-focus); }
+.kt-row-open > *, .kt-row-below { position: relative; }
+.kt-row-text { grid-area: 1 / 1; min-width: 0; }
 .kt-row b { display: block; overflow: hidden; font: var(--type-kb-item); white-space: nowrap; text-overflow: ellipsis; }
 .kt-row i {
   display: block; overflow: hidden; font: var(--type-ui); font-style: normal; color: var(--c-text-2);
   white-space: nowrap; text-overflow: ellipsis;
 }
-/* 归在它下面的几页：一排小名字，放不下的整个不写 */
+/* 归在它下面的几页：一排小名字，放不下的整个不写。四周留出键盘走到时那一圈的地方，不然切掉一截；占的地方不变 */
 .kt-row-below {
-  display: flex; flex-wrap: wrap; column-gap: var(--sp-12); height: 1lh; margin-top: var(--sp-4); overflow: hidden;
-  font: var(--type-caption); color: var(--c-text-2); white-space: nowrap;
+  display: flex; grid-area: 2 / 1; flex-wrap: wrap; gap: var(--sp-12); height: 1lh; padding: var(--sp-6); overflow: hidden;
+  margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6)); font: var(--type-caption); color: var(--c-text-2); white-space: nowrap;
 }
-.kt-row-below > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.kt-row-below span:hover { color: var(--c-kb-green-text); }
+.kt-row-below button {
+  max-width: calc(100% + var(--sp-4)); margin: calc(-1 * var(--sp-2)); padding: var(--sp-2); border: 0; border-radius: var(--r-xs);
+  background: none; appearance: none; font: inherit; color: inherit; cursor: pointer;
+}
+.kt-row-below span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.kt-row-below button:hover { color: var(--c-kb-green-text); }
 .kt-row[data-soft] b { font-weight: 400; }
-.kt-row-count { display: flex; gap: var(--sp-12); font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
+.kt-row-count { display: flex; grid-area: 1 / 2 / -1; gap: var(--sp-12); font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
 .kt-row-count [data-wrong] { color: var(--c-kb-red); }
 .kt-more b { font: var(--type-ui-strong); font-variant-numeric: tabular-nums; }
 .kt-more .icon { margin-left: var(--sp-4); color: var(--c-text-2); vertical-align: -1px; }
