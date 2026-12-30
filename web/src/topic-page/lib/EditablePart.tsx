@@ -10,21 +10,20 @@ import type { Part } from './plan';
 import type { Run } from './useChange';
 
 export function EditablePart({ part, topic, run, children }: { part: Part; topic: Topic; run: Run; children: ReactNode }) {
-  const editing = useEditing();
-  const mine = editing?.id === part.id ? editing : null;
+  const writing = useEditing('paragraph', part.id), adding = useEditing('add', part.id);
   const stored = topic.paragraphs.find((one) => one.id === part.id)!;
-  const base = mine?.base ?? stored.text;
+  const base = writing?.base ?? stored.text;
   const draft = toDraft(base);
   const again = (kind: 'paragraph' | 'add', typed: string) => ({ label: '接着改', run: () => startEditing({ kind, id: part.id, draft: typed, base }) });
   const save = async (typed: string) => {
     const text = fromDraft(typed, draft.refs);
     if (text !== base) await run({ op: 'edit', id: part.id, field: 'text', text }, again('paragraph', typed));
-    stopEditing(part.id);
+    stopEditing('paragraph', part.id);
   };
   const add = async (typed: string) => {
     const made = await run({ op: 'create', kind: 'paragraph', to: stored.facet ?? topic.id, text: typed }, again('add', typed));
     if (made.ok && made.value.id) await run({ op: 'order', ids: placedAfter(topic.paragraphs, part.id, made.value.id) }, undefined, made.value.turn);
-    stopEditing(part.id);
+    stopEditing('add', part.id);
   };
   const remove = async () => {
     const gone = await run({ op: 'remove', id: part.id });
@@ -42,17 +41,22 @@ export function EditablePart({ part, topic, run, children }: { part: Part; topic
       ],
       { align: 'end' },
     );
-  if (mine?.kind === 'paragraph') {
+  const adder = adding && <Editor at={adding} value="" label="新的一段" onSave={(typed) => void add(typed)} onCancel={() => stopEditing('add', part.id)} />;
+  if (writing) {
     return (
-      <div className="tp-part">
-        <Editor
-          value={mine.draft ?? draft.text}
-          label="这一段的内容"
-          note={draft.refs.length ? '〔1〕这类记号连着出处，删掉就断开' : undefined}
-          onSave={(typed) => void save(typed)}
-          onCancel={() => stopEditing(part.id)}
-        />
-      </div>
+      <>
+        <div className="tp-part">
+          <Editor
+            at={writing}
+            value={draft.text}
+            label="这一段的内容"
+            note={draft.refs.length ? '〔1〕这类记号连着出处，删掉就断开' : undefined}
+            onSave={(typed) => void save(typed)}
+            onCancel={() => stopEditing('paragraph', part.id)}
+          />
+        </div>
+        {adder}
+      </>
     );
   }
   return (
@@ -61,9 +65,7 @@ export function EditablePart({ part, topic, run, children }: { part: Part; topic
       <button type="button" className="tp-more part-focus" aria-label="这一段的操作" aria-haspopup="menu" onClick={menu}>
         <Icon name="more" size="sm" />
       </button>
-      {mine?.kind === 'add' && (
-        <Editor value={mine.draft ?? ''} label="新的一段" onSave={(typed) => void add(typed)} onCancel={() => stopEditing(part.id)} />
-      )}
+      {adder}
     </div>
   );
 }

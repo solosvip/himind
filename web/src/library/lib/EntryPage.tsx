@@ -8,10 +8,9 @@ import { kbPage, navGo } from '../../nav';
 import { Button, LetterBadge, Picture } from '../../parts';
 import { countText } from '../../shared';
 import { LeafMark } from '../../strands';
-import { readOriginal, openTopic } from '../../topic-page';
+import { readOriginal, openTopic, useEditing } from '../../topic-page';
 import { ageOf } from './age';
 import { drawWeaves } from './drawWeave';
-import { useEditing } from './editing';
 import { EntryBody } from './EntryBody';
 import { EntryEdit } from './EntryEdit';
 import { Failed } from './Failed';
@@ -60,7 +59,7 @@ function useTurns(shell: WindowShell, entry: Entry): void {
 
 function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'id'> & { entry: Entry; direction: Direction | undefined }) {
   const box = useRef<HTMLDivElement>(null);
-  const editing = useEditing();
+  const titling = useEditing('title', entry.id), summing = useEditing('summary', entry.id);
   const use = direction?.use ?? 'read';
   const topics = use === 'look' ? [...new Map(entry.claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic] as const] : []))).values()] : entry.topics;
   useTurns(shell, entry);
@@ -93,7 +92,6 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
   const to = reachable(item) ? (quote?: string) => onOpenItem(item, quote) : null;
   const group = direction?.group ? field(entry.fields, direction.group) : undefined;
   const said = use === 'read' ? entry.take?.text : undefined;
-  const changing = editing?.id === entry.id ? editing.field : undefined;
   const edit = (field: 'title' | 'summary', big = false) => (
     <EntryEdit key={field} shell={shell} id={entry.id} field={field} value={entry[field]} big={big} />
   );
@@ -163,7 +161,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
                 <h1 className="kb-en-said">
                   <Phrased text={said} />
                 </h1>
-              ) : changing === 'title' ? (
+              ) : titling ? (
                 edit('title', true)
               ) : (
                 <h1>
@@ -172,8 +170,8 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
               )}
             </div>
           </header>
-          {said && (changing === 'title' ? <div className="kb-en-gist">{edit('title')}</div> : <p className="kb-en-gist">{entry.title}</p>)}
-          {changing === 'summary' ? (
+          {said && (titling ? <div className="kb-en-gist">{edit('title')}</div> : <p className="kb-en-gist">{entry.title}</p>)}
+          {summing ? (
             <div className={said ? 'kb-en-lead' : 'kb-en-gist'}>{edit('summary')}</div>
           ) : (
             entry.summary && <p className={said ? 'kb-en-lead' : 'kb-en-gist'}>{entry.summary}</p>

@@ -316,6 +316,12 @@ ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >
 ab wait --fn "!!$kb_menu('改摘要')" >/dev/null 2>&1 || true
 ab eval "$kb_menu('改摘要').click()" >/dev/null
 expect "条目页：「改摘要」就地换成输入框（防：点了没反应）" "!!document.querySelector('.tp-editor textarea')"
+ab fill '.tp-editor textarea' '摘要改了一半' >/dev/null
+turn() { ab eval "document.querySelector('.list-pane .tb [aria-label=$1]').click()" >/dev/null; }
+turn 下一条
+expect "（翻到下一条）" "!document.querySelector('.tp-editor') && document.querySelector('.kb-en-gist')?.textContent !== window.__kbTitle"
+turn 上一条
+expect "条目页：摘要改了一半，翻一条再翻回来，打的字还在（防：没存的字悄悄没了）" "document.querySelector('.tp-editor textarea')?.value === '摘要改了一半'"
 ab fill '.tp-editor textarea' '换过的一句摘要' >/dev/null
 ab press Meta+Enter >/dev/null
 expect "条目页：保存后页面上是新的字（防：存了还显示旧的）" \

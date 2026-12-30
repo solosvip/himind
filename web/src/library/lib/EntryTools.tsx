@@ -5,7 +5,7 @@ import { changeKnowledge, neighbours, useDirections, useEntry, useEntryList } fr
 import { kbPage, navBack, navReplace } from '../../nav';
 import { CapButton, Capsule, openMenu, showToast } from '../../parts';
 import { useKeyText } from '../../shortcuts';
-import { setEditing } from './editing';
+import { startEditing } from '../../topic-page';
 import { removeEntries } from './removeEntries';
 
 export const turnTo = (id: string) => navReplace(kbPage(['entry', id]));
@@ -48,8 +48,8 @@ export function EntryTools({ shell, id, onResplit }: { shell: WindowShell; id: s
     openMenu(
       event.currentTarget,
       [
-        { label: '改标题', onSelect: () => setEditing({ id, field: 'title' }) },
-        { label: '改摘要', onSelect: () => setEditing({ id, field: 'summary' }) },
+        { label: '改标题', onSelect: () => startEditing({ kind: 'title', id }) },
+        { label: '改摘要', onSelect: () => startEditing({ kind: 'summary', id }) },
         ...(canResplit(value, direction) ? [{ label: '重新拆解', onSelect: () => onResplit(value.item, value.direction.id) }] : []),
         { kind: 'separator' },
         { label: '移出知识库', danger: true, onSelect: () => void remove(shell, value) },

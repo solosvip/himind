@@ -40,6 +40,28 @@ ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
 pick 恢复
 expect "恢复为 AI 写的内容：补的那句没了、「已编辑」没了" "!$part.textContent.includes('这是我补的一句') && !$part.querySelector('.tp-tag')"
 
+# 框开了就一直开着，直到存或取消
+typed="[...document.querySelectorAll('.tp-editor textarea')].map((f) => f.value.slice(-6)).join()"
+edit_nth() {
+  ab eval "document.querySelectorAll('.tp-part')[$1].parentElement.querySelector('.tp-more').click()" >/dev/null
+  pick 编辑
+  ab wait --fn "document.querySelectorAll('.tp-editor').length === $1 + 1" >/dev/null 2>&1 || true
+}
+ab eval "window.__two = [...document.querySelectorAll('.tp-part')].slice(0, 2).map((one) => one.textContent).join()" >/dev/null
+edit_nth 0
+ab keyboard type "先改了一半" >/dev/null
+edit_nth 1
+ab keyboard type "再改第二处" >/dev/null
+expect "改着一段，又去改另一段：两处都开着，先前打的字还在（防：没存的那段悄悄没了）" "$typed === '。先改了一半,。再改第二处'"
+ab eval "document.querySelector('[data-kb-row=waiting]').click()" >/dev/null
+expect "（到别的页去了）" "!!document.querySelector('.kb-wts') && !document.querySelector('.tp-art')"
+ab eval "$S.navKey('back')" >/dev/null
+expect "换一页再回来：打了一半的字都在，光标不自己跳进去（防：去翻一眼别的，回来白写了）" \
+  "$typed === '。先改了一半,。再改第二处' && !document.activeElement.closest('.tp-editor')"
+ab eval "[...document.querySelectorAll('.tp-editor')].forEach((one) =>
+  [...one.querySelectorAll('button')].find((b) => b.textContent === '取消').click())" >/dev/null
+expect "都点「取消」：两段还是原来的字" "!$typed && [...document.querySelectorAll('.tp-part')].slice(0, 2).map((one) => one.textContent).join() === window.__two"
+
 ab eval "window.__count = document.querySelectorAll('.tp-part').length; $part.parentElement.querySelector('.tp-more').click()" >/dev/null
 pick 下面添加
 ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
