@@ -136,6 +136,8 @@ import Testing
         _ = try await agent.semanticUntil { !$0.running }
         let words = await ask("五公里")
         #expect(words.hasPrefix(ReaderPages.early) && words.contains("编号 x/300"), "\(words)")
+        // 先等它起来，再等它放掉：正在起的时候也算没在跑，等得太早，下一问就赶上它刚起好
+        _ = try await agent.semanticUntil { $0.running }
         _ = try await agent.semanticUntil { !$0.running }
         let nothing = await ask("回想")
         #expect(nothing.contains("还没准备好") && nothing.contains("过十来秒再问一次") && !nothing.hasPrefix("没有找到"), "\(nothing)")
