@@ -179,7 +179,7 @@ actor LocalAsk {
         case .cancelled:
             return .failure(.init(message: "已取消"))
         case .enough, nil:
-            return exchange.finish(output).map { .init(text: $0, looked: exchange.looked) }
+            return exchange.finish(output).map { .init(text: $0, looked: exchange.looked, plan: exchange.plan) }
         }
     }
 

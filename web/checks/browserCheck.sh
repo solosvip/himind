@@ -326,7 +326,7 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar" "knowledgeStudy"
   "knowledgeOriginal" "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows" "knowledgeUnder"
 )
 browsers=${HIMIND_WEB_LANES:-3}

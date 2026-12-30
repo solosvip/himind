@@ -77,6 +77,8 @@ export const plan = record({
   cannot: maybe(text),
   /** 能开始，但先让用户知道的一句 */
   note: maybe(text),
+  /** 开着自动读取时：其中几条还没读过，能勾上「读进知识树」 */
+  unread: withDefault(count, 0),
 });
 export type ExtractPlan = Read<typeof plan>;
 

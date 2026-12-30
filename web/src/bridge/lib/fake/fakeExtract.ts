@@ -53,6 +53,8 @@ export interface FakeExtractHooks {
   items(): readonly WireItem[];
   /** 知识库变了：推一声 */
   push(ids: string[]): void;
+  /** 开着自动读取时，这几条里没读过的几条 */
+  unread(keys: readonly string[]): number;
 }
 
 const NO_MODEL = '未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择';
@@ -174,7 +176,8 @@ export function fakeExtract(hooks: FakeExtractHooks) {
     const split: Record<string, number> = {}, had = keys.length === 1 ? grown(keys[0]!) : null;
     for (const one of had?.entries ?? []) split[one.direction.id] = (split[one.direction.id] ?? 0) + 1;
     const splitOf = ([direction, entries]: [string, number]) => ({ direction, entries, ...(direction === SETTLES ? { says: had?.says?.length ?? 0 } : {}) });
-    const common = { split: Object.entries(split).map(splitOf), ...(controls.note ? { note: controls.note } : {}) };
+    const common = { split: Object.entries(split).map(splitOf), ...(controls.note ? { note: controls.note } : {}),
+      ...(hooks.unread(keys) ? { unread: hooks.unread(keys) } : {}) };
     const first = controls.suggested.slice(0, 1);
     if (controls.cannot) return { status: 200, body: { checked: first, cannot: controls.cannot, ...common } };
     if (controls.thinking && !waited) return { status: 200, body: { checked: first, thinking: true, ...common } };

@@ -177,7 +177,7 @@ import Testing
         #expect(model.directions == [name], "防：再说一遍就再花一回钱")
 
         // 开着「每存一条，自己读一遍」：长到知识树的那个不用拆，别的照拆
-        _ = try await open.agent.post(KnowledgeAPI.study, .object(["on": .bool(true)]), origin: nil)
+        _ = try await open.agent.post(KnowledgeAPI.study, .object(["action": .string("on")]), origin: nil)
         let own = try await ask(["x/101"], [label]), other = try #require(try await library.knowledgeDirections().offered.first).name
         #expect(own.failed && own.text.contains("himind 会自己读进知识树"), "\(own.text)")
         let split = try await ask(["x/101"], [other])

@@ -96,6 +96,8 @@ extension Knowledge {
         var cannot: String?
         /// 能开始，先让用户知道的一句
         var note: String?
+        /// 开着「每存一条，自己读一遍」时：其中还没读过的几条，点「读进知识树」补读。没开、都读过的不写
+        var unread: Int?
     }
 
     /// 试跑到哪了

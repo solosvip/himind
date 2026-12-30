@@ -9,6 +9,8 @@ export type { Field, Media as KnowledgeMedia, Near, Said, SaidBrief, Sibling, Ta
 export type { AssistantApi, AssistantClosed, AssistantDoing, AssistantLine, AssistantPlace, AssistantRef } from './lib/assistantProtocol';
 export type { FindAsk, FoundClaim, FoundEntry, FoundTopic, KnowledgeFound } from './lib/knowledge/find';
 export type { ExtractApi } from './lib/knowledge/extractApi';
+export { STUDY_SIGN } from './lib/knowledge/study';
+export type { StudyAct, StudyMoney, StudyOlder, StudyPick, StudyState } from './lib/knowledge/study';
 export type { ExtractDropped, ExtractGrew, ExtractJob, ExtractMade, ExtractMissed } from './lib/knowledge/extract';
 export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry, Grown, GrownSay } from './lib/knowledge/extract';
 export type { ClaimKind, ClaimMark, ClaimMarks, Nearby, Place, Quote, Ref, SourceItem } from './lib/knowledge/parts';

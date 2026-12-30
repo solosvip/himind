@@ -22,9 +22,14 @@ import Testing
             try book.add(.init(asks: 1, sent: 100, got: 10), .split, model: "甲", on: "2026-11-09")
             try book.add(.init(asks: 2, sent: 200, got: 20, cost: 250), .split, model: "甲", on: "2026-11-09")
             try book.add(.init(asks: 1, sent: 50, got: 5), .split, model: "甲", on: "2026-11-09")
-            try book.add(.init(asks: 1, sent: 7, got: 3, cost: 40), .settle, model: "甲", on: "2026-11-09")
+            try book.add(.init(asks: 1, sent: 7, got: 3, cost: 40, worth: 900), .settle, model: "甲", on: "2026-11-09")
             try book.add(.init(asks: 1, sent: 6, got: 2), .split, model: "乙", on: "2026-11-10")
             try book.add(.init(), .split, model: "乙", on: "2026-11-11")
+            #expect(try book.tree(since: "2026-11-01") == (40, 900), "读收藏、写进树的才算，拆条目的不算")
+            try book.add(.init(asks: 1, sent: 1, got: 1, worth: 100), .study, model: "甲", on: "2026-11-01")
+            try book.add(.init(asks: 1, sent: 1, got: 1), .study, model: "甲", on: "2026-11-01")
+            #expect(try book.tree(since: "2026-11-01") == (40, 1_000) && book.tree(since: "2026-11-10") == (nil, nil))
+            try store.database.execute("DELETE FROM kb_spent WHERE work = 'study'")
             let rows = try store.database.rows("SELECT day, work, model, asks, sent, got, cost FROM kb_spent ORDER BY day, work DESC")
                 .map { row in row.prefix(3).map { $0.text ?? "" } + row.dropFirst(3).map { $0.integer.map(String.init) ?? "没报" } }
             #expect(rows == [["2026-11-09", "split", "甲", "4", "350", "35", "250"], ["2026-11-09", "settle", "甲", "1", "7", "3", "40"],

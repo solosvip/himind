@@ -66,11 +66,16 @@ struct ExtractSpent: Equatable, Sendable {
     var sent = 0
     var got = 0
     var cost: Int64?
+    /// 用订阅里的额度问的：照接口价折合多少，这一周的额度用到哪了
+    var worth: Int64?
+    var week: AIClient.Reply.Plan.Week?
 
     mutating func count(sent message: String, _ reply: AIClient.Reply?) {
         asks += 1
         sent += message.count
         got += reply?.text.count ?? 0
         if let money = reply?.cost { cost = (cost ?? 0) + money }
+        if let money = reply?.plan?.worth { worth = (worth ?? 0) + money }
+        week = reply?.plan?.week ?? week
     }
 }

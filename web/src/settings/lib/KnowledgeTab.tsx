@@ -1,4 +1,4 @@
-// 设置「知识库」（知识库重做第 04 张工单）：拆解方向一行一个，能开关、按住拖动排先后；「管理」改这个方向的写法，最后一行新建。
+// 设置「知识库」（知识库重做第 04 张工单）：最上面是「自动读取」那一组（StudyGroup）；下面拆解方向一行一个，能开关、按住拖动排先后；「管理」改这个方向的写法，最后一行新建。
 // 开着的方向才会在「存到知识库」的小窗里列出来。后台连不上时开关、按钮点不了，列表照上次读到的画。
 import { useRef, useState } from 'react';
 import type { Direction, Directions, KnowledgeChange, WindowShell } from '../../bridge';
@@ -8,6 +8,7 @@ import { Button, showToast, Switch, useSortable } from '../../parts';
 import { DirectionSheet } from './DirectionSheet';
 import { Group } from './Group';
 import { useSheetFor } from './sheetForm';
+import { StudyGroup } from './StudyGroup';
 import { useRemote, valueOf } from './useRemote';
 import './aiModels.css';
 import './knowledge.css';
@@ -53,39 +54,42 @@ export function KnowledgeTab({ shell, online }: { shell: WindowShell; online: bo
   };
 
   return (
-    <div ref={list} className="set-dirs">
-      <Group title="拆解方向" note="已开启的方向列在「存到知识库」中，按住拖动可调整顺序。" data-group="directions">
-        {remote.state === 'error' && !data && <p className="set-dir-note">{remote.offline ? '无法连接后台' : remote.message}</p>}
-        {data?.directions.map((d) => (
-          <div key={d.id} className="set-row set-dir" data-two="" data-sort={d.id} data-row={labelOf(d)}>
-            <Icon name={directionIcon(d.icon)} />
-            <div className="set-text">
-              <div className="set-label">{labelOf(d)}</div>
-              <div className="set-desc">{d.onTree ? GROWS : d.when || '未填写适用内容'}</div>
+    <>
+      <StudyGroup shell={shell} online={online} />
+      <div ref={list} className="set-dirs">
+        <Group title="拆解方向" note="已开启的方向列在「存到知识库」中，按住拖动可调整顺序。" data-group="directions">
+          {remote.state === 'error' && !data && <p className="set-dir-note">{remote.offline ? '无法连接后台' : remote.message}</p>}
+          {data?.directions.map((d) => (
+            <div key={d.id} className="set-row set-dir" data-two="" data-sort={d.id} data-row={labelOf(d)}>
+              <Icon name={directionIcon(d.icon)} />
+              <div className="set-text">
+                <div className="set-label">{labelOf(d)}</div>
+                <div className="set-desc">{d.onTree ? GROWS : d.when || '未填写适用内容'}</div>
+              </div>
+              <div className="set-end" data-no-sort="">
+                <Button size="sm" disabled={off} onClick={() => setManaging({ direction: d })}>
+                  管理
+                </Button>
+                <Switch checked={d.on} disabled={off} label={`启用「${labelOf(d)}」`} onChange={(on) => turn(d.id, on)} />
+              </div>
             </div>
-            <div className="set-end" data-no-sort="">
-              <Button size="sm" disabled={off} onClick={() => setManaging({ direction: d })}>
-                管理
-              </Button>
-              <Switch checked={d.on} disabled={off} label={`启用「${labelOf(d)}」`} onChange={(on) => turn(d.id, on)} />
-            </div>
-          </div>
-        ))}
-        <button type="button" className="set-add part-focus" disabled={off} onClick={() => setManaging({ direction: null })}>
-          新建方向
-        </button>
-      </Group>
-      {shown && data && (
-        <DirectionSheet
-          key={key}
-          open={managing !== null}
-          direction={shown.direction}
-          directions={data}
-          shell={shell}
-          onClose={() => setManaging(null)}
-          onChanged={reload}
-        />
-      )}
-    </div>
+          ))}
+          <button type="button" className="set-add part-focus" disabled={off} onClick={() => setManaging({ direction: null })}>
+            新建方向
+          </button>
+        </Group>
+        {shown && data && (
+          <DirectionSheet
+            key={key}
+            open={managing !== null}
+            direction={shown.direction}
+            directions={data}
+            shell={shell}
+            onClose={() => setManaging(null)}
+            onChanged={reload}
+          />
+        )}
+      </div>
+    </>
   );
 }

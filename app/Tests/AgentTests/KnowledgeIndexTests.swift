@@ -43,10 +43,18 @@ import Testing
         KnowledgeStore.onPage,
         KnowledgeStore.voices(2),
         // 每存一条自己读一遍：接着读哪一条、别的活还排没排着它；一条说法是谁说的；想归在这一页下面的
+        Library.studyAgain,
         Library.studyQueue,
+        Library.studyAskedQueue,
         Library.studyLocal,
+        Library.studyNew,
         Library.studyOthers,
         KnowledgeStore.voicesOfClaim,
+        // 读收藏读到哪了：等着的、点了名的、没读成的几条，这个月读了几条
+        Library.studyFresh,
+        Library.studyAsked,
+        Library.studyFailed,
+        "SELECT COUNT(*) FROM kb_studied WHERE at >= ? AND outcome != 'skipped'",
         // 一页最上面的什么时候写、老页换排法
         Library.topQueue,
         Library.layOutQueue,

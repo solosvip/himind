@@ -22,8 +22,8 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
   {
     key: 'knowledgeSettle',
     name: '知识树沉淀',
-    desc: '将提取的内容归入知识树，核对后写成正文',
-    unset: '未选择模型，提取的内容不会归入知识树',
+    desc: '将收藏中的说法核对后写进知识树',
+    unset: '未选择模型，内容不会写进知识树',
   },
   {
     key: 'promptGather',

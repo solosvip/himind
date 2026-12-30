@@ -142,6 +142,8 @@
   "/v1/knowledge/item",
   "/v1/knowledge/original",
   "/v1/knowledge/recent",
+  "/v1/knowledge/study",
+  "/v1/knowledge/study/older",
   "/v1/knowledge/topic",
   "/v1/knowledge/topics",
   "/v1/knowledge/tree",

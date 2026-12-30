@@ -61,6 +61,18 @@ import Testing
         try same(Knowledge.ExtractJobs.self, #require(sample["jobs"]), "extract jobs")
     }
 
+    @Test("自己读收藏那几样：读得进、写回去一样，动作一样不漏") func study() throws {
+        let sample = try sample("study")
+        func each<Message: Codable>(_ type: Message.Type, _ name: String) throws {
+            for (at, one) in try #require(sample[name] as? [Any]).enumerated() { try same(type, one, "study \(name) \(at)") }
+        }
+        try each(Knowledge.StudyState.self, "states")
+        try each(Knowledge.StudyOlder.self, "older")
+        try each(Knowledge.StudyAct.self, "acts")
+        let asked = try #require(sample["acts"] as? [[String: Any]]).compactMap { $0["action"] as? String }
+        #expect(Set(asked) == Set(Knowledge.StudyAct.Action.allCases.map(\.rawValue)))
+    }
+
     @Test("「找」回的几种：读得进、写回去一样") func finds() throws {
         let sample = try sample("find")
         for name in ["found", "early", "near", "words_only"] { try same(Knowledge.Found.self, #require(sample[name]), "find \(name)") }

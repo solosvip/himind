@@ -1,7 +1,7 @@
 import Foundation
 
 // 每存一条，自己读一遍，写进知识树（知识库第 15 张）：队伍也是现查的，没有另存一张——开着以后存的、还没读过的就是。真正读的是 Student，叫它的是 Settler。
-// 导入的、点星标一大批进来的，存下的日子是旧的，不在里面；以前收的要补读，另外点（第 39 张）。
+// 导入的、点星标一大批进来的，存下的日子是旧的，不在里面；以前收的要补读，另外点（Library+StudyDesk）。
 extension Library {
     /// 要读的一条
     struct ToStudy: Sendable, Equatable {
@@ -54,8 +54,9 @@ extension Library {
         var asks: Int?
         var sent: Int?
         var got: Int?
-        /// 一美元的百万分之几
+        /// 一美元的百万分之几：接口报的真要付的；用订阅里的额度问的，照接口价折合多少
         var cost: Int64?
+        var worth: Int64?
     }
 
     /// 自己拖进来的文件等这么久再读：这中间能标「不给其他 AI 看」
@@ -67,15 +68,16 @@ extension Library {
 
     // MARK: - 开关
 
-    private static let studySince = "knowledge.study"
+    static let studySince = "knowledge.study"
 
     /// 从哪一刻起存的才读；关着是 nil
     func studySince() throws -> Date? { try database.setting(Self.studySince).flatMap(CoreDatabase.date(from:)) }
 
-    /// 开：从这一刻起存的。关了再开，中间存的不补
+    /// 开：从这一刻起存的。关了再开，中间存的不补；关了，点过要补读的也不读了
     func setStudies(_ on: Bool) throws {
         guard try (studySince() != nil) != on else { return }
         try database.setSetting(Self.studySince, on ? CoreDatabase.timestamp(now()) : "")
+        if !on { try stopFilling() }
         settleBell.ring()
     }
 
@@ -83,47 +85,79 @@ extension Library {
 
     /// 自己拖进来的那几栏
     private static let own = "(" + Source.all.filter(\.local).map { "'\($0.id)'" }.joined(separator: ", ") + ")"
+    private static let readable = "i.trashed_at IS NULL AND i.withheld = 0 AND i.needs_completion = 0"
+    private static let rested = "NOT \(SettleStuck.held("'\(SettleStuck.item)' || i.id", "i.updated_at", "?"))"
+    /// 读过、那时候有几段视频还没有文字的，后来又变过：多半是转出来了
+    static let studyAgain = """
+        SELECT i.id, i.updated_at, i.saved_at, s.unheard FROM kb_studied s JOIN items i ON i.id = s.item
+        WHERE s.unheard > 0 AND i.updated_at > s.seen AND \(readable) AND \(rested) ORDER BY s.item LIMIT 100
+        """
+    /// 开着以后存的、还没读过的，照存的先后；自己拖进来的另外等
     static let studyQueue = """
-        SELECT i.id, i.updated_at, i.saved_at, s.item IS NOT NULL, s.unheard FROM items i LEFT JOIN kb_studied s ON s.item = i.id
-        WHERE i.saved_at >= ?1 AND i.trashed_at IS NULL AND i.withheld = 0 AND i.needs_completion = 0 AND (i.source NOT IN \(own) OR i.saved_at <= ?2)
-          AND (s.item IS NULL OR (s.unheard > 0 AND i.updated_at > s.seen))
-          AND NOT \(SettleStuck.held("'\(SettleStuck.item)' || i.id", "i.updated_at", "?3"))
-        ORDER BY i.saved_at, i.id LIMIT 100
+        SELECT i.id, i.updated_at, i.saved_at, NULL FROM items i
+        WHERE i.saved_at >= ? AND i.saved_at <= ? AND (i.source NOT IN \(own) OR i.saved_at <= ?) AND \(readable)
+          AND NOT EXISTS (SELECT 1 FROM kb_studied s WHERE s.item = i.id) AND \(rested) ORDER BY i.saved_at, i.id LIMIT 100
+        """
+    /// 用户点了要读的，也照存的先后：先说的先读，后来改了的才认得出
+    static let studyAskedQueue = """
+        SELECT i.id, i.updated_at, i.saved_at, NULL FROM kb_study_asked a JOIN items i ON i.id = a.item
+        WHERE \(readable) AND NOT EXISTS (SELECT 1 FROM kb_studied s WHERE s.item = i.id) AND \(rested) ORDER BY i.saved_at, i.id LIMIT 100
         """
     static let studyLocal = "SELECT MIN(saved_at) FROM items WHERE source IN \(own) AND saved_at > ? AND trashed_at IS NULL AND withheld = 0"
+    static let studyNew = "SELECT MIN(saved_at) FROM items WHERE saved_at > ? AND trashed_at IS NULL AND withheld = 0"
     static let studyOthers = """
         SELECT 1 FROM filing_queue WHERE item_id = ?1 AND due IS NOT NULL AND problem IS NULL
           UNION ALL SELECT 1 FROM prompt_jobs WHERE item_id = ?1 AND state = 'queued' LIMIT 1
         """
 
-    func nextToStudy() throws -> NextStudy {
+    /// calm：刚存进来的歇多久再读
+    func nextToStudy(calm: TimeInterval = 0) throws -> NextStudy {
         guard let since = try studySince() else { return .none(again: nil) }
-        let now = now(), fresh = max(since, now.addingTimeInterval(-Self.studyWait))
-        var again = try knowledge.database.rows(Self.studyLocal, [.text(CoreDatabase.timestamp(fresh))]).first?[0].text.flatMap(CoreDatabase.date(from:))
-            .map { $0.addingTimeInterval(Self.studyWait) }
-        let times = [since, now.addingTimeInterval(-Self.studyWait), now].map { SQLite.Value.text(CoreDatabase.timestamp($0)) }
-        for row in try knowledge.database.rows(Self.studyQueue, times) {
-            guard let item = row[0].integer, let seen = row[1].text, let saved = row[2].text.flatMap(CoreDatabase.date(from:)) else { continue }
-            let unheard: Int
-            switch try extractReady(item) {
-            case .gone: continue
-            case .downloading, .transcribing:
-                again = min(again ?? .distantFuture, now.addingTimeInterval(Self.studyPoll))
-                continue
-            case .untranscribed(let many), .ready(let many): unheard = many
+        let now = now(), stamp = { SQLite.Value.text(CoreDatabase.timestamp($0)) }
+        var again: Date?
+        // 还没到时候的，最早什么时候到
+        func wait(_ sql: String, _ long: TimeInterval) throws {
+            guard long > 0, let first = try knowledge.database.rows(sql, [stamp(max(since, now.addingTimeInterval(-long)))]).first?[0].text
+                .flatMap(CoreDatabase.date(from:)) else { return }
+            again = min(again ?? .distantFuture, first.addingTimeInterval(long))
+        }
+        try wait(Self.studyLocal, Self.studyWait)
+        try wait(Self.studyNew, calm)
+
+        var queues: [(String, [SQLite.Value])] = [(Self.studyAgain, [stamp(now)])]
+        // 一次进来太多的停着：点过头的那几批照读
+        let until = try studyHeld(since) > 0 ? studyAllowed() ?? .distantPast : now.addingTimeInterval(-calm)
+        if until >= since { queues.append((Self.studyQueue, [since, until, now.addingTimeInterval(-Self.studyWait), now].map(stamp))) }
+        queues.append((Self.studyAskedQueue, [stamp(now)]))
+        for (sql, values) in queues {
+            for row in try knowledge.database.rows(sql, values) {
+                switch try readyToStudy(row, now) {
+                case .read(let one): return .ready(one)
+                case .wait: again = min(again ?? .distantFuture, now.addingTimeInterval(Self.studyPoll))
+                case .pass: continue
+                }
             }
-            // 读过、那时候有几段视频没有文字的：多听到了一段才再读，别的改动不算
-            if row[3].integer == 1, unheard >= Int(row[4].integer ?? 0) {
-                try knowledge.database.execute("UPDATE kb_studied SET seen = ? WHERE item = ?", [.text(seen), .integer(item)])
-                continue
-            }
-            if now.timeIntervalSince(saved) < Self.studyPatience, try !knowledge.database.rows(Self.studyOthers, [.integer(item)]).isEmpty {
-                again = min(again ?? .distantFuture, now.addingTimeInterval(Self.studyPoll))
-                continue
-            }
-            return .ready(.init(item: item, seen: seen, unheard: unheard))
         }
         return .none(again: again)
+    }
+
+    private enum Ready { case read(ToStudy), wait, pass }
+
+    private func readyToStudy(_ row: [SQLite.Value], _ now: Date) throws -> Ready {
+        guard let item = row[0].integer, let seen = row[1].text, let saved = row[2].text.flatMap(CoreDatabase.date(from:)) else { return .pass }
+        let unheard: Int
+        switch try extractReady(item) {
+        case .gone: return .pass
+        case .downloading, .transcribing: return .wait
+        case .untranscribed(let many), .ready(let many): unheard = many
+        }
+        // 读过的：多听到了一段才再读，别的改动不算
+        if let before = row[3].integer, unheard >= Int(before) {
+            try knowledge.database.execute("UPDATE kb_studied SET seen = ? WHERE item = ?", [.text(seen), .integer(item)])
+            return .pass
+        }
+        if now.timeIntervalSince(saved) < Self.studyPatience, try !knowledge.database.rows(Self.studyOthers, [.integer(item)]).isEmpty { return .wait }
+        return .read(.init(item: item, seen: seen, unheard: unheard))
     }
 
     // MARK: - 给它读的
@@ -225,6 +259,8 @@ extension Library {
             INSERT OR REPLACE INTO kb_studied (item, seen, unheard, outcome, turn, at, report) VALUES (?, ?, ?, ?, ?, ?, ?)
             """, [.integer(one.item), .text(one.seen), .integer(Int64(one.unheard)), .text(outcome), turn.map(SQLite.Value.text) ?? .null,
                   .text(CoreDatabase.timestamp(now())), KnowledgeStore.json(report)])
+        try knowledge.database.execute("DELETE FROM kb_study_asked WHERE item = ?", [.integer(one.item)])
+        studySaid()
     }
 
     /// 读一条问 AI 花了的：记进账本；读成了的，也记在它自己那一行上
@@ -236,6 +272,7 @@ extension Library {
             var report = KnowledgeStore.read(StudyReport.self, row[0]) ?? .init()
             (report.asks, report.sent, report.got) = ((report.asks ?? 0) + spent.asks, (report.sent ?? 0) + spent.sent, (report.got ?? 0) + spent.got)
             if let cost = spent.cost { report.cost = (report.cost ?? 0) + cost }
+            if let worth = spent.worth { report.worth = (report.worth ?? 0) + worth }
             try knowledge.database.execute("UPDATE kb_studied SET report = ? WHERE item = ?", [KnowledgeStore.json(report), .integer(item)])
         }
     }

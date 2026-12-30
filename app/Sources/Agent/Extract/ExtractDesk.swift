@@ -49,6 +49,7 @@ actor ExtractDesk {
             let had = try await library.extractHad(keys[0])
             plan.split = had.isEmpty ? nil : had
         }
+        plan.unread = try await library.studyUnread(items).flatMap { $0 > 0 ? $0 : nil }
         var linkOnly = 0, later = false, unheard = false
         for item in items {
             if try await library.extractLinkOnly(item) {

@@ -111,15 +111,16 @@ final class StudyModel: AIAsker, @unchecked Sendable {
     }
 
     let name = "假的读收藏的模型"
-    private let facts: [Fact], pages: [Page], ties: [Tied], others: SettleModel, cost: Int64?
+    private let facts: [Fact], pages: [Page], ties: [Tied], others: SettleModel, cost: Int64?, plan: AIClient.Reply.Plan?
     private let lock = NSLock()
     private var questions: [(kind: Kind, text: String)] = []
     private var turn: @Sendable (Kind, Int) async -> Turn
 
     /// turn 拿到的是哪一种、那一种的第几问
     init(_ facts: [Fact], pages: [Page] = [], ties: [Tied] = [], others: SettleModel = SettleModel([]), cost: Int64? = nil,
+         plan: AIClient.Reply.Plan? = nil,
          _ turn: @escaping @Sendable (Kind, Int) async -> Turn = { _, _ in .usual }) {
-        (self.facts, self.pages, self.ties, self.others, self.cost, self.turn) = (facts, pages, ties, others, cost, turn)
+        (self.facts, self.pages, self.ties, self.others, self.cost, self.plan, self.turn) = (facts, pages, ties, others, cost, plan, turn)
     }
 
     /// 问过哪几种，照先后：「读看读」
@@ -150,7 +151,7 @@ final class StudyModel: AIAsker, @unchecked Sendable {
             try? await Task.sleep(for: .seconds(600))
             return .failure(.init(message: "停了"))
         }
-        return .success(.init(text: written ?? reply.json, cost: cost))
+        return .success(.init(text: written ?? reply.json, cost: cost, plan: plan))
     }
 
     // MARK: - 照常怎么答

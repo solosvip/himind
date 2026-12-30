@@ -215,5 +215,17 @@ extension CoreDatabase {
         """
         ALTER TABLE kb_nodes ADD COLUMN maybe_why TEXT;
         """,
+        // 知识库第 39 张：自己读收藏花了多少、用户点了要读哪几条（Library+StudyDesk）。
+        // - kb_spent.worth：用订阅里的额度问的，照接口价折合多少（一美元的百万分之几）。没有真收钱，不和 cost 加在一起
+        // - kb_study_asked：补读以前的、存到知识库的小窗里勾了的，读完一条去掉一条
+        """
+        ALTER TABLE kb_spent ADD COLUMN worth INTEGER;
+        CREATE TABLE kb_study_asked (
+          item INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          at TEXT NOT NULL
+        );
+        CREATE INDEX kb_studied_unheard ON kb_studied(item) WHERE unheard > 0;
+        CREATE INDEX kb_studied_by_time ON kb_studied(at);
+        """,
     ]
 }
