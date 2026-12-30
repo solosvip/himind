@@ -43,7 +43,7 @@ import 跑Swift规模 as 规模
 应用 = 仓库 / 'app'
 在CI = bool(os.environ.get('GITHUB_ACTIONS'))
 # 不在普通的一份里跑的：量速度的几样要机器空着（和别的挤在一台，差一点点就超线）；规模那几组自己不开（要 HIMIND_LIST_SCALE），照样算在名单里、记成跳过
-量速度的 = r'WindowRoutesTests[./]pushesNewItems|ListPageSpeedTests|Knowledge(?:Find)?ScaleTests'
+量速度的 = r'WindowRoutesTests[./]pushesNewItems|ExtractTests[./]staysQuickWithAQueue|ListPageSpeedTests|Knowledge(?:Find)?ScaleTests'
 # 自己把处理器占满的：单独跑 1 秒，和别的挤在一起要二十到五十秒，同一台上两百条全跟着慢（2026-12-23「后台 4/7」）。等别的跑完再跑
 占满机器的 = r'CancelRightAwayTests'
 同时几条 = os.environ.get('HIMIND_TEST_WIDTH', '10' if sys.platform == 'linux' else '6')

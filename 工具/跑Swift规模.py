@@ -16,6 +16,7 @@ import 起Swift测试 as 起法
 活 = {
     '五十万条第一屏': (['--filter', 'SearchScaleTests/firstScreen'], 一条一条),
     '推送': (['--filter', 'WindowRoutesTests.pushesNewItems'], None),
+    '一百件排着': (['--filter', 'ExtractTests.staysQuickWithAQueue'], None),
     '五十万条核对': (['--filter', 'SearchScaleTests/matches'], 开),
     # 量的是整个进程占的内存，所以和抽收藏分成两个进程
     '备份内存': (['--filter', 'BackupScaleTests/restoreCheck'], 开),
@@ -29,7 +30,7 @@ import 起Swift测试 as 起法
 台们 = [
     ([], ['五十万条第一屏', '推送', '知识库三万条', '知识库三万条里找']),
     (['五十万条核对', '备份内存', '抽收藏'], ['三千条']),
-    ([], ['十万条列表']),
+    ([], ['一百件排着', '十万条列表']),
 ]
 
 
