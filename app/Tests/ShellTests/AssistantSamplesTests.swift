@@ -29,11 +29,39 @@ extension WindowMessageSamplesTests {
             ("sayToAssistant", 1042, "POST", API.say, saying), ("stopAssistant", 1043, "POST", API.stop, "{}"),
             ("newAssistantTalk", 1044, "POST", API.fresh, "{}"), ("requestPastTalks", 1045, "GET", API.past, nil),
             ("reopenAssistantTalk", 1046, "POST", API.reopen, #"{"id":3}"#),
+            ("requestReports", 1047, "GET", ReportAPI.list, nil), ("requestReport", 1048, "GET", ReportAPI.one + "?id=4", nil),
+            ("removeReport", 1049, "POST", ReportAPI.remove, #"{"id":4}"#), ("restoreReport", 1050, "POST", ReportAPI.restore, #"{"id":4}"#),
         ]
         for (name, id, method, path, body) in sent {
             #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: method, path: path, body: body), "\(name)")
         }
         let read = try WindowAPI.decoder.decode(API.Saying.self, from: Data(saying.utf8))
         #expect(read == .init(text: "这条讲了什么", place: .init(page: "X", item: 7, quote: "纸船漂出港口")), "防：网页写的，后台读不出来")
+    }
+
+    @Test("写好的报告、正在写的、写过的那几份，后台写出来的和样例一样，没有的不写") func report() throws {
+        typealias API = ReportAPI
+        let began = Date(timeIntervalSince1970: 1_794_272_580)
+        let list = API.List(reports: [.init(id: 5, title: "纸鲸有几种", state: .writing, beganAt: began.addingTimeInterval(120)),
+                                      .init(id: 4, title: "纸船怎么折", state: .done, beganAt: began)])
+        #expect(try written(list) == json(sample("assistantReports")))
+        let line = AssistantAPI.Line(id: 13, said: "纸船怎么折，我存过的都怎么说", askedAt: began, state: .running, answer: "",
+                                     doing: .init(kind: .write, what: "纸船怎么折", report: 4),
+                                     refs: [.init(key: "r4", kind: .report, title: "纸船怎么折", id: 4)])
+        #expect(try written(line) == json(sample("assistantReporting")))
+        let photo = API.Figure(key: "x/101", n: 1, text: "折到一半", film: false, src: "himind://files/item/7/1.webp?v=0123abcd", width: 1200, height: 800)
+        let film = API.Figure(key: "p5", text: "画出来的样子", film: true, src: "himind://files/prompt/5/1?v=0123abcd",
+                              poster: "himind://files/prompt/5/2.webp?v=0123abcd")
+        let done = API.Report(id: 4, title: "纸船怎么折", asked: "纸船怎么折，我存过的都怎么说", state: .done, beganAt: began, blocks: [
+            .init(kind: .text, text: "两种折法[[x/101|纸船漂出港口]]，差在底。"), .init(kind: .heading, text: "怎么折"),
+            .init(kind: .list, ordered: true, items: [.init(text: "对折两回[[n0000000301]]", figures: [photo]), .init(text: "把底撑开")]),
+            .init(kind: .table, head: ["", "薄纸", "厚纸"], rows: [["漂多久", "一刻钟", "没写到"]]), .init(kind: .figures, figures: [film]),
+        ], sources: [.init(key: "n0000000301", group: .knowledge, kind: .topic, title: "纸船怎么折", note: "手工 › 折纸"),
+                     .init(key: "x/101", group: .item, kind: .item, title: "纸船遇见纸鲸", gone: true),
+                     .init(key: "p5", group: .prompt, kind: .prompt, title: "纸船出港", note: "视频提示词 · 编的模型", id: 5)])
+        #expect(try written(done) == json(sample("assistantReport")))
+        let writing = API.Report(id: 5, title: "纸鲸有几种", asked: "纸鲸都有哪几种", state: .writing, checking: true, beganAt: began.addingTimeInterval(120),
+                                 blocks: [], sources: [])
+        #expect(try written(writing) == json(sample("assistantReportWriting")))
     }
 }

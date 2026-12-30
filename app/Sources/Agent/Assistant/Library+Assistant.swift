@@ -41,7 +41,7 @@ extension Library {
     /// 这几个编号现在各是什么，照给的先后。删了的、标了「不给其他 AI 看」的不回
     func assistantRefs(_ keys: [String]) throws -> [AssistantAPI.Ref] {
         var had: Set<String> = []
-        let gate = keys.contains { !$0.contains("/") && !$0.hasPrefix("p") } ? try knowledge.readerGate() : ReaderGate()
+        let gate = keys.contains { !$0.contains("/") && ["n", "e"].contains($0.prefix(1)) } ? try knowledge.readerGate() : ReaderGate()
         return try keys.filter { had.insert($0).inserted }.compactMap { key -> AssistantAPI.Ref? in
             if key.contains("/") {
                 guard let id = try extractItem(key), try database.marks.states([id])[id]?.withheld == false,
@@ -59,6 +59,9 @@ extension Library {
             case "p":
                 guard let id = Int64(key.dropFirst()), let one = try? promptForReader(id).hit.prompt else { return nil }
                 return .init(key: key, kind: .prompt, title: one.title, id: id)
+            case "r":
+                guard let id = Int64(key.dropFirst()), let title = try database.reports.titles([id])[id] else { return nil }
+                return .init(key: key, kind: .report, title: title, id: id)
             default: return nil
             }
         }
@@ -88,7 +91,7 @@ extension Library {
         }
         if let page = place.page { parts.append("在「\(page.prefix(40))」这一页") }
         if let item = place.item { try named([item], "开着收藏 ") }
-        for (key, what) in [(place.topic, "开着知识库的 "), (place.prompt.map { "p\($0)" }, "开着提示词 ")] {
+        for (key, what) in [(place.topic, "开着知识库的 "), (place.prompt.map { "p\($0)" }, "开着提示词 "), (place.report.map { "r\($0)" }, "开着报告 ")] {
             if let ref = try key.flatMap({ try assistantRefs([$0]).first }) { parts.append("\(what)\(ref.key)《\(ref.title)》") }
         }
         if let picked = place.picked, !picked.isEmpty { try named(Array(picked.prefix(50)), "选中了 \(picked.count) 条收藏：") }

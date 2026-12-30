@@ -1,10 +1,12 @@
 import Foundation
 
-/// 助手回的一段话是答用户的，还是要 himind 替它做事的单子（规格「说一句以后」）：单子是一个 JSON，写着做哪几样。
+/// 助手回的一段话是答用户的，还是要 himind 替它做事的单子（规格「说一句以后」）：单子是一个 JSON，写着做哪几样，或者写一份报告。
 /// 只认字，不管怎么做（AssistantHands）。
 enum AssistantOrder: Equatable {
     case answer(String)
     case order([Step])
+    /// 写一份报告：题目，照哪几条写。写了它，单子里别的就不做了
+    case report(String, use: [String])
     /// 看得出是单子，可是读不出来：为什么
     case broken(String)
 
@@ -16,6 +18,8 @@ enum AssistantOrder: Equatable {
 
     /// 一回最多几样
     static let most = 6
+    /// 一份报告最多照几条写
+    static let mostUsed = 20
 
     /// 规矩里教它怎么写的那一段
     static let guide = """
@@ -41,6 +45,10 @@ enum AssistantOrder: Equatable {
         let list = value["do"].array ?? (value["do"] == .null ? [value] : [value["do"]])
         do throws(Unfit) {
             guard (1...Self.most).contains(list.count) else { throw Unfit(why: "do 里要写 1～\(Self.most) 样") }
+            if let one = list.first(where: { $0["report"] != .null }) {
+                self = try Self.report(one)
+                return
+            }
             var steps: [Step] = []
             for one in list { steps.append(try Self.step(one)) }
             self = .order(steps)
@@ -60,7 +68,7 @@ enum AssistantOrder: Equatable {
     /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON，别的都算是答用户的话
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
-        return text.prefixMatch(of: /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree)"\s*:)/)?.range.upperBound
+        return text.prefixMatch(of: /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report)"\s*:)/)?.range.upperBound
     }
 
     /// 从这里起的那个对象：后面又带了话的，从最后一个括号往前试
@@ -72,6 +80,15 @@ enum AssistantOrder: Equatable {
             end = close
         }
         return nil
+    }
+
+    private static func report(_ one: JSONValue) throws(Unfit) -> AssistantOrder {
+        let title = one["report"].string?.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces) ?? ""
+        var had: Set<String> = []
+        let use = (one["use"].array ?? []).compactMap { $0.string?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && had.insert($0).inserted }
+        guard !title.isEmpty else { throw Unfit(why: "report 要写报告的题目") }
+        guard !use.isEmpty else { throw Unfit(why: "use 要写照哪几条写：一串编号") }
+        return .report(String(title.prefix(60)), use: Array(use.prefix(mostUsed)))
     }
 
     private static func step(_ one: JSONValue) throws(Unfit) -> Step {

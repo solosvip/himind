@@ -309,3 +309,5 @@ AgentTests.StudyFollowTests	6	-	1/7
 AgentTests.ReaderRosterTests	4	-	2/7
 AgentTests.KnowledgeRowsTests	8	-	1/7
 AgentTests.TopTests	7	-	6/7
+AgentTests.AssistantReportTests	4	-	4/7
+AgentTests.ReportTextTests	7	-	4/7

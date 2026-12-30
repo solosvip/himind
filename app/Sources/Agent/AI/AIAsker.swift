@@ -15,6 +15,8 @@ protocol AIAsker: Sendable {
     /// 问一件长活（拆一条收藏要好几分钟）：等得久些，报了花多少钱的一起回。
     /// web：这一问可以上网查（知识树沉淀里查证用）；只有能上网的那一种问法真去查，别的照不能上网答
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure>
+    /// 一件长活边写边听（写一份报告）：开头想得再久也等
+    func askLong(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure>
     /// 开一段接着说的会话（AITalk，助手用）：rules 是从头到尾都算数的规矩。没有会话这回事的回 nil，每句把要带的话一起发
     func talk(_ rules: String) async -> Result<any AITalk, AIClient.Failure>?
 }
@@ -24,6 +26,11 @@ extension AIAsker {
         let whole = await ask(messages)
         if case .success(let text) = whole { heard(text) }
         return whole
+    }
+
+    /// 本机 AI 工具、订阅账号平常问也等得久
+    func askLong(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
+        await ask(messages, heard: heard)
     }
 
     /// 不上网的长活
@@ -51,6 +58,10 @@ struct OnlineAsker: AIAsker {
 
     func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
         await client.stream(url: url, model: model, key: key, messages: messages, effort: effort, heard: heard)
+    }
+
+    func askLong(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
+        await client.stream(url: url, model: model, key: key, messages: messages, effort: effort, long: true, heard: heard)
     }
 
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {

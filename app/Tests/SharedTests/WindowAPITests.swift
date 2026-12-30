@@ -93,7 +93,7 @@ import Testing
             .union([PromptAPI.translate, PromptAPI.pictures])
             // 和助手说话（助手第 02 张）
             .union(["/v1/assistant", "/v1/assistant/line", "/v1/assistant/say", "/v1/assistant/stop", "/v1/assistant/new", "/v1/assistant/past",
-                    "/v1/assistant/reopen"])
+                    "/v1/assistant/reopen", "/v1/assistant/reports", "/v1/assistant/report", "/v1/assistant/report/remove", "/v1/assistant/report/restore"])
             // 拖进窗口时蒙层要知道现在收哪几种（电脑上的文件第 01 张）；收文件那条（add）外框自己叫后台，不转
             .union(["/v1/local-files/kinds"]))
     }

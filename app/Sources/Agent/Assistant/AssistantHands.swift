@@ -17,10 +17,10 @@ struct AssistantHands: Sendable {
         var key: String
         var title: String
 
-        /// 只留编号和标题的那一句，最多十来样
+        /// 只留编号和标题的那一句，最多二十样
         static func listed(_ seen: [Seen]) -> String {
             var had: Set<String> = []
-            return seen.filter { had.insert($0.key).inserted }.prefix(12).map { "\($0.key)《\($0.title)》" }.joined(separator: "、")
+            return seen.filter { had.insert($0.key).inserted }.prefix(20).map { "\($0.key)《\($0.title)》" }.joined(separator: "、")
         }
     }
 
@@ -55,9 +55,33 @@ struct AssistantHands: Sendable {
             let found = await tools.run(.search, .object(asked)).text
             return (found, .init(kind: .search, what: words, seen: await seen(Self.keys(in: found))))
         case .read(let id, let from):
-            let reply = await tools.run(.read, .object(["id": .string(id), "from": .int(Int64(from))]))
+            let reply = id.hasPrefix("r") ? await report(id, from: from) : await tools.run(.read, .object(["id": .string(id), "from": .int(Int64(from))]))
             return (reply.text, .init(kind: .read, what: id, seen: reply.failed ? [] : await seen([id])))
         case .tree: return (await tools.run(.tree, .object([:])).text, .init(kind: .tree))
+        }
+    }
+
+    /// 助手自己写过的一份报告：只有它读得到，给其他 AI 的那套里没有
+    private func report(_ id: String, from: Int) async -> ToolReply {
+        do {
+            guard let number = Int64(id.dropFirst()) else { throw Rejection.badRequest("不认识这个编号，要照列出来的写") }
+            return .init(text: try ReaderTools.part(of: try await library.reportForReader(number), from: from))
+        } catch let rejection as Rejection { return .init(text: rejection.message, failed: true) } catch {
+            AgentLog.write("助手：报告 \(id) 没读出来：\(error)")
+            return .init(text: "himind 出错了，详细信息已记录在后台日志中", failed: true)
+        }
+    }
+
+    /// 写报告要读的一条：整页。读不到的（删了、标了「不给其他 AI 看」、编号写错了）是 nil
+    func material(_ key: String) async -> ReportMaterial? {
+        do {
+            guard let ref = try await library.assistantRefs([key]).first, ref.kind != .report else { return nil }
+            let source = ReportRecords.Source(key: key, kind: ref.kind, title: ref.title, author: ref.author, source: ref.source)
+            guard ref.kind == .item else { return .init(source: source, page: try await tools.text(of: key)) }
+            return try await library.reportItem(source)
+        } catch {
+            AgentLog.write("助手：写报告要的 \(key) 没读出来：\(error)")
+            return nil
         }
     }
 
