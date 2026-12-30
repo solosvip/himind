@@ -17,6 +17,8 @@ type TagProps = {
   className?: string;
   /** 名字后面的小标记（详情里「AI 放的」）：自己是一颗小按钮，label 是悬停说明、读屏软件也念它；只在有 × 的胶囊上用 */
   mark?: { icon: IconName; label: string; onClick(): void };
+  /** 几个里挑一个的（拿不准的放进哪一类）：挑中的那颗是强调色 */
+  pressed?: boolean;
   /** 还没定的（详情里「可能是 …」）：不垫底、描一圈虚线 */
   unsure?: boolean;
   /** 名字的悬停说明：点了不是去看它、是做一件事时写做什么；只在名字能点、有 × 的胶囊上用 */
@@ -31,14 +33,14 @@ type TagProps = {
 /** 按下时不把焦点挪过来 */
 const stay = (event: MouseEvent) => event.preventDefault();
 
-export function Tag({ icon, lead: leading, keepFocus = false, onClick, onRemove, removeLabel, className, mark, unsure, nameTip, children }: TagProps) {
+export function Tag({ icon, lead: leading, keepFocus = false, onClick, onRemove, removeLabel, className, mark, pressed, unsure, nameTip, children }: TagProps) {
   const lead = leading ?? (icon && <Icon name={icon} size="sm" />);
   const down = keepFocus ? stay : undefined;
   const avatar = leading ? 'avatar' : undefined;
   const name = <span className="tag-label">{children}</span>;
   if (!onRemove) {
     return onClick ? (
-      <button type="button" className={cx('tag part-focus', className)} data-lead={avatar} onMouseDown={down} onClick={onClick}>
+      <button type="button" className={cx('tag part-focus', className)} data-lead={avatar} aria-pressed={pressed} onMouseDown={down} onClick={onClick}>
         {lead}
         {name}
       </button>

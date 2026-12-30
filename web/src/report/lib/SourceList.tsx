@@ -1,9 +1,10 @@
 // 一份报告凭哪几条写的：知识库、收藏、GitHub、提示词分开列，号就是正文里的小数字。点一条在右边打开它。正在写的还没定用哪几条，列着找到的全部、不写号。
 import type { Report, ReportSource } from '../../bridge';
+import { thumbOf } from '../../item-list';
 import { Picture } from '../../parts';
 import { sourceById } from '../../sources';
 import { titleOf } from './readReport';
-import { SourceFace, thumbOf, whoSaid } from './SourceFace';
+import { SourceFace, whoSaid } from './SourceFace';
 import { hold } from './spot';
 import '../../styles/reportPage.css';
 import './sourceList.css';
@@ -32,7 +33,7 @@ export function SourceList({ report: { sources, state }, now, onOpen }: SourceLi
 }
 
 function SourceRow({ source, n, now, onOpen }: { source: ReportSource; n: number | null; now: Date; onOpen: SourceListProps['onOpen'] }) {
-  const { name, where } = whoSaid(source, now), title = titleOf(source), thumb = thumbOf(source.item);
+  const { name, where } = whoSaid(source, now), title = titleOf(source), thumb = source.item && thumbOf(source.item);
   const repo = source.item && sourceById(source.item.source)?.look === 'project';
   const open = () => {
     if (source.gone) return;

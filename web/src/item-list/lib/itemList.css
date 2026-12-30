@@ -177,5 +177,12 @@
 .item-row-pending { color: var(--c-text-2); text-wrap: pretty; }
 .item-row-open { margin-top: var(--sp-8); font: var(--type-ui); }
 
+/* 每条最底下另加的一行（ItemList 的 foot）：和正文左边对齐 */
+.item-row.list-row:has(> .item-row-foot) { flex-wrap: wrap; row-gap: 0; }
+.item-row-foot {
+  display: flex; flex: 0 0 100%; align-items: center; min-width: 0; min-height: var(--h-tag); margin-top: var(--sp-12);
+  padding-left: calc(var(--avatar-md) + var(--sp-12)); box-sizing: border-box;
+}
+
 /* 图文的卡片墙（第 32 张工单）铺满列表这一栏，左右留白由卡片墙自己算（row-x）；最下面多留一截 */
 .item-list.wall-list { max-width: none; padding-bottom: calc(var(--sp-48) * 3); }

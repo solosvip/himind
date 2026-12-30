@@ -30,14 +30,14 @@ extension Library {
     /// 助手要看一批：b7
     func editForReader(_ id: Int64) throws -> String {
         guard let batch = try database.edits.batch(id) else { throw Rejection(status: 404, message: "没有 b\(id) 这一批改动") }
-        let rows = try database.edits.rows(of: id)
-        guard rows.count > Self.mostTold else {
-            return try header(batch, rows) + told(rows, Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1.id, $0 + 1) }))
-        }
+        let rows = Self.counted(try database.edits.rows(of: id))
         // 多的一段段写全：读的那头照字数切开，接着要就给下一截
         let nth = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1.id, $0 + 1) })
         return try header(batch, rows) + KnowledgeStore.chunks(rows, of: Self.mostTold).map { try told(Array($0), nth) }.joined(separator: "\n")
     }
+
+    /// 第几处照这个数：收藏在前、分类自己的在后。窗口里分类的几处另写在最上面，他说「第三条」是数下面那几条收藏
+    static func counted(_ rows: [EditRow]) -> [EditRow] { rows.filter { $0.item != nil } + rows.filter { $0.item == nil } }
 
     private func header(_ batch: EditRecords.Batch, _ rows: [EditRow]) throws -> String {
         "# \(batch.title)\n\(LocalTime.minute(batch.beganAt, timeZone))，一共 \(rows.count) 处，算数的 \(rows.filter { $0.state == .done }.count) 处\n\n"

@@ -14,3 +14,5 @@ export { findItem, orderTime, ranked } from './lib/itemsFeed';
 export { createFeed as createItemsFeed } from './lib/feeds';
 export type { FeedScope, FeedState, ItemsFeed } from './lib/itemsFeed';
 export { createFeedCore, type FeedCore } from './lib/feedCore';
+export { ItemFace, thumbOf } from './lib/ItemFace';
+export { listFacts } from './lib/listFacts';

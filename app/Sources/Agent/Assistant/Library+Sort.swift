@@ -37,7 +37,9 @@ extension Library {
     }
 
     func beginSort(_ work: SortWork, _ one: AssistantOrder.Sorting, by: EditBy) throws -> Int64 {
-        let was = try filedNow(one.filter)
+        var was = try filedNow(one.filter)
+        // 只看放错的，没分类的有几条和它不相干
+        was.unsorted = work.unsorted
         let id = try database.together {
             try database.edits.begin(.sort, work.title, line: by.line, model: by.model, total: work.total, was: was, at: now())
         }

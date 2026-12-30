@@ -1,6 +1,6 @@
 // 导航模块：现在在哪一页、详情开着哪条、前进后退（DESIGN.md「交互」返回）。对外只有这一个入口。
 export {
-  ASSISTANT, assistantPage, AUTHOR, authorOf, authorPage, CATEGORY, canGo, categoryOf, categoryPage, directoryPage, INBOX, inboxPage,
+  ASSISTANT, assistantPage, AUTHOR, authorOf, authorPage, CATEGORY, canGo, categoryOf, categoryPage, directoryPage, editOf, editPage, INBOX, inboxPage,
   ARCHIVE, inArchive, inAssistant, inDirectory, inInbox, inKb, inPrompts, inSearch, inSettings, inTrash, KB, kbPage, ORIGINAL, originalPage, pageKey, PROMPTS,
   promptsPage, reportOf, reportPage, SEARCH, searchPage, searchText, SETTINGS, sourcePage, topicAt, TRASH, UNSORTED, inUnsorted, unsortedPage,
 } from './lib/history';

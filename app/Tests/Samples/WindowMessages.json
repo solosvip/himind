@@ -1595,6 +1595,20 @@
       "body": "{\"text\":\"这里再细一点\",\"place\":{\"page\":\"纸船怎么折\",\"report\":4,\"quote\":\"差在底\",\"passage\":\"两种折法1，差在底。\"}}"
     },
     "revealReport": { "type": "reveal", "id": 1054, "what": "report", "item": 4 },
+    "requestEdits": { "type": "request", "id": 1055, "method": "GET", "path": "/v1/assistant/edits" },
+    "requestEdit": { "type": "request", "id": 1056, "method": "GET", "path": "/v1/assistant/edit?id=8" },
+    "undoEdits": { "type": "request", "id": 1057, "method": "POST", "path": "/v1/assistant/edit/undo", "body": "{\"batch\":8}" },
+    "undoEdit": { "type": "request", "id": 1058, "method": "POST", "path": "/v1/assistant/edit/undo", "body": "{\"batch\":8,\"rows\":[81]}" },
+    "redoEdit": { "type": "request", "id": 1059, "method": "POST", "path": "/v1/assistant/edit/redo", "body": "{\"batch\":8,\"rows\":[81]}" },
+    "pickEdit": { "type": "request", "id": 1060, "method": "POST", "path": "/v1/assistant/edit/pick", "body": "{\"row\":84,\"category\":3}" },
+    "unpickEdit": { "type": "request", "id": 1061, "method": "POST", "path": "/v1/assistant/edit/pick", "body": "{\"row\":84}" },
+    "sayAboutEdit": {
+      "type": "request",
+      "id": 1062,
+      "method": "POST",
+      "path": "/v1/assistant/say",
+      "body": "{\"text\":\"第二条撤回来\",\"place\":{\"page\":\"整理尚未归类的\",\"edit\":8}}"
+    },
     "requestIntros": {
       "type": "request",
       "id": 975,
@@ -3833,6 +3847,92 @@
     "quote": "差在底",
     "refs": [{ "key": "r4", "kind": "report", "title": "纸船怎么折", "id": 4 }],
     "undo": "can"
+  },
+  "assistantSorting": {
+    "id": 15,
+    "said": "把没分类的归一下",
+    "asked_at": "2026-11-10T01:08:00Z",
+    "state": "running",
+    "answer": "",
+    "doing": { "kind": "sort", "what": "整理尚未归类的", "edit": 8, "seen": 24, "total": 30 },
+    "refs": [],
+    "edit": {
+      "id": 8,
+      "kind": "sort",
+      "title": "整理尚未归类的",
+      "state": "running",
+      "began_at": "2026-11-10T01:08:00Z",
+      "done": 20,
+      "undone": 0,
+      "unsure": 4
+    }
+  },
+  "assistantChanged": {
+    "id": 16,
+    "said": "讲折纸的都标星",
+    "asked_at": "2026-11-10T01:09:00Z",
+    "state": "done",
+    "answer": "标好了，一共 2 条。",
+    "refs": [],
+    "undo": "can",
+    "edit": {
+      "id": 9,
+      "kind": "change",
+      "title": "标星",
+      "state": "done",
+      "began_at": "2026-11-10T01:09:00Z",
+      "done": 2,
+      "undone": 0,
+      "unsure": 0
+    }
+  },
+  "assistantEdits": {
+    "batches": [
+      { "id": 9, "kind": "change", "title": "标星", "state": "done", "began_at": "2026-11-10T01:09:00Z", "done": 2, "undone": 0, "unsure": 0 },
+      { "id": 8, "kind": "sort", "title": "整理尚未归类的", "state": "stopped", "began_at": "2026-11-10T01:08:00Z", "done": 20, "undone": 1, "unsure": 4 }
+    ]
+  },
+  "assistantEditDone": {
+    "batch": {
+      "id": 8,
+      "kind": "sort",
+      "title": "整理尚未归类的和放错的",
+      "state": "failed",
+      "problem": "余额不足",
+      "began_at": "2026-11-10T01:08:00Z",
+      "total": 30,
+      "seen": 24,
+      "unsorted": 26,
+      "counts": [{ "category": 3, "count": 12 }],
+      "rows": [
+        {
+          "id": 81,
+          "kind": "filed",
+          "state": "undone",
+          "item": 7,
+          "from": [],
+          "to": [{ "id": 3, "name": "折纸", "up": "手工" }],
+          "options": [],
+          "why": "讲的是怎么折"
+        },
+        { "id": 82, "kind": "made", "state": "done", "place": { "id": 9, "name": "造船" }, "from": [], "to": [], "options": [], "why": "怎么造船" },
+        {
+          "id": 83,
+          "kind": "filed",
+          "state": "done",
+          "item": 8,
+          "from": [{ "name": "旧名字" }],
+          "to": [{ "id": 9, "name": "造船" }],
+          "options": [],
+          "mine": true
+        },
+        { "id": 84, "kind": "filed", "state": "unsure", "item": 9, "from": [], "to": [], "options": [{ "id": 3, "name": "折纸", "up": "手工" }] },
+        { "id": 85, "kind": "starred", "state": "done", "item": 7, "from": [], "to": [], "options": [], "on": true },
+        { "id": 86, "kind": "reason", "state": "done", "item": 7, "from": [], "to": [], "options": [], "on": false, "text": "想试试" },
+        { "id": 87, "kind": "renamed", "state": "done", "place": { "id": 3, "name": "纸" }, "from": [], "to": [], "options": [], "text": "折纸" }
+      ]
+    },
+    "kept": [83]
   },
   "assistantReports": {
     "reports": [

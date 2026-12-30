@@ -1,4 +1,4 @@
-// 列表那一栏工具栏右边那一组：挑了几条时对它们的操作；知识库的提问、主题页的星标和更多；提示词的标星、模型、搜索；报告的复制和更多；作者目录的排法；
+// 列表那一栏工具栏右边那一组：挑了几条时对它们的操作；知识库的提问、主题页的星标和更多；提示词的标星、模型、搜索；报告的复制和更多、归过类的一批换着看哪一格；作者目录的排法；
 // 列表的筛选、文件排法、图片大小、搜文字还是图片视频、在此页中搜索。
 // 哪样都没有的时候回 false：那一组整个不出现。
 import type { ReactNode } from 'react';
@@ -7,12 +7,12 @@ import type { Item, WindowShell } from '../../bridge';
 import { PhotoSizeControl } from '../../item-list';
 import { CapButton, Capsule, Segmented } from '../../parts';
 import { PromptTools } from '../../prompt-page';
-import { ReportTools, type ReportFeed } from '../../report';
 import { MeaningTool, type MeaningToolProps } from '../../search';
 import type { Source } from '../../sources';
 import { FileSortControl } from './fileSort';
 import { KbTools } from './KnowledgePages';
 import { filterOptions, type FilterChoice } from './listFilters';
+import { paperTools, type Paper } from './papers';
 import { PickedTools, type PickedRun } from './Picked';
 
 interface PaneToolsOptions {
@@ -22,7 +22,7 @@ interface PaneToolsOptions {
   pickedRun: PickedRun;
   kb: false | { shell: WindowShell; path: readonly string[] };
   prompts: false | WindowShell;
-  report: null | { shell: WindowShell; feed: ReportFeed };
+  paper: null | { shell: WindowShell; paper: Paper };
   directory: boolean;
   /** 列表的筛选那几样：废纸篓里、一条都没收过时没有 */
   filtering: boolean;
@@ -43,7 +43,7 @@ export function paneTools(o: PaneToolsOptions): ReactNode {
   if (o.listed && o.picked.length) return <PickedTools items={o.picked} run={o.pickedRun} />;
   if (o.kb) return <KbTools shell={o.kb.shell} path={o.kb.path} />;
   if (o.prompts) return <PromptTools shell={o.prompts} />;
-  if (o.report) return <ReportTools {...o.report} />;
+  if (o.paper) return paperTools(o.paper.shell, o.paper.paper);
   if (o.directory) return <DirectorySortControl />;
   if (!o.listed || !o.filtering) return false;
   return (

@@ -1,6 +1,7 @@
 // 和助手说话用的路和回话的格式（助手第 05 张），照后台的 app/Sources/Shared/AssistantAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 说一句记下就回，它在后台接着答；正在答的写到哪了隔一会儿问一次（line）。说完、停下、换了一段，外框推一声「assistant」，整段再要一遍。
 import { every, known, words } from './assistantRead';
+import { parseEditSummary, type EditSummary } from './editProtocol';
 import type { ImportWire } from './importProtocol';
 import { isFields, isInteger, parseTime } from './protocol';
 import type { Result } from './shell';
@@ -28,6 +29,8 @@ export interface AssistantPlace {
   prompt?: number;
   /** 助手写的一份报告 */
   report?: number;
+  /** 助手改过的一批 */
+  edit?: number;
   /** 列表里选中的几条 */
   picked?: number[];
   /** 选中的一段字 */
@@ -36,25 +39,28 @@ export interface AssistantPlace {
   passage?: string;
 }
 
-const KINDS = ['item', 'topic', 'entry', 'prompt', 'report'] as const;
+const KINDS = ['item', 'topic', 'entry', 'prompt', 'report', 'edit'] as const;
 /** 答里指着的一样；后来删了的不在里面 */
 export interface AssistantRef {
   key: string;
   kind: (typeof KINDS)[number];
   title: string;
-  /** 收藏、提示词、报告的编号 */
+  /** 收藏、提示词、报告、改过的一批的编号 */
   id: number | null;
   author: string | null;
   source: string | null;
 }
 
-/** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目 */
-const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check', 'revise'] as const;
+/** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目；
+ *  change 在改收藏、分类；sort 在归一遍类 */
+const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort'] as const;
 export interface AssistantDoing {
   kind: (typeof DOINGS)[number];
   what: string | null;
   /** 正在写、核对、修改的是哪一份报告 */
   report: number | null;
+  /** 正在归一遍类的：是哪一批，一共 total 条看了 seen 条 */
+  sort?: { edit: number; seen: number; total: number };
 }
 
 /** running 正在答；stopped 用户停下的，或者答到一半 himind 关了；failed 没答成，problem 写着为什么 */
@@ -76,6 +82,8 @@ export interface AssistantLine {
   refs: AssistantRef[];
   /** 没改过东西、撤不了的是 null */
   undo: (typeof UNDOS)[number] | null;
+  /** 改了收藏、分类的：是哪一批、几处 */
+  edit?: EditSummary;
 }
 
 /** 收起来的一段聊天：头一句、最后一句是什么时候说的 */
@@ -123,11 +131,19 @@ export function parseLine(raw: unknown): AssistantLine | null {
   if (!isFields(raw) || !isInteger(raw.id) || typeof raw.said !== 'string' || typeof raw.answer !== 'string') return null;
   const askedAt = parseTime(raw.asked_at), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
   if (!askedAt || !state || !refs) return null;
-  const step = isFields(raw.doing) ? raw.doing : {}, kind = known(DOINGS, step.kind);
+  const edit = parseEditSummary(raw.edit);
   return {
-    id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote),
-    doing: kind && { kind, what: words(step.what), report: isInteger(step.report) ? step.report : null }, refs,
-    undo: known(UNDOS, raw.undo),
+    id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote), doing: parseDoing(raw.doing), refs,
+    undo: known(UNDOS, raw.undo), ...(edit && { edit }),
+  };
+}
+
+function parseDoing(raw: unknown): AssistantDoing | null {
+  if (!isFields(raw)) return null;
+  const { what, report, edit, seen, total } = raw, kind = known(DOINGS, raw.kind);
+  return kind && {
+    kind, what: words(what), report: isInteger(report) ? report : null,
+    ...(isInteger(edit) && isInteger(seen) && isInteger(total) && { sort: { edit, seen, total } }),
   };
 }
 

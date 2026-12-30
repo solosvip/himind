@@ -24,6 +24,9 @@ export function SmallPartsSection() {
         <Tag icon="tag" onClick={() => {}}>
           整颗能点
         </Tag>
+        <Tag icon="tag" pressed onClick={() => {}}>
+          挑中的
+        </Tag>
         {tags.map((tag) => (
           <Tag key={tag} icon="tag" onClick={() => {}} onRemove={() => setTags(tags.filter((t) => t !== tag))} removeLabel={`移除分类：${tag}`}>
             {tag}

@@ -184,5 +184,13 @@ import Testing
         try await desk.say("刚才改了哪几处")
         let page = model.asked.last?.last?.content ?? ""
         #expect(page.contains("1. x/9703《海报的留白》：放进影像（都是拍的）") && page.contains("2. x/9704《旧木门改成书桌》：放进影像（都是拍的）（已撤回）"), "\(page)")
+
+        // 窗口里新建的分类写在最上面，下面才是一条条收藏：「第一条」不是新建分类那一处
+        model.plays(#"{"do":[{"category":"露营","new":true},{"change":["x/9703","x/9704"],"into":"露营"}]}"#, "好了。")
+        let camp = try #require(try await desk.say("新建一个露营，放这两条").edit)
+        model.plays(#"{"do":[{"undo":"b\#(camp.id)","only":["1"]}]}"#, "撤了。")
+        try await desk.say("第一条撤回来")
+        let left = try desk.agent.rows("SELECT item_id FROM item_categories JOIN categories ON categories.id = category_id WHERE categories.name = '露营'")
+        #expect(left.map { $0[0].integer } == [4], "\(left)")
     }
 }

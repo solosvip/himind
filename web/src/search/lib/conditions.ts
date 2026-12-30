@@ -177,7 +177,7 @@ export function placeholder(query: Conditions, picking: Kind | null, names: Pick
   if (query.source === KB) return '在知识库中搜索';
   if (query.source !== null) return pangu(`在${names.source(query.source) ?? '此处'}中搜索`);
   if (query.time !== null) return `在${query.time}收藏的内容中搜索`;
-  return '搜索或提问';
+  return '搜索、提问，或者让它整理';
 }
 
 /** 挑的那一行、那一颗写什么 */

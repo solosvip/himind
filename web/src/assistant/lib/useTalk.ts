@@ -1,8 +1,9 @@
-// 框和说过的话：头一回画就开始要、跟着变。答完一句，照 after.ts 说的打开那一条、展开；开始写一份报告、改写好的一份，人还在原处就收起聊天、换到那一页看着它写；正看着那一份的不动。
+// 框和说过的话：头一回画就开始要、跟着变。答完一句，照 after.ts 说的打开那一条、展开；开始写一份报告、改写好的一份、归一遍类，人还在原处就收起聊天、换到那一页看着它做；正看着那一份的不动。
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { AssistantRef, WindowShell } from '../../bridge';
 import { narrowedTo } from './ways';
 import { afterwards } from './after';
+import { batchRef } from './answer';
 import { bar, foldBar, showTalk } from './bar';
 import { talkData, type TalkData, type TalkState } from './talkData';
 
@@ -23,8 +24,9 @@ export function useTalk(shell: Pick<WindowShell, 'assistant' | 'subscribe'>, aro
       return on && (text !== '' || narrowedTo(query));
     };
     const offWrite = talks.onWrite(({ doing }, from) => {
-      const { spot, here, onOpen } = latest.current, id = doing!.report!;
-      const ref: AssistantRef = { kind: 'report', key: `r${id}`, id, title: doing!.what ?? '', author: null, source: null };
+      const { spot, here, onOpen } = latest.current, { report, sort, what } = doing!, title = what ?? '';
+      const ref: AssistantRef = sort ? batchRef({ id: sort.edit, title })
+        : { kind: 'report', key: `r${report}`, id: report, title, author: null, source: null };
       if (from !== spot || typing() || here(ref)) return;
       foldBar();
       onOpen(ref, undefined);

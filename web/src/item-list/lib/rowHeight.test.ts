@@ -5,7 +5,7 @@ import { estimateArticle, estimateProject, estimateTweet, type RowMetrics } from
 // 照 DESIGN.md 现在的数：推文栏 600、行左右 28、头像 40 + 空 12、上下各 20 加名字那一行 18、字 15/22 上面空 4
 const m: RowMetrics = {
   reading: 600, rowX: 28, side: 52, fixed: 58, textGap: 4, line: 22, char: 15, linkGap: 8, link: 18, mediaGap: 12,
-  noteGap: 8, noteThumb: 40, noteText: 16, snippetGap: 6, snippetPad: 8, snippetLine: 16, snippetChar: 12, projectGap: 8, projectCover: 66,
+  noteGap: 8, noteThumb: 40, noteText: 16, snippetGap: 6, snippetPad: 8, snippetLine: 16, snippetChar: 12, projectGap: 8, projectCover: 66, foot: 36,
 };
 const room = 600 - 56 - 52;
 const image = (width: number, height: number) => ({ kind: 'image' as const, width, height, thumb: null });

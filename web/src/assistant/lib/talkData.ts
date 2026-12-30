@@ -1,6 +1,6 @@
 // 和助手说的话：现在这段聊天的每一句，一扇窗口一份。himind 自己记着（docs/adr/0029），窗口只是照着画：头一回画框时要一遍，
 // 说完、停下、换了一段后台会推一声，再要一遍；正在答的那句写到哪了不推，隔一会儿问一次。
-// 开始写报告了（onWrite）、一句答完了（onEnd）告诉听着的：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。没展开看过的那一句记在 fresh 里，框收着时写它。
+// 开始写报告、归类了（onWrite）、一句答完了（onEnd）告诉听着的：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。没展开看过的那一句记在 fresh 里，框收着时写它。
 import type { AssistantClosed, AssistantLine, AssistantPlace, Result, WindowShell } from '../../bridge';
 import { createStore } from '../../parts';
 
@@ -34,7 +34,7 @@ export interface TalkData {
   look(): Promise<void>;
   seen(): void;
   onEnd(listener: Ended): () => void;
-  /** 刚开始写、改一份报告：正在答的那句 doing 里带着是哪一份 */
+  /** 刚开始写、改一份报告，刚开始归一遍类：正在答的那句 doing 里带着是哪一份、哪一批 */
   onWrite(listener: Ended): () => void;
 }
 
@@ -69,7 +69,7 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
     set({ lines: same(was, lines) ? was : lines, fresh: last ? last.id : lines.some((one) => one.id === kept) ? kept : null });
     watch();
     const tell = (all: ReadonlySet<Ended>, line: AssistantLine) => all.forEach((listener) => listener(line, spots.get(line.id) ?? ''));
-    for (const line of lines) if (line.doing?.report && was.some((old) => old.id === line.id && !old.doing?.report)) tell(writers, line);
+    for (const line of lines) if (making(line) && was.some((old) => old.id === line.id && !making(old))) tell(writers, line);
     for (const line of ended) tell(listeners, line);
   }
 
@@ -151,4 +151,6 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
   };
 }
 
+/** 正在写、改一份报告，或者正在归一遍类 */
+const making = ({ doing }: AssistantLine) => Boolean(doing?.report || doing?.sort);
 const same = (was: readonly AssistantLine[], now: readonly AssistantLine[]) => JSON.stringify(was) === JSON.stringify(now);

@@ -26,6 +26,7 @@ import type { FakeProjectHomeControls } from './fakeProjectHome';
 import type { FakeProjectTagsControls } from './fakeProjectTags';
 import type { FakeCoversControls } from './fakeProjectCovers';
 import type { FakeAssistantControls } from './fakeAssistant';
+import type { FakeEditsControls } from './fakeEdits';
 import type { FakeReportsControls } from './fakeReports';
 import type { FakePromptsControls } from './fakePrompts';
 import type { FakeStarsControls } from './fakeStars';
@@ -95,6 +96,8 @@ export interface FakeShellControls {
   /** 和助手说过的话、答什么（助手第 05 张） */
   assistant: FakeAssistantControls;
   reports: FakeReportsControls;
+  /** 助手改过的几批（助手第 07 张） */
+  edits: FakeEditsControls;
   /** 设置里「保存后自动翻译」那几行：几条没翻、翻到哪了（待定第 274 张） */
   autoTranslate: FakeAutoTranslateControls;
   /** 视频另下一档：下不成时说什么、叫过下哪几档（媒体下载第 03 张；只有 setDetail 编的、写了 video 的能下） */

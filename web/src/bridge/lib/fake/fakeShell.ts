@@ -153,8 +153,9 @@ export function fakeTransport(): Transport {
   const filing = fakeFiling({ items: () => controls.items, changed, recordUndo: (custom) => undos.recordCustom(custom) });
   const models = fakeLocal(), comments = fakeComments(), translating = fakeAutoTranslate(() => ai.translator());
   const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator(), changed });
-  const { assistant, reports } = fakeAssistant({ items: () => controls.items, prompts: () => prompts.controls.list,
-    ready: () => !!ai.controls.uses.assistant, moved: () => deliver({ type: 'assistant' }) });
+  const { assistant, reports, edits } = fakeAssistant({ items: () => controls.items, prompts: () => prompts.controls.list,
+    categories: () => controls.categories, ready: () => !!ai.controls.uses.assistant, moved: () => deliver({ type: 'assistant' }),
+    put: (next, ids) => void (Object.assign(controls, next), next.categories && deliver({ type: 'categories' }), ids.length && changed(ids)) });
   const saves = fakeSaves((folder) => settings.controls.exports.placed.includes(folder));
   // 一条的详情（删过的评论拿掉），和回给窗口的一样
   const detailOf = (id: number) => {
@@ -214,7 +215,7 @@ export function fakeTransport(): Transport {
     },
     settings: settings.controls,
     ai: ai.controls,
-    translate: translations.controls, autoTranslate: translating.controls, assistant: assistant.controls, reports: reports.controls,
+    translate: translations.controls, autoTranslate: translating.controls, assistant: assistant.controls, reports: reports.controls, edits: edits.controls,
     video: videos.controls,
     wechatVideo: wechatVideos.controls,
     mediaFiles: mediaFiles.controls,
@@ -417,15 +418,14 @@ export function fakeTransport(): Transport {
     if (phoned) return reply(phoned.status, phoned.body);
     // Telegram 机器人（第 26 张）、GitHub 星标、备份（第 27 张起）、AI 模型（第 22 张工单）
     const asks = { paths: ai.paths, answer: ai.answer };
-    const services = [telegram, stars, higithub, intros, prompts, covers, home, tags, rework, backup, translating, assistant, reports, asks];
+    const services = [telegram, stars, higithub, intros, prompts, covers, home, tags, rework, backup, translating, assistant, reports, edits, asks];
     const service = !local || setting ? null : services.find((one) => one.paths.includes(url.pathname));
     if (service) {
       // 整理备份要看 ?kind=（列哪一类）、GitHub 首页要看 ?ids=、整理提示词、助手要看 ?id=，别的不看
-      const answered = service === backup || service === home || service === prompts || service === assistant || service === reports
+      const answered = service === backup || service === home || service === prompts || service === assistant || service === reports || service === edits
         ? service.answer(message.method, url.pathname, message.body, url.searchParams)
         : service.answer(message.method, url.pathname, message.body);
-      void answered!.then(({ status, body }) => reply(status, body));
-      return;
+      return void answered!.then(({ status, body }) => reply(status, body));
     }
     // 知识库、拆解，和本地模型（语义搜索、本地语音识别两行）
     const own = () =>

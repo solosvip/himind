@@ -68,6 +68,11 @@ button.tag:enabled:active { background: linear-gradient(var(--c-hover), var(--c-
 .tag[data-unsure] .tag-name:hover { color: var(--c-text); text-decoration: none; }
 .tag[data-unsure]:has(.tag-name:hover) { background: var(--c-fill); }
 
+/* 几个里挑中的那颗；「＋ 标签」正挑着的另写在下面 */
+.tag:not([data-add])[aria-pressed='true'] { background: var(--c-accent); color: var(--c-on-accent); }
+.tag:not([data-add])[aria-pressed='true'] > .icon { color: inherit; }
+button.tag:not([data-add])[aria-pressed='true']:enabled:is(:hover, :active) { background: var(--c-accent-press); }
+
 /* 「＋ 标签」 */
 .tag[data-add] { background: transparent; box-shadow: var(--sh-outline); color: var(--c-text-2); }
 .tag[data-add] > .icon { color: inherit; }

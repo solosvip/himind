@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantPage, kbPage, originalPage, promptsPage, reportPage } from '../../nav';
+import { assistantPage, editPage, kbPage, originalPage, promptsPage, reportPage } from '../../nav';
 import { crumbed } from './KnowledgeCrumbs';
 import { pageTitle } from './pageTitle';
 
@@ -7,8 +7,12 @@ it('「返回 …」里写得出提示词那一页的名字', () => {
   expect(pageTitle(promptsPage())).toBe('提示词');
 });
 
-it('助手的两页：写过的报告，和一份报告的题目（还没要到时写「报告」）', () => {
-  const names = { category: () => undefined, author: () => undefined, report: (id: number) => (id === 4 ? '纸船怎么折' : undefined) };
+it('助手的几页：写过的报告，一份报告的题目，改过的一批叫什么（还没要到时写「报告」「改动」）', () => {
+  const names = {
+    category: () => undefined, author: () => undefined, report: (id: number) => (id === 4 ? '纸船怎么折' : undefined),
+    edit: (id: number) => (id === 7 ? '整理尚未归类的' : undefined),
+  };
+  expect([editPage(7), editPage(8)].map((page) => pageTitle(page, names))).toEqual(['整理尚未归类的', '改动']);
   expect([assistantPage(), reportPage(4), reportPage(5)].map((page) => pageTitle(page, names))).toEqual(['写过的报告', '纸船怎么折', '报告']);
 });
 

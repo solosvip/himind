@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import type { AssistantRef } from '../../bridge';
-import { doingText, endText, plainAnswer, readAnswer } from './answer';
+import { batchRef, doingText, endText, plainAnswer, readAnswer } from './answer';
 
 const ref = (key: string, title = key): AssistantRef => ({ key, kind: 'item', title, id: 1, author: null, source: 'x' });
 const text = (words: string) => ({ kind: 'text', text: words });
@@ -63,5 +63,17 @@ describe('助手答的一段话怎么排', () => {
     expect(doingText({ doing: { kind: 'revise', what: '纸船怎么折', report: 4 } })).toBe('正在修改报告');
     expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'can' })).toBe('改好了这一段。');
     expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'done' })).toBe('已撤销修改');
+  });
+
+  test('改了收藏、分类的：在归类写看到第几条；做到一半的说改好了几处，话长的只写改好了几处（后面还有一颗「撤销」）', () => {
+    expect(doingText({ doing: { kind: 'sort', what: '整理尚未归类的', report: null, sort: { edit: 7, seen: 24, total: 159 } } })).toBe('正在整理，看了 24 / 159 条');
+    const edit = { id: 7, kind: 'sort' as const, title: '整理尚未归类的', state: 'done' as const, beganAt: new Date(0), done: 23, undone: 0, unsure: 4 };
+    const line = { state: 'done' as const, answer: '标好了。', problem: null, refs: [], undo: 'can' as const, edit };
+    expect(endText(line)).toBe('标好了。');
+    expect(endText({ ...line, answer: '没分类的 27 条，放好了 23 条；4 条拿不准，没有动。' })).toBe('改好了 23 处');
+    expect(endText({ ...line, state: 'stopped' })).toBe('已停止，已改好 23 处');
+    expect(endText({ ...line, state: 'failed', problem: '余额不足。' })).toBe('余额不足，已改好 23 处');
+    expect(endText({ ...line, state: 'stopped', edit: { ...edit, done: 0 } }), '一处都没改成').toBe('已停止');
+    expect(batchRef(edit)).toMatchObject({ key: 'b7', kind: 'edit', id: 7, title: '整理尚未归类的' });
   });
 });

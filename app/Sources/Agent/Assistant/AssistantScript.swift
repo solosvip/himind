@@ -34,6 +34,8 @@ struct AssistantScript: Sendable {
 
         \(AssistantOrder.guide)
 
+        \(AssistantOrder.editGuide)
+
         他每说一句，himind 先拿他的话找一遍，结果附在后面。够答就直接答；找得不对路，换几种说法再找；和他说的不相干，就当没看见。
         他问的是「都怎么说」「还有哪几条」「有没有别的说法」：头一遍常常只找到一种。先换两三种说法再找一趟，拿最短的词找，反过来的说法也找，看全了再答。
 

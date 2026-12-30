@@ -1,0 +1,181 @@
+// 假外框里助手改过的（助手第 07 张，照后台 app/Sources/Agent/Assistant/Library+Edits.swift 的样子回）：记在内存里，刷新复原。
+// 平常有编好的三批（editSamples.ts）；什么都没收过时一批都没有。撤、再改、点放哪，编的收藏和分类真的跟着变；用户后来又动过的不撤，写在 kept 里。
+// 在聊天里说「归一下」就现场归一批（begin，一步看几条），说「标星」「放进」就点名改一批（change），都在 fakeAssistant.ts 里叫。
+// 检查经 window.__fakeShell.edits 摆布。
+import type { Category } from '../categoryProtocol';
+import { categorySet } from '../categoryProtocol';
+import { EDIT_PATH, EDIT_PATHS, EDIT_PICK_PATH, EDIT_REDO_PATH, EDITS_PATH } from '../editProtocol';
+import type { WireItem } from '../protocol';
+import { editSamples, placeOf, type WireBatch, type WirePlace, type WireRow } from './editSamples';
+
+export interface FakeEditsControls {
+  /** 新的在前 */
+  list: WireBatch[];
+  /** 换成这样，说变了 */
+  change(id: number, next: (was: WireBatch) => WireBatch): void;
+}
+
+export interface FakeEditsAround {
+  items(): readonly WireItem[];
+  categories(): readonly Category[];
+  /** 收藏、分类换成这样，说这几条变了 */
+  put(next: { items?: WireItem[]; categories?: Category[] }, ids: number[]): void;
+  moved(): void;
+}
+
+/** 现场归类：一步看几条 */
+const TRIP = 6;
+const without = <T>(all: readonly T[], gone: readonly T[]) => all.filter((one) => !gone.includes(one));
+
+export function fakeEdits({ items, categories, put, moved }: FakeEditsAround) {
+  let list: WireBatch[] | null = null, nextRow = 10_000;
+  const empty = () => new URLSearchParams(globalThis.location?.search ?? '').has('empty');
+  const controls: FakeEditsControls = {
+    get list() {
+      return (list ??= empty() ? [] : editSamples(items(), categories()));
+    },
+    set list(now) {
+      list = now;
+    },
+    change(id, next) {
+      controls.list = controls.list.map((one) => (one.id === id ? next(one) : one));
+      moved();
+    },
+  };
+  const yes = (body: unknown) => ({ status: 200, body }), no = (status: number, error: string) => ({ status, body: { error } });
+  const count = (batch: WireBatch, state: WireRow['state']) => batch.rows.filter((one) => one.state === state).length;
+  const summary = (one: WireBatch) => ({
+    id: one.id, kind: one.kind, title: one.title, state: one.state, began_at: one.began_at,
+    done: count(one, 'done'), undone: count(one, 'undone'), unsure: count(one, 'unsure'),
+  });
+  const set = (id: number, change: Partial<WireBatch>) => void (controls.list = controls.list.map((one) => (one.id === id ? { ...one, ...change } : one)));
+  const idsOf = (places: readonly WirePlace[]) => places.flatMap((one) => one.id ?? []);
+
+  /** 真的改过去、退回来；现在已经不是那个样子了回 false，什么都不动 */
+  function apply(row: WireRow, forward: boolean): boolean {
+    if (row.kind === 'made') {
+      const id = row.place!.id!, had = categories().find((one) => one.id === id);
+      if (forward === !!had || (had && items().some((one) => one.categories?.includes(id)))) return false;
+      shelves.set(id, had ?? shelves.get(id)!);
+      put({ categories: forward ? [...categories(), shelves.get(id)!] : without(categories(), [had!]) }, []);
+      return true;
+    }
+    const item = items().find((one) => one.id === row.item);
+    if (!item) return false;
+    const change = (next: Partial<WireItem>) => put({ items: items().map((one) => (one === item ? { ...one, ...next } : one)) }, [item.id]);
+    if (row.kind === 'starred' || row.kind === 'read') {
+      if ((item[row.kind] ?? false) !== (forward ? !row.on : row.on)) return false;
+      change({ [row.kind]: forward ? row.on : !row.on });
+      return true;
+    }
+    if (row.kind !== 'filed') return true;
+    const now = item.categories ?? [], [into, out] = forward ? [idsOf(row.to), idsOf(row.from)] : [idsOf(row.from), idsOf(row.to)];
+    if (out.some((id) => !now.includes(id)) || into.some((id) => now.includes(id))) return false;
+    change({ categories: [...without(now, out), ...into].sort((a, b) => a - b) });
+    return true;
+  }
+  /** 撤掉的新分类长什么样 */
+  const shelves = new Map<number, Category>();
+
+  function turn(id: number, rows: number[] | undefined, forward: boolean) {
+    const batch = controls.list.find((one) => one.id === id), kept: number[] = [];
+    if (!batch) return no(404, '找不到这一批改动');
+    if (batch.state === 'running') return no(409, '这一批还在整理，请先停止');
+    const from = forward ? 'undone' : 'done', wanted = batch.rows.filter((one) => one.state === from && (!rows || rows.includes(one.id)));
+    const next = new Map(batch.rows.map((one) => [one.id, one]));
+    // 要放进去的那一类跟着撤掉了的，先放回来
+    const asked = (one: WireRow) => wanted.some((had) => idsOf(had.to).includes(one.place!.id!));
+    const back = forward ? batch.rows.filter((one) => one.kind === 'made' && one.state === 'undone' && asked(one)) : [];
+    const order = forward ? [...new Set([...back, ...wanted])] : wanted.toReversed();
+    const done = (row: WireRow) =>
+      next.set(row.id, row.options.length && !forward ? { ...row, state: 'unsure', to: [] } : { ...row, state: forward ? 'done' : 'undone' });
+    for (const row of order) {
+      if (apply(row, forward)) done(row);
+      else kept.push(row.id);
+    }
+    // 新建的那一类空了，跟着没
+    if (!forward) for (const row of next.values()) if (row.kind === 'made' && row.state === 'done' && apply(row, false)) done(row);
+    set(id, { rows: [...next.values()] });
+    moved();
+    return yes({ batch: controls.list.find((one) => one.id === id), kept: kept.filter((one) => next.get(one)!.state === from) });
+  }
+
+  function pick(id: number, category: number | undefined) {
+    const batch = controls.list.find((one) => one.rows.some((row) => row.id === id)), row = batch?.rows.find((one) => one.id === id);
+    if (!batch || !row) return no(404, '找不到这一处');
+    if (row.state === 'done' && !apply(row, false)) return yes({ batch, kept: [id] });
+    let next: WireRow = { ...row, state: 'unsure', to: [] };
+    const shelf = categories().find((one) => one.id === category);
+    if (shelf) {
+      const place = placeOf(shelf, categories()), options = row.options.some((one) => one.id === shelf.id) ? row.options : [...row.options, place];
+      next = { ...row, state: 'done', to: [place], options };
+      if (!apply(next, true)) return yes({ batch, kept: [id] });
+    }
+    set(batch.id, { rows: batch.rows.map((one) => (one === row ? next : one)) });
+    moved();
+    return yes({ batch: controls.list.find((one) => one.id === batch.id), kept: [] });
+  }
+
+  async function answer(method: string, path: string, raw: string | undefined, params = new URLSearchParams()) {
+    if (path === EDITS_PATH) return yes({ batches: controls.list.map(summary) });
+    if (path === EDIT_PATH) return yesOr(controls.list.find((one) => one.id === Number(params.get('id'))));
+    if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
+    const { batch, rows, row, category } = JSON.parse(raw ?? '{}') as { batch: number; rows?: number[]; row: number; category?: number };
+    if (path === EDIT_PICK_PATH) return pick(row, category);
+    return turn(batch, rows, path === EDIT_REDO_PATH);
+  }
+  const yesOr = (batch: WireBatch | undefined) => (batch ? yes(batch) : no(404, '找不到这一批改动'));
+
+  const add = (batch: Omit<WireBatch, 'id' | 'began_at'>) => {
+    const id = Math.max(0, ...controls.list.map((one) => one.id)) + 1;
+    controls.list = [{ ...batch, id, began_at: new Date().toISOString() }, ...controls.list];
+    return id;
+  };
+  const filed = (item: WireItem, to: WirePlace[], from: WirePlace[] = [], more: Partial<WireRow> = {}): WireRow =>
+    ({ id: nextRow++, kind: 'filed', state: 'done', item: item.id, from, to, options: [], ...more });
+  const take = (id: number, rows: WireRow[]) => {
+    for (const row of rows) if (row.state === 'done') apply(row, true);
+    set(id, { rows: [...controls.list.find((one) => one.id === id)!.rows, ...rows] });
+  };
+
+  /** 把没分类的归一遍：一步看几条，最后建一个新分类 */
+  function begin() {
+    const all = categories().filter((one) => !one.source);
+    const open = items().filter((one) => !one.trashed && categorySet(one.source) === null && !one.categories?.length);
+    const countOf = (id: number) => items().filter((item) => item.categories?.includes(id)).length;
+    const counts = all.map(({ id }) => ({ category: id, count: countOf(id) })).filter((one) => one.count);
+    const title = '整理尚未归类的', fresh = open.filter((_, at) => at % 5 === 4);
+    const id = add({ kind: 'sort', title, state: 'running', total: open.length, seen: 0, unsorted: open.length, counts, rows: [] });
+    const steps = Array.from({ length: Math.ceil(open.length / TRIP) }, (_, at) => () => {
+      const some = open.slice(at * TRIP, (at + 1) * TRIP).filter((one) => !fresh.includes(one));
+      take(id, some.map((item, n) => (n === 3
+        ? { ...filed(item, []), state: 'unsure', options: all.slice(0, 2).map((one) => placeOf(one, all)), why: '两边都沾一点' }
+        : filed(item, [placeOf(all[(at + n) % all.length]!, all)], [], { why: '讲的就是这个' }))));
+      set(id, { seen: Math.min((at + 1) * TRIP, open.length) });
+    });
+    const settle = () => {
+      const made = { id: Math.max(0, ...categories().map((one) => one.id)) + 1, name: '出门走走', initials: 'cmzz', icon: null, parent: null, note: '路线、天气、带什么' };
+      put({ categories: [...categories(), made] }, []);
+      const place = { id: made.id, name: made.name }, { rows } = controls.list.find((one) => one.id === id)!;
+      set(id, { rows: [...rows, { id: nextRow++, kind: 'made', state: 'done', place, from: [], to: [], options: [], why: made.note }] });
+      take(id, fresh.map((item) => filed(item, [place])));
+    };
+    moved();
+    return { id, title, total: open.length, steps, settle, end: (state: WireBatch['state']) => set(id, { state }) };
+  }
+
+  /** 点名改几条：说「标星」标上，别的放进头一个分类 */
+  function change(said: string) {
+    const all = categories(), star = said.includes('标星'), shelf = all[0]!, place = placeOf(shelf, all);
+    const fits = (one: WireItem) => one.source === 'x' && !one.trashed && (star ? !one.starred : !one.categories?.includes(shelf.id));
+    const some = items().filter(fits).slice(0, said.includes('这条') ? 1 : 4);
+    const id = add({ kind: 'change', title: star ? '标星' : `放进「${shelf.name}」`, state: 'done', total: 0, seen: 0, unsorted: 0, counts: [], rows: [] });
+    take(id, some.map((item) => (star ? { ...filed(item, []), kind: 'starred', on: true } : filed(item, [place]))));
+    return id;
+  }
+  const summaryOf = (id: number) => {
+    const batch = controls.list.find((one) => one.id === id);
+    return batch && summary(batch);
+  };
+  return { controls, paths: EDIT_PATHS as readonly string[], answer, begin, change, summaryOf, undo: (id: number) => turn(id, undefined, false) };
+}

@@ -36,11 +36,12 @@ public enum AssistantAPI {
     public struct Place: Codable, Sendable, Equatable {
         /// 哪一页，窗口上写的名字：「X」「提示词」「知识库」
         public var page: String?
-        /// 打开着的收藏、知识库的主题或条目（n、e 开头）、提示词、报告
+        /// 打开着的收藏、知识库的主题或条目（n、e 开头）、提示词、报告、改过的一批
         public var item: Int64?
         public var topic: String?
         public var prompt: Int64?
         public var report: Int64?
+        public var edit: Int64?
         /// 列表里选中的几条收藏
         public var picked: [Int64]?
         /// 选中的一段字
@@ -48,9 +49,9 @@ public enum AssistantAPI {
         /// 选中的字在报告里的：那一段开头的几十个字。只选了两三个字时，别处也会有一样的
         public var passage: String?
 
-        public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, prompt: Int64? = nil, report: Int64? = nil,
+        public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, prompt: Int64? = nil, report: Int64? = nil, edit: Int64? = nil,
                     picked: [Int64]? = nil, quote: String? = nil, passage: String? = nil) {
-            (self.page, self.item, self.topic, self.prompt, self.report) = (page, item, topic, prompt, report)
+            (self.page, self.item, self.topic, self.prompt, self.report, self.edit) = (page, item, topic, prompt, report, edit)
             (self.picked, self.quote, self.passage) = (picked, quote, passage)
         }
     }

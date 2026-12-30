@@ -40,6 +40,8 @@ export interface RowMetrics {
   /** GitHub 项目那张小封面：上面空多少、多高（2:1） */
   projectGap: number;
   projectCover: number;
+  /** 每条最底下另加的那一行，连它上面空的 */
+  foot: number;
 }
 
 /** 一条里除了行头还有什么：最要紧的那句（文章的标题）、接着的话（文章的摘要）、网址、图 */
@@ -123,6 +125,7 @@ export function rowMetrics(): RowMetrics {
     snippetChar: caption.size,
     projectGap: tokenPx('--sp-8'),
     projectCover: tokenPx('--project-thumb-w') / 2,
+    foot: tokenPx('--sp-12') + tokenPx('--h-tag'),
   };
   return metrics;
 }

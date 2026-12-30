@@ -23,7 +23,7 @@
 // 收件箱（公众号这条线第 09 张，nav 的 INBOX）是专门的一页：手机发来、要在 Chrome 里打开才存得了的链接，入口在侧栏齿轮右边。
 // 知识库、提示词是专门的一页（nav 的 KB、PROMPTS），整栏铺开，没有详情那一栏：画什么在 PaneBody.tsx。
 // 收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
-// 报告（nav 的 reportPage）也是专门的一页，右边那一栏照旧开收藏：凭哪几条写的当成一张列表给它（useReportSide.tsx）。
+// 报告、助手改过的一批（nav 的 reportPage、editPage）也是专门的一页，右边那一栏照旧开收藏（papers.tsx、usePaperSide.tsx）。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { foldOpen, openBar, toggleAsk } from '../../assistant';
 import { useAuthors, useProfile } from '../../authors';
@@ -55,13 +55,11 @@ import {
   navLeaveSettings,
   navOpen,
   pageKey,
-  reportOf,
   useNav,
   type Page,
 } from '../../nav';
 import { usePaperLook } from '../../paper';
 import { focusPromptFind, promptBack, promptKey } from '../../prompt-page';
-import { reportFeed, useReports } from '../../report';
 import { queryHere, searchWords } from '../../search';
 import { useKeyText } from '../../shortcuts';
 import { layerOpen, PartsLayer } from '../../parts';
@@ -90,6 +88,7 @@ import { Pane } from './Pane';
 import { PaneBody } from './PaneBody';
 import { pageTitle } from './pageTitle';
 import { paneOf } from './paneOf';
+import { hasSide, paperAt, PaperPage, usePapers } from './papers';
 import { photoAt } from './photoAt';
 import { SwipeNav } from './SwipeNav';
 import { useColumns } from './useColumns';
@@ -108,7 +107,7 @@ import { useMarquee } from './useMarquee';
 import { usePicking } from './usePicking';
 import { useWindowCommands, type WindowRun } from './useWindowCommands';
 import { useListPage } from './useListPage';
-import { useReportSide } from './useReportSide';
+import { usePaperSide } from './usePaperSide';
 import { useSearchData } from './useSearchData';
 import type { FilterChoice } from './listFilters';
 import { paneTools } from './paneTools';
@@ -129,7 +128,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const kbHere = inKb(nav.page), promptsHere = inPrompts(nav.page);
   useAnnounceDone(shell, (id) => navGo(kbPage(['topic', id])));
   const inbox = useInbox(shell), inboxHere = inInbox(nav.page);
-  const assistantHere = inAssistant(nav.page), reportId = reportOf(nav.page), paper = reportId === null ? null : reportFeed(shell, reportId);
+  const assistantHere = inAssistant(nav.page), paper = paperAt(shell, nav.page), papers = usePapers(shell, assistantHere), lane = papers.lane(paper);
   const listed = !settings && !directory && !kbHere && !promptsHere && !inboxHere && !assistantHere;
   // 收藏那一套看的「开着哪一条」：在知识库、提示词那一页是没有
   const itemNav = kbHere || promptsHere ? { ...nav, detail: null } : nav;
@@ -146,8 +145,8 @@ export function App({ shell }: { shell: WindowShell }) {
   // 图片墙：点开一张不分栏，图从那一格长大占满（photo-detail）
   const photoWall = listed && local;
   const photo = useRef<PhotoStageHandle>(null);
-  const searchMarks = useMemo(() => (search?.q ? searchWords(search.q) : undefined), [search]);
-  const feed = useMemo(() => paper ?? (home ? createHomeFeed(shell, scope) : createItemsFeed(shell, sourceId, scope)), [shell, sourceId, scope, home, paper]);
+  const searchMarks = useMemo(() => (search?.q ? searchWords(search.q) : undefined), [search]), own = paper?.feed;
+  const feed = useMemo(() => own ?? (home ? createHomeFeed(shell, scope) : createItemsFeed(shell, sourceId, scope)), [shell, sourceId, scope, home, own]);
   useEffect(() => {
     feed.start();
     return () => feed.stop();
@@ -160,7 +159,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const active = useWindowActive(shell);
   const tallies = useTallies(shell);
   const unreadHere = useUnreadCount(shell, sourceId, scope);
-  const categories = useCategories(shell, sourceId);
+  const categories = useCategories(shell, sourceId), shelves = categories.all ?? [];
   const authors = useAuthors(shell, sourceId);
   const viewedAuthor = author === null ? undefined : authors.byId.get(author);
   const profile = useProfile(shell, sourceId, viewedAuthor);
@@ -176,13 +175,13 @@ export function App({ shell }: { shell: WindowShell }) {
   // 侧栏只列收过东西的来源：看各来源一共几条，不看装着的这一段
   const { collected, totals, trashed, archived, unsorted, categories: categoryCounts } = useMemo(
     () => sourceCounts(tallies, { source: sourceId, listed: paper ? 0 : items.total, preview: shell.preview }),
-    [tallies, sourceId, paper, items.total, shell],
+    [tallies, sourceId, paper?.feed, items.total, shell],
   );
-  const { reports } = useReports(shell, assistantHere), names = {
+  const names = {
+    ...papers,
     category: (id: number) => (categories.list ? categories.byId.get(id)?.name : ''),
     author: (id: string) => (authors.list ? authors.byId.get(id)?.name : ''),
     kb: (id: string) => knownName(shell, id),
-    report: (id: number) => reports.find((one) => one.id === id)?.title,
   };
   const titleOf = (page: Page) => pageTitle(page, names);
   const openAuthor = (item: Item) => navGo(authorPage(item.source, item.authorId));
@@ -190,12 +189,12 @@ export function App({ shell }: { shell: WindowShell }) {
   // 详情开着的那条交给数据留着：列表接着装、它滑出装着的这一段，详情也不关；换了筛选、新的那份还没装到它时先用正摆着的这条
   useEffect(() => feed.hold(itemNav.detail, detailItem), [feed, itemNav.detail]);
   const opened = detailItem;
-  const original = listed && (source.original === true || source.wide === true), read = !!paper && (!!paper.report() || fresh.status === 'loading');
+  const original = listed && (source.original === true || source.wide === true), read = hasSide(paper, lane);
   const kind = { photo: photoWall, original, project: listed && source.look === 'project', settings: !!settings, beside: read };
   const columns = useColumns({ sidebar: sidebarWanted, opened: opened !== null, full, kind, wall: photoWall || promptsHere });
   const { width, resizing, dragging, filled, layout, layoutWith, laneWidth, beside } = columns;
   const peek = usePeek(() => sidebar.current, layout.sidebar === 'closed');
-  // 报告没点开哪条时右边列着来源，不算开着详情
+  // 报告、归过类的一批没点开哪条时右边有自己的一栏，不算开着详情
   const motion = useDetailMotion(opened ? layout.mode : 'none', opened, here, photoWall);
   // 从知识库条目点原话过来的：详情里标黄的是那一句
   const quoted = useSourceMarks(motion.shown?.id);
@@ -250,7 +249,7 @@ export function App({ shell }: { shell: WindowShell }) {
   // GitHub 进来先看满满一面墙，不自动打开第一个
   const splitFits = source.look !== 'project' && layoutWith(sidebarWanted, true).mode === 'split';
   const edge = (dir: 1 | -1) => photo.current?.bump(dir);
-  const side = useReportSide({ shell, feed: paper, detail: itemNav.detail, beside, motion, reach: (page, id) => browse.reach(page, id) });
+  const side = usePaperSide({ shell, paper, detail: itemNav.detail, beside, categories: shelves, motion, reach: (page, id) => browse.reach(page, id) });
   const browse = useBrowse({ feed, items: fresh, nav: itemNav, here, listed, splitFits, mode: layout.mode, motion, closeDetail, edge });
   const picking = usePicking({ items, here, listed, detail: itemNav.detail, browse });
   const picked = picking.picked;
@@ -259,7 +258,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const [inDetail, setInDetail] = useState(false);
   // 多选着详情里是叠起来的卡片，不算打开了哪一条（不自己标读过）
   const marks = useMarks(shell, feed, picked.length ? null : itemNav.detail);
-  const inView = typeof scope.category === 'number' ? withChildren(scope.category, categories.all ?? []) : scope.category;
+  const inView = typeof scope.category === 'number' ? withChildren(scope.category, shelves) : scope.category;
   const view = { ...scope, source: sourceId, listed, trash: binned, category: inView };
   const bin = useTrash({ shell, feed, nav: itemNav, here, view, browse, closeDetail });
   const filing = useFiling({
@@ -326,10 +325,10 @@ export function App({ shell }: { shell: WindowShell }) {
     if (at >= 0) rail.current?.viewing(timeOf(rows[at]!), before);
   };
 
-  const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, prompts: promptsHere, assistant: assistantHere, directory };
+  const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, prompts: promptsHere, assistant: assistantHere, lane, directory };
   const listCount = listed && !home && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
   const kbTotal = useKbCount(shell, kbHere, nav.page.path, useIdeaState(nav.page.path[1]));
-  const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, reports: paper ? undefined : reports.length, list: listCount };
+  const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, reports: paper ? undefined : papers.count, list: listCount };
   const pane = paneOf(at, source.look, counts);
   const titleHere = !listed || collected.size > 0 || trash || category !== null || author !== null || search ? titleOf(nav.page) : '';
 
@@ -403,13 +402,13 @@ export function App({ shell }: { shell: WindowShell }) {
                 // 搜索时一共几条数好了才数时间轴（不和列表抢着数）
                 total={items.counted ? items.total : 0}
                 scroller={listScroller}
-                onJump={browse.jumpTo}
-                eyeOffset={() => browse.list.current?.eyeOffset() ?? null}
+                onJump={browse.jumpTo} eyeOffset={() => browse.list.current?.eyeOffset() ?? null}
               />
             )
           }
           // 资料卡在列表最上面（装着的这一段从第一条开始）时，它滚上去以后才写标题
-          titleAfter={paper ? '[data-report-head]' : listed && viewedAuthor && items.start === 0 && !picked.length ? '[data-author-head]' : undefined}
+          titleAfter={paper?.kind === 'report' ? '[data-report-head]'
+            : listed && viewedAuthor && items.start === 0 && !picked.length ? '[data-author-head]' : undefined}
           title={listTitle({
             ...{ shell, page: nav.page, settings, kb: kbHere, prompts: promptsHere, plain: titleHere },
             ...(listed ? { picked: picked.length, author: viewedAuthor } : { picked: 0, author: undefined }),
@@ -417,7 +416,7 @@ export function App({ shell }: { shell: WindowShell }) {
           count={pane.count}
           right={paneTools({
             listed, picked, pickedRun, directory, filtering: !trash && collected.size > 0, source, unread: unreadHere,
-            kb: kbHere && { shell, path: nav.page.path }, prompts: promptsHere && shell, report: paper && { shell, feed: paper },
+            kb: kbHere && { shell, path: nav.page.path }, prompts: promptsHere && shell, paper: paper && { shell, paper },
             filter, onFilter: chooseFilter, searching: search !== null, home, findKey: key('find'), onFind: find,
             meaning: search !== null && searchData.data.semantic && { shell, page: nav.page, openTab },
           })}
@@ -425,7 +424,8 @@ export function App({ shell }: { shell: WindowShell }) {
         >
           <PaneBody {...{ shell, nav, at, settings, online, inbox, authors, source, openTab, resizing }} reach={browse.reach} width={laneWidth}
             onPeek={peek.hold} items={SOURCES.find((one) => collected.has(one.id))?.id ?? sourceId}
-            report={paper && { feed: paper, beside, opened: opened?.id ?? null, onOpen: side.open }}>
+            paper={paper && <PaperPage {...{ paper, side, beside }} opened={opened?.id ?? null} categories={shelves} actions={rowActions}
+              width={laneWidth} place={here} onMenu={(item, at, ring) => showMenu([item], at, ring)} />}>
             <ListBody
               {...{ shell, items, source, categories, browse, picking, showMenu, authors, findNote, profile, onViewing, openTab, list, inbox }}
               feed={shown.feed}
@@ -478,8 +478,8 @@ export function App({ shell }: { shell: WindowShell }) {
           findFile={(name) => items.items.find((one) => one.file?.name.replace(/\.[^.]+$/, '') === name)}
           onOpenFile={(one) => (browse.open(one.id), browse.list.current?.reveal(one.id))}
           onKb={(one) => openSaveToLibrary([one])}
-          {...{ onFollow: browse.follow, trail: nav.trail, onStep: side.seat?.step ?? browse.key, rest: side.rest }}
-          seat={side.seat?.text ?? ((home && photoAt(items, motion.shown).title) || null)}
+          {...{ onFollow: browse.follow, trail: nav.trail, onStep: side.step ?? browse.key, rest: side.rest }}
+          seat={side.seat ?? ((home && photoAt(items, motion.shown).title) || null)}
           onTag={(tag) => (findInHome(shell, tag), home && nav.page.path.length === 0 ? closeDetail() : navGo({ source: 'github', path: [] }))}
         />
       </main>
