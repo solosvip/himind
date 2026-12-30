@@ -1,4 +1,4 @@
-// 一面墙（图片、视频都照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
+// 一面墙（四类都照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
 // 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开的，摊开着的合集上沿露着时它不动，再没有就是
 // 眼前头一格不动（它挪去了别的组、没有了，就让眼前别的大多数不动）。换了搜的、筛的，从头看起。
 // 记着看到哪：去看原来那条收藏、再回来（resume），还在原处，展开着的还开着（直接摆好，不再动一遍）。
@@ -62,6 +62,8 @@ export interface WallHandle {
 
 export interface WallProps {
   plan: WallPlan;
+  /** 铺的是字：点开一条，点着的那格尽量留在原处（不把展开的那块滑到正中），样子在 textCell.css、unfoldText.css */
+  notes: boolean;
   label: string;
   /** 内容多宽；0 是还没量到 */
   width: number;
@@ -151,7 +153,7 @@ export function Wall(props: WallProps) {
   useLayoutEffect(() => {
     const el = root.current, area = scrollParent(el);
     if (!el || !area) return;
-    motion.current = new WallMotion(el, area);
+    motion.current = new WallMotion(el, area, latest.current.notes);
     let frame = 0;
     const onScroll = () => {
       const at = performance.now();
@@ -419,7 +421,7 @@ export function Wall(props: WallProps) {
     ...plan.trays.map((tray) => ({ row: plan.byKey.get(tray.key)!.row + 0.5, node: trayOf(tray) })),
   ].sort((a, b) => a.row - b.row);
   return (
-    <div ref={root} className="prompt-wall" data-open={now ? '' : undefined} onClickCapture={props.onTap}
+    <div ref={root} className="prompt-wall" data-open={now ? '' : undefined} data-notes={props.notes ? '' : undefined} onClickCapture={props.onTap}
       style={{ '--wall-h': `${plan.height}px`, '--wall-gap': `${plan.gap}px` } as React.CSSProperties}
       onFocus={(event) => setFocused(event.target.closest<HTMLElement>('[data-cell]')?.dataset.cell ?? null)} onBlur={() => setFocused(null)}>
       {plan.heads.map(({ key, name, count, empty, y }) => (

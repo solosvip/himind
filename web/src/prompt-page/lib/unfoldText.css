@@ -1,0 +1,36 @@
+/* 文字那一类展开的那块：一整块圆角的灰底，比几列字两边各宽出一点 */
+.prompt-wall[data-notes] > .prompt-unfold { right: calc(-1 * var(--sp-20)); left: calc(-1 * var(--sp-20)); }
+.prompt-wall[data-notes] > .prompt-unfold::before { border-radius: var(--r-block); background: var(--c-group); }
+
+.prompt-reading {
+  display: grid;
+  grid-template-columns: var(--prompt-read-side) minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: var(--prompt-pad);
+}
+/* 往下读长的一条时，题目、按钮、「收起」一直在眼前 */
+.prompt-reading > :is(.prompt-side, .prompt-reading-close) { position: sticky; top: var(--sp-24); }
+.prompt-reading > .prompt-side > h2 { margin: 0; font: var(--type-title); text-wrap: balance; }
+.prompt-reading-line { margin: var(--sp-6) 0 0; font: var(--type-prompt-note); color: var(--c-text-2); }
+.prompt-reading .prompt-meta { margin-block: var(--sp-12) var(--sp-16); }
+.prompt-reading .prompt-acts { padding-bottom: 0; }
+/* 标星和更多：一行排不下时两颗一起折下去，星和题目对齐 */
+.prompt-marks { display: flex; gap: var(--sp-12); margin-left: var(--sp-4); }
+.prompt-acts[data-folded] > .prompt-marks { width: 100%; margin-left: calc(-1 * var(--sp-8)); }
+
+.prompt-reading-words { position: relative; max-width: var(--prompt-read-w); margin-left: var(--prompt-read-gap); }
+.prompt-reading .prompt-box { overflow: visible; }
+.prompt-reading .prompt-text { font: var(--type-prompt-read); }
+.prompt-reading .prompt-text[data-code] { font: var(--type-prompt-code); }
+.prompt-reading-close { align-self: start; margin: 0 calc(-1 * var(--sp-8)) 0 var(--sp-24); }
+
+/* 换一条、收起时，全文和左边那一栏一起进出 */
+.prompt-reading-words { animation: prompt-in var(--dur-control) var(--dur-tick) backwards; }
+.prompt-unfold[data-still] .prompt-reading-words { animation: none; }
+.prompt-unfold[data-gone] .prompt-reading-words { opacity: 0; transition: opacity var(--dur-fast); }
+
+/* 窄：题目和按钮在上，全文在下 */
+.prompts-page:is([data-size='slim'], [data-size='tiny']) .prompt-reading { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-20); }
+.prompts-page:is([data-size='slim'], [data-size='tiny']) .prompt-reading > .prompt-side { position: relative; top: auto; }
+.prompts-page:is([data-size='slim'], [data-size='tiny']) .prompt-reading-words { grid-row: 2; grid-column: 1 / -1; margin-left: 0; }
+.prompts-page:is([data-size='slim'], [data-size='tiny']) .prompt-reading-close { grid-row: 1; grid-column: 2; }

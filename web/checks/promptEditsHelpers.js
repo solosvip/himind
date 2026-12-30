@@ -2,8 +2,8 @@
 Object.assign(window.__pp, (() => {
   const P = window.__pp, S = window.__shell, F = window.__fakeShell, { box } = P;
   const live = (selector) => S.$$(`${selector}:not([data-leaving])`);
-  // 一条提示词画在哪：墙上的一格，文字那一类的题目
-  const drawn = (id) => S.$(`.prompt-wall .prompt-cell [data-prompt="${id}"], .prompt-names [data-prompt="${id}"]`);
+  // 一条提示词画在墙上的哪一格
+  const drawn = (id) => S.$(`.prompt-wall .prompt-cell [data-prompt="${id}"]`);
   const one = (id) => P.list().find((each) => each.id === id);
 
   // —— 菜单：打开着的那几层里写着什么、哪项打着勾、点一项
@@ -12,12 +12,12 @@ Object.assign(window.__pp, (() => {
   const checked = () => P.menu().filter((each) => each.getAttribute('aria-checked') === 'true').map(nameOf).join();
   const pick = (label) => P.menu().find((each) => nameOf(each) === label).click();
   const rightOn = (id) => P.right(drawn(id));
-  // 在右边那一栏的全文头一行上点右键：回这一页自己接了没有
+  // 在展开着的那条的全文头一行上点右键：回这一页自己接了没有
   const rightText = () => {
-    const words = document.createRange();
-    words.selectNodeContents(S.$('.prompt-read .prompt-text'));
+    const words = document.createRange(), text = P.inside('.prompt-text');
+    words.selectNodeContents(text);
     const line = [...words.getClientRects()].find((each) => each.width > 40), where = { clientX: line.left + 20, clientY: line.top + line.height / 2 };
-    return !S.$('.prompt-read .prompt-text').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...where }));
+    return !text.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...where }));
   };
 
   // 最近一回叫后台整理时说的话

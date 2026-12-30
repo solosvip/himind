@@ -1,5 +1,5 @@
 // 外文的一条能看两份：原文、中文（提示词第 08 张）。中文那份也做成一条提示词的样子：编号、题目、出处都一样，只有字、可替换处、时间段换成中文的，
-// 墙、展开的那块、复制都照看着的这份画，不用各自分别。看着哪份记在 promptView 的 faces 里，平时是原文。
+// 墙、展开的那块、复制都照看着的这份画，不用各自分别。看着哪份记在 promptView 的 faces 里，平时是中文。
 // 填过的字照原文那几处的名字记（PromptView.fills）：来回换着看，填的还在。
 import type { Prompt } from '../../bridge';
 import type { Fills } from './fill';
@@ -41,7 +41,7 @@ function told({ title, line, text, model }: Prompt, terms: readonly string[]): n
 export function inFace(prompt: Prompt, { faces, q }: Pick<PromptView, 'faces' | 'q'>): Prompt {
   const chinese = inChinese(prompt), chose = faces.get(prompt.id), terms = termsOf(q);
   if (!chinese) return prompt;
-  const [own, other] = chose?.face === 'chinese' ? [chinese, prompt] : [prompt, chinese];
+  const [own, other] = chose?.face === 'original' ? [prompt, chinese] : [chinese, prompt];
   return chose?.q !== q && told(other, terms) > told(own, terms) ? other : own;
 }
 

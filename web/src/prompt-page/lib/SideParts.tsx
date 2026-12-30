@@ -1,4 +1,4 @@
-// 一条提示词字这一边的几样，展开的那块（UnfoldSide）和文字那一类的右边一栏（TextPane）共用：
+// 一条提示词字这一边的几样，有画面的（UnfoldSide）和文字那一类（UnfoldText）展开的那块共用：
 // 出处那一行、标星、更多、按钮那一排、全文那个框。各占多大、怎么滚由它们自己排。
 // 外文的在按钮那一排里换着看原文和中文（FaceSwitch），全文跟着换（FaceTurn）。
 // 在废纸篓里的只能看、复制：不出标星和「填写」，换成放回、彻底删除。
@@ -128,16 +128,22 @@ export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPu
 /** 按钮那一排在一行里排不下，照这个先后一样样收紧（写在 data-tight 上，样子在 sideParts.css）：
  * 填过的不出「填写」，按钮写短，收掉换着看的那颗，挨近些 */
 const TIGHTER = ['fill', 'short', 'face', 'near'];
+/** 为了让标星和更多也待在这一行，最多收到「按钮写短」；还不行就让它们折下去 */
+const FOR_MARKS = 2;
 
 /** 开始填了、多出「清除填写」了，按钮都还是一行，全文不上下跳。参考图照旧可以折到下一行 */
 function tighten(row: HTMLElement) {
-  const own = [...row.children].filter((one): one is HTMLElement => !one.matches('.prompt-need, .prompt-refs'));
-  const fits = () => new Set(own.filter((one) => one.offsetWidth > 0).map((one) => Math.round(one.offsetTop + one.offsetHeight / 2))).size <= 1;
-  row.dataset.tight = '';
-  for (const one of TIGHTER) {
-    if (fits()) return;
-    row.dataset.tight += ` ${one}`;
-  }
+  const all = [...row.children].filter((one): one is HTMLElement => !one.matches('.prompt-need, .prompt-refs'));
+  const own = all.filter((one) => !one.matches('.prompt-marks')), middle = (one: HTMLElement) => Math.round(one.offsetTop + one.offsetHeight / 2);
+  const inLine = (some: readonly HTMLElement[]) => new Set(some.filter((one) => one.offsetWidth > 0).map(middle)).size <= 1;
+  const squeeze = (some: readonly HTMLElement[], most: number) => TIGHTER.slice(0, most + 1).some((_, n) => {
+    row.dataset.tight = TIGHTER.slice(0, n).join(' ');
+    return inLine(some);
+  });
+  row.removeAttribute('data-folded');
+  if (squeeze(all, FOR_MARKS)) return;
+  if (!squeeze(own, TIGHTER.length - 1)) row.dataset.tight = TIGHTER.join(' ');
+  row.toggleAttribute('data-folded', !inLine(all));
 }
 
 /** 全文那个框的三层：会滚的框、排字的那一块、复制时从头扫到尾的那一长条 */

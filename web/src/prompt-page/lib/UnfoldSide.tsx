@@ -3,13 +3,12 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { RowButton, Words } from '../../parts';
 import type { Fills } from '../../prompts';
-import { useCopied } from './Copied';
 import { startFilling, type Beats } from './PromptText';
 import { PromptActs, PromptBox, PromptMeta, PromptMore, PromptStar, toFirstHit, useBoxAt } from './SideParts';
 import { slide } from './slide';
-import { sweep } from './sweep';
 import { isCode } from './textPieces';
 import type { UnfoldProps } from './Unfold';
+import { useCopyHere } from './useCopyHere';
 import { layWords } from './wordColumns';
 
 export interface UnfoldSideProps extends UnfoldProps {
@@ -34,26 +33,14 @@ const NONE: Fills = {};
 const HANDS_MS = 3000;
 
 export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, facts, onLaid, state, copyRef, beats, live, made, ...acts }: UnfoldSideProps) {
-  const side = useRef<HTMLDivElement>(null), at = useBoxAt(), [said, say] = useCopied(), hands = useRef(-HANDS_MS);
+  const side = useRef<HTMLDivElement>(null), at = useBoxAt(), hands = useRef(-HANDS_MS);
+  const [said, copy] = useCopyHere({ prompt, at, state, copyRef, onCopy: acts.onCopy });
   const code = isCode(prompt.text);
 
   useLayoutEffect(() => {
     onLaid(layWords({ side: side.current!, box: at.box.current!, text: at.text.current!, code }, tall, most));
   }, [prompt, wide, tall, most, code]);
   useLayoutEffect(() => toFirstHit(at.box.current!), []);
-
-  const copy = () => {
-    acts.onCopy(prompt);
-    sweep([at.run.current]);
-    say();
-  };
-  useEffect(() => {
-    if (state.gone || !copyRef || typeof copyRef === 'function') return;
-    copyRef.current = copy;
-    return () => {
-      if (copyRef.current === copy) copyRef.current = null;
-    };
-  });
 
   const on = live ? (beats?.on ?? null) : null;
   useEffect(() => {

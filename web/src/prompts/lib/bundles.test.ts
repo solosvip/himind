@@ -26,6 +26,11 @@ test('自己放进一个分类的不收在里面；只剩一条的照平常画�
   expect(told([prompt(1, SET), filed])).toEqual([1, 2]);
 });
 
+test('文字的一条条摊着，不收（防：一篇里的二十几条收成一行，看不见里面写的什么）', () => {
+  const some = [1, 2, 3].map((id) => prompt(id, { ...SET, kind: 'text' }));
+  expect(told(some)).toEqual([1, 2, 3]);
+});
+
 test('重新要来一份、少了几条，还是同一个（防：正摊开着，删掉里面一条，它自己收了起来）', () => {
   const keyOf = (...ids: number[]) => bundled(ids.map((id) => prompt(id, SET))).map((one) => isBundle(one) && one.key);
   expect(keyOf(2, 3)).toEqual(keyOf(1, 2, 3));
