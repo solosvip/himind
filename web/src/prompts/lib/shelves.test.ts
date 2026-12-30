@@ -21,6 +21,11 @@ describe('怎么分组', () => {
     expect(told(shelvesOf(some, categories, false, NOW))).toEqual([['recent', 5], [1, 16], [9, 3]]);
   });
 
+  test('文字没有「最近」：才存的也直接在它的分类里（防：一周里存的全挤在「最近」，等于没分）', () => {
+    const words = { kind: 'text' as const };
+    expect(told(shelvesOf([...many(12, 1, words), ...many(8, 30, { ...words, category: 2 }, 200)], categories, false, NOW))).toEqual([[1, 12], [2, 8]]);
+  });
+
   test('自己放进一个分类的，才存的也直接在那一组（防：放进「海报」，点开「海报」却没有它）', () => {
     const some = [...many(3, 1), prompt(1, 1, { category: 2, filed: true }), ...many(20, 30, {}, 200)];
     expect(told(shelvesOf(some, categories, false, NOW))).toEqual([['recent', 3], [1, 20], [2, 1]]);

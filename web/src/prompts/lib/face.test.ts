@@ -30,24 +30,25 @@ test('有中文的、外文能翻的才能换着看；废纸篓里的不翻（�
     .toEqual([true, true, true, false, false]);
 });
 
-test('平时看原文；换过的照他换的。搜的词写在另一份里的先给那一份，自己换回去的照他换的，换一个词再重新看', () => {
+test('平时看中文，还没有中文的看原文；换过的照他换的。搜的词写在另一份里的先给那一份，自己换回去的照他换的，换一个词再重新看', () => {
   const view = createView(), prompt = made(), face = () => faceOf(inFace(prompt, view.get()));
+  expect(faceOf(inFace(made({ chinese: null }), view.get()))).toBe('original');
   const seen = [face()];
-  view.narrow({ q: '灯' });
+  view.narrow({ q: 'lamp' });
   seen.push(face());
-  view.look(7, 'original');
+  view.look(7, 'chinese');
   seen.push(face());
-  view.narrow({ q: '灯 海报' });
+  view.narrow({ q: 'lamp poster' });
   seen.push(face());
   // 题目里的两份都有：还是平时看的那份
   view.narrow({ q: '巷子' });
   seen.push(face());
-  view.look(7, 'chinese');
+  view.look(7, 'original');
   view.narrow({ q: '' });
   seen.push(face());
-  view.narrow({ q: 'lamp' });
+  view.narrow({ q: '灯' });
   seen.push(face());
-  expect(seen).toEqual(['original', 'chinese', 'original', 'chinese', 'original', 'chinese', 'original']);
+  expect(seen).toEqual(['chinese', 'original', 'chinese', 'original', 'chinese', 'original', 'chinese']);
 });
 
 test('填的字两份通用：照原文那几处的名字记，译成一样的两处一起填；填回原样的不算填过', () => {

@@ -59,7 +59,8 @@ export class WallMotion {
   /** 正在摊开、收起的合集：从哪儿往下的，现在往上让多少（负的） */
   private shifted: { from: number; by: number } | null = null;
 
-  constructor(readonly root: HTMLElement, readonly area: HTMLElement) {}
+  /** stays：点开一条，点着的那格留在原处，看不全的才往上挪 */
+  constructor(readonly root: HTMLElement, readonly area: HTMLElement, private readonly stays = false) {}
 
   get moving() {
     return this.halt !== null;
@@ -171,7 +172,7 @@ export class WallMotion {
       // 不在眼前的（从别处点过来）：先把那一排摆到眼前。换一条时下一条就挨着，滑得到的不跳
       const seen = edge(0) - area.scrollTop, near = closing ? 2 * view : 0;
       if (seen < lid - near || seen - tall > lid + view + near) area.scrollTop = edge(0) - lid - Math.min(tall + gap, view * 0.6);
-      const start = edge(0) - area.scrollTop, aim = lid + Math.max(0, (view - high) / 2);
+      const start = edge(0) - area.scrollTop, aim = this.stays ? this.keep(start, high, tall + gap) : lid + Math.max(0, (view - high) / 2);
       const back = closing && before === its ? this.backs.get(closing.serial) : undefined;
       this.backs.set(opening.serial, back ?? area.scrollTop);
       this.run((e) => {
@@ -194,18 +195,29 @@ export class WallMotion {
     }
   }
 
+  /** 展开的那块上沿停在哪：点着的那格不动；底下露不全的，往上挪到露全，最多挪到那一格顶着工具栏。above：那一格连它下面的缝多高 */
+  private keep(start: number, high: number, above: number): number {
+    const { lid, view } = this, top = lid + px('--sp-12') + above, from = start < lid ? top : start, end = lid + view - px('--row-x');
+    return from + high <= end ? from : Math.max(Math.min(from, top), end - high);
+  }
+
   /** 展开着的那块自己变高变矮（换看另一张）：上沿不动，放不下了才往上让 */
   resize(laid: Laid, panel: OpenPanel, high: number) {
     this.stop();
     const slot = slotOf(panel), from = this.pushes[slot], to = high + laid.plan.gap;
     if (Math.abs(to - from) < 1) return;
     const { area, lid, view } = this, edge = this.base + this.panelTop(laid, panel), start = edge - area.scrollTop;
-    const aim = clamp(start, lid, Math.max(lid, lid + view - high));
+    const aim = this.stays && start < lid ? this.inside(start, from - laid.plan.gap, high) : clamp(start, lid, Math.max(lid, lid + view - high));
     const still = () => undefined;
     this.run((e) => {
       this.push(slot, from + (to - from) * e);
       area.scrollTop = edge - (start + (aim - start) * e);
     }, still);
+  }
+
+  /** 读到长长一条的半截时它变高变矮：填几个字的不动；换了一份的，照读到几成找回差不多的地方 */
+  private inside(start: number, was: number, now: number): number {
+    return Math.abs(now - was) < px('--sp-48') ? start : this.lid - ((this.lid - start) * now) / was;
   }
 
   /** 滑到滚动量 to：很远的先跳到附近，只滑最后一段 */

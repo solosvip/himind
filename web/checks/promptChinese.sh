@@ -12,7 +12,7 @@ faces_page() {
     $(cat $here/promptWallHelpers.js $here/promptFilmsHelpers.js $here/promptEditsHelpers.js $here/promptChineseHelpers.js)" >/dev/null
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
   ab eval "$P.kind('${2-image}')" >/dev/null
-  expect "到了这一类（检查自己的准备）" "$P.still() && ($P.cells().length > 0 || !!$S.\$('.prompt-read'))"
+  expect "到了这一类（检查自己的准备）" "$P.still() && ($P.cells().length > 0 || $S.\$\$('.prompt-note').length > 0)"
 }
 it=100000
 # 展开着的收起来，等墙回到原处
@@ -27,7 +27,7 @@ faces_page "?prompts=60"
 ab eval "$P.open($P.find((one) => !one.foreign))" >/dev/null
 expect "中文写的没有「原文｜中文」（防：中文的也让人翻一遍）" "$P.still() && !!$P.panel() && $P.shows() === '没有'"
 ab eval "$P.open($it)" >/dev/null
-expect "外文的能换着看，先看原文" "$P.still() && $P.title() === '晨雾里的温室' && $P.turned('原文', $P.one($it).text) === true || $P.shows()"
+expect "外文的能换着看，还没有中文的先看原文" "$P.still() && $P.title() === '晨雾里的温室' && $P.turned('原文', $P.one($it).text) === true || $P.shows()"
 
 ab eval "$pace.hold('promptChinese'); window.__was = { row: $P.spots(), wall: $P.places() }; $P.face('中文')" >/dev/null
 expect "点「中文」：还没有中文的当场翻，那颗写着正在翻译，全文先不动" \
@@ -72,6 +72,13 @@ expect "还没有中文的写「翻译为中文」" "$P.items()[1] === '翻译�
 ab eval "$P.pick('翻译为中文')" >/dev/null
 expect "从右键翻：展开它，翻好了换过去（防：点了没动静，不知道翻没翻）" \
   "$P.still() && $P.title() === $P.one(window.__other).title && $P.turned('中文', $P.one(window.__other).chinese?.text) === true || $P.shows()"
+fold
+ab eval "window.__had = $P.list().find((one) => one.title === '会呼吸的山').id; $P.seek('会呼吸的山')" >/dev/null
+expect "找到早就有中文的那条（检查自己的准备）" "$P.still() && !$P.panel() && $P.cells().length < 6 && !!$P.cell(window.__had) || $P.cells().length"
+ab eval "$P.open(window.__had)" >/dev/null
+expect "已经有中文的：点开先看到中文（防：每条都要自己点一下「中文」）" "$P.still() && $P.turned('中文', $P.one(window.__had).chinese.text) === true || $P.shows()"
+ab eval "$P.copy()" >/dev/null
+expect "复制的也是中文" "$P.copied() === $P.one(window.__had).chinese.text || $P.copied()?.slice(0, 40)"
 no_page_errors "提示词中文：换着看"
 fi
 
@@ -90,17 +97,29 @@ expect "点中文里的时间：跳到那几秒，画面、胶片、亮着的字
 fold
 
 ab eval "$P.kind('text')" >/dev/null
-expect "到了文字那一类（检查自己的准备）" "!!$S.\$('.prompt-read')"
-ab eval "$P.drawn(399996).click()" >/dev/null
-expect "读着英文写的那条（检查自己的准备）" "$S.\$('.prompt-read').getAttribute('aria-label') === '更新说明写成人话' && $P.shows() === '原文' || $P.shows()"
+expect "到了文字那一类（检查自己的准备）" "$P.still() && !!$P.cell(399996)"
+ab eval "$P.open(399996)" >/dev/null
+expect "展开英文写的那条（检查自己的准备）" "$P.still() && $P.title() === '更新说明写成人话' && $P.shows() === '原文' || $P.shows()"
 ab eval "$pace.hold('promptChinese'); $P.face('中文')" >/dev/null
 expect "翻起来了（检查自己的准备）" "$P.shows() === '正在翻译' || $P.shows()"
-ab eval "$P.press('ArrowDown')" >/dev/null
-expect "去看下一条：它自己没在翻" "$S.\$('.prompt-read').getAttribute('aria-label') === '小镇一百年' && !$P.shows().startsWith('正在') || $P.shows()"
+ab eval "$P.press('ArrowRight')" >/dev/null
+expect "去看下一条：它自己没在翻" "$P.still() && $P.title() === '小镇一百年' && !$P.shows().startsWith('正在') || $P.shows()"
 ab eval "$pace.release('promptChinese')" >/dev/null
-expect "离开了照旧翻完（防：翻到一半走开，回来又得从头翻）" "!!$P.one(399996).chinese"
-ab eval "$P.press('ArrowUp')" >/dev/null
-expect "回来就是中文" "$P.turned('中文', $P.one(399996).chinese.text)"
+expect "离开了照旧翻完，墙上那一格当场换成中文（防：翻到一半走开，回来又得从头翻）" \
+  "!!$P.one(399996).chinese && $P.peeked(399996) === $P.one(399996).chinese.text.slice(0, 8) || $P.peeked(399996)"
+ab eval "$P.press('ArrowLeft')" >/dev/null
+expect "回来就是中文" "$P.still() && $P.turned('中文', $P.one(399996).chinese.text)"
+
+ab eval "window.__wall = $P.upper(); $P.face('原文')" >/dev/null
+expect "换看原文：墙上那一格也是原文，它和上面的每一格都在原处（防：换一份字，这一条跑到别处去）" \
+  "$P.turned('原文', $P.one(399996).text) === true && $P.still() && $P.peeked(399996) === $P.one(399996).text.slice(0, 8) \
+    && $P.upper() === window.__wall || JSON.stringify([$P.peeked(399996), window.__wall, $P.upper()])"
+ab eval "$P.lengthen(399996)" >/dev/null
+expect "那条变得很长（检查自己的准备）" "$P.still() && $P.box($P.inside('.prompt-text')).h > 3000 || $P.box($P.inside('.prompt-text')).h"
+ab eval "$P.area().scrollTop += (0.6 - $P.readTo()) * $P.box($P.inside('.prompt-text')).h; window.__read = $P.readTo(); $P.face('中文')" >/dev/null
+expect "长的一条读到一半换：换过去还是读到的那儿（防：两份长短不一样，换一下不知道读到哪了）" \
+  "$P.turned('中文', $P.one(399996).chinese.text) === true && $P.still() && window.__read > 0.4 \
+    && Math.abs($P.readTo() - window.__read) < 0.1 || JSON.stringify([window.__read, $P.readTo()])"
 no_page_errors "提示词中文：视频和文字"
 fi
 
@@ -130,6 +149,13 @@ expect "点开就是写着它的那一份，标黄" \
   "$P.turned('中文', $P.one($it).chinese.text) === true && $P.inside('.prompt-text mark')?.textContent === '凝结' || $P.shows()"
 ab eval "$P.face('原文')" >/dev/null
 expect "自己换回原文的，照他换的（防：点了没用，又跳回中文）" "$P.turned('原文', $P.one($it).text)"
+ab eval "$P.face('中文')" >/dev/null
+expect "换回中文（检查自己的准备）" "$P.turned('中文', $P.one($it).chinese.text)"
+ab eval "$P.seek('greenhouse')" >/dev/null
+expect "搜原文里的词（检查自己的准备）" "$P.still() && !$P.panel() && !!$P.cell($it)"
+ab eval "$P.open($it)" >/dev/null
+expect "搜的词只在原文里：露出来的是原文，标黄（防：搜到了，全文里却找不到这个词）" \
+  "$P.turned('原文', $P.one($it).text) === true && /greenhouse/i.test($P.inside('.prompt-text mark')?.textContent) || $P.shows()"
 ab eval "$P.seek('')" >/dev/null
 expect "搜的清掉（检查自己的准备）" "$P.still() && $P.cells().length > 5"
 
@@ -147,9 +173,9 @@ fold
 ab eval "window.__none = $P.find((one) => one.foreign && !one.chinese); $P.toBin([$P.one($it), $P.one(window.__none)]); $P.row('trash').click()" >/dev/null
 expect "废纸篓里就这两条（检查自己的准备）" "$P.still() && $P.cells().length === 2 || $P.cells().length"
 ab eval "$P.open($it)" >/dev/null
-expect "翻过的在里面照样能换着看" "$P.still() && $P.shows() === '原文' || $P.shows()"
-ab eval "$P.face('中文')" >/dev/null
-expect "换成中文" "$P.turned('中文', $P.one($it).chinese.text)"
+expect "翻过的在里面照样先看中文，能换着看" "$P.still() && $P.shows() === '中文' || $P.shows()"
+ab eval "$P.face('原文')" >/dev/null
+expect "换成原文" "$P.turned('原文', $P.one($it).text)"
 ab eval "$P.open(window.__none)" >/dev/null
 expect "没翻过的只看原文（防：扔掉的还花钱翻一遍）" "$P.still() && $P.title() === $P.one(window.__none).title && $P.shows() === '没有' || $P.shows()"
 no_page_errors "提示词中文：不顺的"

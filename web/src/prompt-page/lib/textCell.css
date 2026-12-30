@@ -1,0 +1,101 @@
+/* 文字那一类的一格：顶上一条细线，题目一行，下面是原文 */
+.prompt-note { position: relative; display: flex; flex-direction: column; height: 100%; cursor: default; }
+.prompt-note::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--c-hairline-strong);
+  transition: background var(--dur-fast);
+}
+.prompt-note > header {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--sp-12);
+  box-sizing: border-box;
+  height: var(--prompt-note-top);
+  padding: calc(var(--prompt-note-top) - var(--sp-6) - 1lh) 0 var(--sp-6);
+  font: var(--type-body-strong);
+}
+.prompt-note h3 { flex: 1; min-width: 0; margin: 0; font: inherit; }
+.prompt-note h3 > button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: inherit;
+}
+.prompt-note[data-coming] h3 { overflow: hidden; font-weight: 400; color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.prompt-note-size { flex: none; font: var(--type-caption); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+
+/* 复制：指着才出来，盖在字数那儿；宽照「已复制」定死，换成它时不动 */
+.prompt-note-copy {
+  position: absolute;
+  right: 0;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  width: var(--prompt-note-copy);
+  height: var(--h-row-btn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  font: var(--type-ui-medium);
+  color: var(--c-text);
+  opacity: 0;
+  cursor: default;
+  transition: opacity var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+}
+.prompt-note-copy > .prompt-copied { color: inherit; }
+.prompt-note-copy:hover { background: var(--c-accent); color: var(--c-on-accent); }
+.prompt-note-copy:active { background: var(--c-accent-press); color: var(--c-on-accent); }
+.prompt-note[data-said] .prompt-note-copy { background: var(--c-accent-soft); color: var(--c-accent-press); }
+
+/* 露着的原文。量多高（peek.ts）用的也是这一条 */
+.prompt-peek {
+  flex: 0 1 auto;
+  overflow: hidden;
+  min-height: 0;
+  max-height: 6lh;
+  font: var(--type-prompt-note);
+  color: var(--c-text-soft);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  transition: color var(--dur-fast);
+}
+.prompt-note[data-cut] > .prompt-peek { mask: linear-gradient(#000 calc(100% - 2lh), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */ }
+.prompt-peek-said { color: var(--c-text-2); }
+.prompt-peek-room { position: absolute; top: 0; left: 0; visibility: hidden; }
+
+/* 指着的、展开着的那一格 */
+.prompt-cell:is(:hover, [data-out='']) > .prompt-note:not([data-coming])::before { background: var(--c-text); }
+.prompt-cell:is(:hover, [data-out='']) > .prompt-note > .prompt-peek { color: var(--c-text); }
+.prompt-cell:not([data-out='']) > .prompt-note:is(:hover, [data-said], :has(.prompt-note-copy:focus-visible)) .prompt-note-copy { opacity: 1; }
+.prompt-cell:not([data-out='']) > .prompt-note:is(:hover, [data-said], :has(.prompt-note-copy:focus-visible)) > header {
+  padding-right: calc(var(--prompt-note-copy) + var(--sp-12));
+}
+.prompt-cell:not([data-out='']) > .prompt-note:is(:hover, [data-said], :has(.prompt-note-copy:focus-visible)) .prompt-note-size {
+  position: absolute;
+  opacity: 0;
+}
+/* 展开着的，按钮在下面那块里 */
+.prompt-cell[data-out=''] > .prompt-note > header > .prompt-note-copy { visibility: hidden; }
+
+/* 右键点着的：圈画在格子外面 */
+.prompt-note[data-context] { border-radius: var(--r-xs); outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-6); }
+
+/* 展开着一条：别的退得比图片那面浅，字还认得出来；组的标题不退 */
+.prompt-wall[data-notes] { --prompt-dim: var(--prompt-note-dim); }
+.prompt-wall[data-notes][data-open] .prompt-shelf { opacity: 1; }

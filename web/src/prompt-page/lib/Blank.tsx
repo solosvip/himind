@@ -4,14 +4,20 @@ import { blankText } from './blankText';
 import { gridRows } from './gridRows';
 import { pictureRows, type Tier } from './pictureRows';
 import { gridSpace, px } from './sizes';
+import { noteRows } from './textRows';
+import { noteHeights, noteSpace } from './TextWall';
 import './blank.css';
 
 /** 空画框的宽高比：照平时存下来的图常见的那几种 */
 const FRAMES = [1, 2 / 3, 16 / 9, 3 / 2, 3 / 4, 16 / 9, 1, 3 / 2, 2 / 3, 16 / 9, 4 / 5, 3 / 2];
 /** 视频、前端：空着几格 */
 const CELLS = 12;
-/** 左边一列题目，和右边一行行字，各多宽 */
-const NAMES = [52, 66, 44, 60, 50, 40, 56, 48], WORDS = [98, 94, 100, 96, 60];
+/** 文字：每一格题目多宽，下面几行字各多宽 */
+const NOTES = [
+  [46, 98, 94, 100, 96, 92, 60], [58, 96, 100, 92, 98, 54], [40, 100, 95, 98, 72],
+  [52, 97, 93, 64], [44, 99, 91, 48], [60, 95, 40],
+  [48, 98, 66], [38, 80], [54, 58],
+];
 
 /** manual：没给「自动归类」选模型，新收藏里的不会自己认；inSets：有，都收在成套的里头 */
 export function Blank({ kind, width, tier, manual, inSets }: { kind: PromptKind; width: number; tier: Tier; manual: boolean; inSets: boolean }) {
@@ -21,7 +27,7 @@ export function Blank({ kind, width, tier, manual, inSets }: { kind: PromptKind;
       <h2>{title}</h2>
       <p>{note}</p>
       <div className="prompt-blank-wall" aria-hidden="true">
-        {kind === 'image' ? <Frames width={width} tier={tier} /> : kind === 'text' ? <Reading /> : <Cells width={width} />}
+        {kind === 'image' ? <Frames width={width} tier={tier} /> : kind === 'text' ? <Notes width={width} /> : <Cells width={width} />}
       </div>
     </section>
   );
@@ -47,16 +53,15 @@ function Cells({ width }: { width: number }) {
 
 const bar = (width: number, at: number, look?: string) => <u key={at} data-look={look} style={{ width: `${width}%` }} />;
 
-function Reading() {
-  return (
-    <div className="prompt-blank-desk">
-      <div>{NAMES.map((width, at) => bar(width, at, at ? undefined : 'strong'))}</div>
-      <div>
-        {[88, 80].map((width, at) => bar(width, at, 'lead'))}
-        <u data-look="meta" />
-        <u data-look="pill" />
-        {WORDS.map((width, at) => bar(width, at + 2))}
-      </div>
+function Notes({ width }: { width: number }) {
+  const line = noteHeights(['字'], width)[0]!, notes = NOTES.map((one) => ({ high: (one.length - 1) * line, coming: false, today: false }));
+  return noteRows(notes, width, noteSpace(), false).map(({ height, boxes, order }, row) => (
+    <div key={row} className="prompt-blank-row" style={{ height, marginBottom: px('--prompt-note-row') }}>
+      {boxes.map(({ x, w }, n) => (
+        <div key={x} className="prompt-blank-note" style={{ left: x, width: w }}>
+          {NOTES[order![n]!]!.map((wide, at) => bar(wide, at, at ? undefined : 'name'))}
+        </div>
+      ))}
     </div>
-  );
+  ));
 }

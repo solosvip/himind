@@ -18,7 +18,7 @@ import { PageNotice } from './PageNotice';
 import { tierOf, type Tier } from './pictureRows';
 import { PictureWall } from './PictureWall';
 import { px } from './sizes';
-import { TextDesk } from './TextDesk';
+import { TextWall } from './TextWall';
 import { useDismiss } from './useDismiss';
 import { usePromptActs } from './usePromptActs';
 import './promptsPage.css';
@@ -38,7 +38,7 @@ export interface PromptsPageProps {
 
 const HOUR = 3_600_000;
 /** 各类一面，各是各的样子 */
-const KINDS = { image: PictureWall, video: FilmWall, web: WebWall, text: TextDesk } as const;
+const KINDS = { image: PictureWall, video: FilmWall, web: WebWall, text: TextWall } as const;
 
 export function PromptsPage({ shell, width: lane, resizing, offline, onItem, openTab }: PromptsPageProps) {
   const prompts = usePrompts(shell), { data, state, store, view, found } = prompts, { kind, bin } = view, all = inView(state, view);
@@ -71,7 +71,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
   const keys = useRef({ all, shown, view });
   keys.current = { all, shown, view };
   useEffect(() => {
-    /** 对展开着的那条做（文字那一类是正读着的，一套的是眼前那一步）；没有的回 false */
+    /** 对展开着的那条做（一套的是眼前那一步）；没有的回 false */
     const withOpen = (act: (prompt: Prompt) => void) => {
       const { all, shown, view } = keys.current, whole = shown.find((one) => one.id === view.open);
       const open = (whole && view.step !== null && all.find((one) => one.id === view.step)) || whole;
@@ -80,7 +80,6 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
     };
     return onPromptKeys({
       step: (by) => wall.current?.step(by) ?? false,
-      move: (by) => wall.current?.move(by) ?? false,
       copy: () => wall.current?.copy() ?? false,
       play: () => wall.current?.play() ?? false,
       star: () => withOpen((one) => one.trashed || acts.onStar(one)),
@@ -88,10 +87,10 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
       back() {
         if (layerOpen()) return true;
         const find = document.activeElement?.closest('.prompt-find');
-        const { open, kind, spread } = keys.current.view, last = spread.at(-1);
-        // 先收展开着的，再收最后摊开的那个合集，再放开搜的。文字那一类一直读着一条，没有收起来这回事
+        const { open, spread } = keys.current.view, last = spread.at(-1);
+        // 先收展开着的，再收最后摊开的那个合集，再放开搜的
         if (find) (document.activeElement as HTMLElement).blur();
-        else if (open !== null && kind !== 'text') store.set({ open: null });
+        else if (open !== null) store.set({ open: null });
         else if (last !== undefined) void wall.current?.turn(last, false);
         else return store.clear();
         return true;

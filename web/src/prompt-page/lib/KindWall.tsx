@@ -1,6 +1,6 @@
-// 一类提示词的一面墙（图片、视频都照它）：把分好组的提示词、合集和正在来的几条排成一面，点开一条在那一排下面展开，再换一条、复制它。
+// 一类提示词的一面墙（四类都照它）：把分好组的提示词、合集和正在来的几条排成一面，点开一条在那一排下面展开，再换一条、复制它。
 // 合集占一格，点它在那一排下面摊开，里面的和外面的一样用；摊开、收起以前，展开着的那条先收好。
-// 怎么排、一格画成什么、展开的那块里是什么，各类自己给（KindLook：PictureWall、FilmWall）。
+// 怎么排、一格画成什么、展开的那块里是什么，各类自己给（KindLook：PictureWall、FilmWall、TextWall）。
 // 展开着哪条、摊开着哪几个合集、可替换的地方填了什么都在 promptView 里：离开这一页再回来还在。
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
 import type { Prompt } from '../../bridge';
@@ -26,8 +26,6 @@ export interface WallControls {
   toShelf(key: ShelfKey | null, jump: boolean): void;
   /** 没有展开着的回 false */
   step(by: 1 | -1): boolean;
-  /** ↑ ↓：文字那一类也是换一条；墙不接，回 false，照旧滚页面 */
-  move(by: 1 | -1): boolean;
   copy(): boolean;
   /** 展开着的这条放、停；没有能放的回 false */
   play(): boolean;
@@ -78,6 +76,8 @@ export interface CellProps extends CellState {
 /** 这一类自己的样子 */
 interface KindLook {
   label: string;
+  /** 铺的是一格格的字（文字那一类） */
+  notes?: boolean;
   /** 一排和一排之间 */
   gap: number;
   /** 一组怎么分成一排排 */
@@ -97,14 +97,16 @@ interface KindLook {
 
 /** 隔这么久以内的两下算连着点 */
 const TWICE_MS = 300;
+/** 文字没有「最近」：正在来的单开的一组叫这个 */
+const COMING = '正在整理';
 
 export function KindWall(all: KindWallProps & KindLook) {
-  const { label, gap, arrange, renderCell, renderBundle, renderComing, renderPanel, faceAt, again, play, flight, ...props } = all;
+  const { label, notes = false, gap, arrange, renderCell, renderBundle, renderComing, renderPanel, faceAt, again, play, flight, ...props } = all;
   const { prompts, shelves, coming, width, high, terms, acts } = props, { store, view } = prompts, { spread } = view;
   const wall = useRef<WallHandle>(null), copyNow = useRef<(() => void) | null>(null);
   /** 哪条是怎么点开的：那一刻它露着第几张（第几秒）、是不是键盘点的 */
   const how = useRef({ id: 0, face: 0, keyed: false });
-  const groups = useMemo(() => groupsOf(shelves, coming, spread), [shelves, coming, spread]);
+  const groups = useMemo(() => groupsOf(shelves, coming, spread, notes ? COMING : undefined), [shelves, coming, spread, notes]);
   const entries = useMemo(() => {
     const some = groups.flatMap((one) => one.entries);
     return new Map(some.flatMap((one) => [one, ...(one.spread ?? [])]).map((one) => [one.key, one]));
@@ -114,7 +116,7 @@ export function KindWall(all: KindWallProps & KindLook) {
     return (kept.current = keepPlan(kept.current, planWall(groups, arrange, { head, between: px('--prompt-between'), gap, lid: pad + head, foot: pad })));
   }, [groups, arrange, gap]);
 
-  const opened = typeof view.open === 'number' ? keyOf(view.open) : null, open = opened !== null && entries.has(opened) ? opened : null;
+  const opened = view.open === null ? null : keyOf(view.open), open = opened !== null && entries.has(opened) ? opened : null;
   useTidy(prompts, shelves);
   useEffect(() => {
     // 展开着的那条没有了
@@ -166,7 +168,6 @@ export function KindWall(all: KindWallProps & KindLook) {
     toShelf: (key, jump) => wall.current?.toShelf(key, jump),
     moved: () => wall.current?.moved(),
     step: (by) => latest.current.step(by),
-    move: () => false,
     turn,
     toBundle: (bundle) => wall.current?.toCell(bundleKey(bundle)),
     play: () => latest.current.open !== null && (latest.current.play?.() ?? false),
@@ -217,7 +218,8 @@ export function KindWall(all: KindWallProps & KindLook) {
     return prompt ? faceAt(prompt, at) : null;
   });
   return (
-    <Wall ref={wall} plan={plan} label={label} width={width} asked={props.asked} place={props.place} resume={props.resume} resizing={props.resizing}
+    <Wall ref={wall} plan={plan} notes={notes} label={label} width={width} asked={props.asked} place={props.place} resume={props.resume}
+      resizing={props.resizing}
       open={open === null ? null : { key: open, ...(id === view.open ? { face, keyed } : { face: 0, keyed: false }) }}
       onShelf={(at) => at !== view.at && store.set({ at })} renderCell={cell} renderPanel={panel} renderTray={tray}
       flight={flight} bornAt={bornAt} faceAt={rectAt} onTap={onTap} />

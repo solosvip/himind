@@ -1,8 +1,8 @@
-// 合集的检查用的小工具（promptSets.sh）：接在 promptWallHelpers.js、promptTextsHelpers.js、promptEditsHelpers.js 后面，添到 window.__pp 上。
-// 编的合集每类一个（setSamples.ts，?sets=24）：编号从 500000（图片）、510000（视频）、520000（文字）数起，第 n 条是第 n 个节气
+// 合集的检查用的小工具（promptSets.sh）：接在 promptWallHelpers.js、promptEditsHelpers.js 后面，添到 window.__pp 上。
+// 编的合集每类一个（setSamples.ts，?sets=24）：编号从 500000（图片）、510000（视频）数起，第 n 条是第 n 个节气
 Object.assign(window.__pp, (() => {
   const P = window.__pp, S = window.__shell, F = window.__fakeShell, { box } = P;
-  const BASE = { image: 500000, video: 510000, text: 520000 };
+  const BASE = { image: 500000, video: 510000 };
   const twin = (id) => ({ id: id + 3000, url: 'https://example.com/twin', collection: '另一篇里的十二条' });
 
   // —— 墙上：收着的那几格；name 里的几个字认是哪一个
@@ -52,36 +52,9 @@ Object.assign(window.__pp, (() => {
   const drop = (id) => F.prompts.change([id], (was) => was.filter((one) => one.id !== id));
   const idAt = (kind, n) => BASE[kind] + n;
 
-  // —— 文字那一列：合集那一行、它摊开的那几条、右边的目录
-  const row = () => S.$('.prompt-name[data-bundle]');
-  const kidNames = () => S.$$('.prompt-names-in .prompt-name').length;
-  const picks = () => S.$$('.prompt-read [data-pick]');
-  // 目录里第 n 条（从 0 数）往哪儿指：题目上，或者它右头的「复制」上；这会儿露着「复制」的、写着「已复制」的各是第几条
-  const pickSpot = (n, copy = false) => {
-    const b = box(copy ? picks()[n].nextElementSibling : picks()[n]);
-    return `${Math.round(copy ? b.x + b.w / 2 : b.x + 90)} ${Math.round(b.y + b.h / 2)}`;
-  };
-  const rowsWhere = (test) => picks().filter((one) => test(one.nextElementSibling)).map((one) => one.firstElementChild.textContent).join();
-  const pickReady = () => rowsWhere((copy) => getComputedStyle(copy).opacity === '1');
-  const pickSaid = () => rowsWhere((copy) => copy.textContent === '已复制');
-  // 停在合集那一行上：只有它是黑的，右边是目录
-  const onRow = () => {
-    const on = S.$$('.prompt-name[data-on]'), its = on.length === 1 && on[0] === row();
-    return (its && S.$('.prompt-read')?.dataset.bundle === row().dataset.bundle) || JSON.stringify([on.length, on[0]?.textContent]);
-  };
-  // 指着合集那一行，等右边换成它的目录；页面还在动时指的不算，隔一会儿再动一下，最多 6 秒
-  const pointRow = async () => {
-    for (let k = 0; k < 120 && onRow() !== true; k++) {
-      const b = box(row()), spot = { clientX: b.x + 30, clientY: Math.round(b.y + 14) + (k % 2) };
-      document.elementFromPoint(spot.clientX, spot.clientY).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, ...spot }));
-      await new Promise((done) => setTimeout(done, 50));
-    }
-    return onRow();
-  };
   // 出处那一行末尾的合集名：点得了的是按钮，废纸篓里的只写着
-  const homeName = () => S.$$('.prompt-unfold:not([data-gone]) .prompt-meta .prompt-from, .prompt-read .prompt-meta .prompt-from').at(-1);
+  const homeName = () => S.$$('.prompt-unfold:not([data-gone]) .prompt-meta .prompt-from').at(-1);
   return {
-    sets, setOf, wordsWhole, trays, trayNames, kidsOf, trayButton, sits, topSeen, sameWide, addTwin, strip, drop, idAt,
-    bundleRow: row, kidNames, picks, pickSpot, pickReady, pickSaid, onRow, pointRow, homeName,
+    sets, setOf, wordsWhole, trays, trayNames, kidsOf, trayButton, sits, topSeen, sameWide, addTwin, strip, drop, idAt, homeName,
   };
 })());

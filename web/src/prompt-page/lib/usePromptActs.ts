@@ -1,5 +1,5 @@
 // 对一条提示词、一个合集能做的都在这里接上：复制、标星、换看原文和中文、打开原收藏、放回、删除，和它的菜单（promptMenu：右键、「更多」是同一份）。
-// 改名、新建分类、换图的小面板：在墙上点右键的贴着那一格，展开着的、文字那一类右边那一栏的贴着「更多」。
+// 改名、新建分类、换图的小面板：在墙上点右键的贴着那一格，展开着的贴着「更多」。
 // 一直是同一份：墙上几百格都拿着它，换一份就全要重画。
 import { useMemo, useRef } from 'react';
 import { MAX_NAME, MAX_PROMPT_TITLE, type Prompt, type WindowShell } from '../../bridge';
@@ -24,7 +24,7 @@ export interface PromptActs {
   onMore(prompt: Prompt, at: HTMLElement): void;
   /** 合集的「更多」 */
   onBundle(bundle: Bundle, at: HTMLElement): void;
-  /** 去它在的那个合集：搜的、筛的放开。文字那一类照旧读着它，墙上的只摊开合集；合集已经散了的，去这一条 */
+  /** 去它在的那个合集：搜的、筛的放开，只摊开合集；合集已经散了的，去这一条 */
   onHome(prompt: Prompt): void;
   onPutBack(prompt: Prompt): void;
   /** 移到废纸篓；在里面的是彻底删除 */
@@ -87,8 +87,8 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
       onHome(prompt) {
         const { kind, id } = prompt, key = bundleOf(prompt), its = data.get().prompts.filter((one) => bundleOf(one) === key);
         const home = its.length > 1 ? key : null;
-        if (home && kind !== 'text') store.toBundle(kind, home);
-        else store.show(kind, id, home);
+        if (home) store.toBundle(kind, home);
+        else store.show(kind, id);
       },
       onPutBack: (prompt) => void changes.putBack(prompt),
       onRemove: (prompt) => void changes.remove(prompt),

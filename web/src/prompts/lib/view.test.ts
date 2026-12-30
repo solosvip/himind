@@ -75,10 +75,8 @@ test('合集各开各的，后摊开的在后；在同一类里去一组照旧�
   expect(open()).toEqual([]);
 });
 
-test('去收在合集里的一条，先摊开它的合集；去一个合集只摊开，不替人挑一条', () => {
+test('去一个合集：只摊开它，不替人挑一条', () => {
   const view = createView();
-  view.show('text', 30, '甲');
-  expect(view.get()).toMatchObject({ kind: 'text', aim: { prompt: 30 }, open: null, spread: ['甲'] });
   view.toBundle('video', '乙');
   expect(view.get()).toMatchObject({ kind: 'video', aim: { bundle: '乙' }, open: null, spread: ['乙'] });
 });

@@ -3,31 +3,70 @@
 // 5 小镇一百年（一万多字）、6 录音里的菜谱（没写它做什么）。三十条的时候多出来的照着再排一轮，题目后面写「（2）」
 Object.assign(window.__pp, (() => {
   const P = window.__pp, S = window.__shell, F = window.__fakeShell, { box } = P;
-  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const id = (n) => 400000 - n;
   const sample = (n) => P.list().find((one) => one.id === id(n));
   const rename = (n, more) => F.prompts.change([id(n)], (was) => was.map((one) => (one.id === id(n) ? { ...one, ...more } : one)));
   const promptOf = (el) => P.list().find((one) => one.id === Number(el?.dataset.prompt));
-  const names = () => S.$$('.prompt-name[data-prompt]');
-  const name = (n) => S.$(`.prompt-name[data-prompt="${id(n)}"]`);
-  const heads = () => S.$$('.prompt-names-shelf').map((one) => one.textContent);
-  const part = (selector) => S.$(`.prompt-read ${selector}`);
-  const tap = (label) => S.$$('.prompt-read button').find((one) => one.textContent.startsWith(label)).click();
+  const round = (b) => [b.x, b.y, b.w, b.h].map(Math.round);
 
-  // 正读着哪条：左边只有它是黑的，右边写的、全文也是它
-  const reading = () => {
-    const on = S.$$('.prompt-name[data-on]'), one = promptOf(on[0]), said = S.$('.prompt-read')?.getAttribute('aria-label');
-    const same = on.length === 1 && one && said === one.title && part('.prompt-text').textContent === one.text;
-    return same ? one.title : JSON.stringify([on.length, one?.title, said]);
+  // —— 墙上：画着的一格格，照眼睛看的先后（一排排、从左到右）；第 n 条在哪一格
+  const notes = () => S.$$('.prompt-wall [data-cell] > .prompt-note').map((el) => ({ el, b: box(el) }))
+    .sort((a, c) => Math.round(a.b.y - c.b.y) || a.b.x - c.b.x).map((one) => one.el);
+  const note = (n) => S.$(`.prompt-wall .prompt-note[data-prompt="${id(n)}"]`);
+  const titles = () => notes().map((one) => one.querySelector('h3').textContent);
+  // 露着的那几行
+  const peek = (el) => el.querySelector('.prompt-peek');
+  const tap = (n) => note(n).querySelector('h3 > button').click();
+  // 一排排有没有对齐：左右顶到边、同一排的细线在一条直线上、一样宽；露着的字没伸到下一排、没被切掉半行；回一排放几条
+  const columns = () => {
+    const wall = box(S.$('.prompt-wall')), gap = S.px('--prompt-note-gap'), rows = new Map(), wrong = [];
+    for (const one of notes()) {
+      const y = Math.round(box(one).y);
+      rows.set(y, [...(rows.get(y) ?? []), one]);
+    }
+    const all = [...rows.values()], wide = all.flat().map((one) => box(one).w), most = Math.round((wall.w + gap) / (wide[0] + gap));
+    if (all.some((row) => Math.abs(box(row[0]).x - wall.x) > 0.5)) wrong.push('左边没对齐');
+    if (all.some((row) => row.length === most && Math.abs(box(row.at(-1)).right - wall.right) > 0.5)) wrong.push('右边没顶到');
+    if (Math.max(...wide) - Math.min(...wide) > 1.5) wrong.push(`宽窄不一 ${Math.min(...wide)}～${Math.max(...wide)}`);
+    for (const one of all.flat()) {
+      const its = peek(one), line = parseFloat(getComputedStyle(its).lineHeight), whole = its.clientHeight / line;
+      if (box(its).bottom > box(one).bottom + 0.5) wrong.push(`伸出来了 ${one.textContent.slice(0, 8)}`);
+      if (whole > 6.01 || Math.abs(whole - Math.round(whole)) > 0.05) wrong.push(`切了半行 ${whole} ${one.textContent.slice(0, 8)}`);
+    }
+    return wrong.length ? wrong.slice(0, 4).join() : most;
   };
-  // 哪条题目后面写着「已复制」
-  const saying = () => S.$$('.prompt-name').filter((one) => one.textContent.endsWith('已复制')).map((one) => promptOf(one).title).join();
+  // 一组里从高到低（一条有几行）；没露完的写着多少字，露完的不写
+  const falls = (label) => {
+    const heads = S.$$('.prompt-shelf').map((one) => ({ name: one.textContent, y: box(one).y })).sort((a, b) => a.y - b.y);
+    const at = heads.findIndex((one) => one.name.startsWith(label));
+    const its = notes().filter((one) => box(one).y > heads[at].y && box(one).y < (heads[at + 1]?.y ?? Infinity)).map((one) => peek(one).clientHeight);
+    return (its.length > 2 && its.every((high, n) => n === 0 || high <= its[n - 1])) || its.join();
+  };
+  const sized = () => {
+    const wrong = notes().filter((one) => (peek(one).scrollHeight > peek(one).clientHeight + 1) !== !!one.querySelector('.prompt-note-size'));
+    return wrong.length === 0 || wrong.map((one) => one.textContent.slice(0, 12)).join();
+  };
+
+  // —— 复制：哪一格露着「复制」、哪一格写着「已复制」；鼠标往哪放
+  const copyOf = (el) => el.querySelector('.prompt-note-copy');
+  const ready = () => notes().filter((one) => getComputedStyle(copyOf(one)).opacity === '1').map((one) => promptOf(one).title).join();
+  const saying = () => notes().filter((one) => copyOf(one).textContent === '已复制').map((one) => promptOf(one).title).join();
+  const middleOf = (el) => { const b = box(el); return `${Math.round(b.x + b.w / 2)} ${Math.round(b.y + b.h / 2)}`; };
+  const at = (n) => middleOf(peek(note(n)));
+  const atCopy = (n) => middleOf(copyOf(note(n)));
+
+  // —— 展开的那块：读着哪条。墙上只有它是展开着的，那块写的、全文也是它；回它的题目
+  const part = (selector) => P.inside(selector);
+  const reading = () => {
+    const on = S.$$(".prompt-wall [data-out=''] > .prompt-note"), one = promptOf(on[0]);
+    const same = on.length === 1 && one && P.title() === one.title && [one.text, one.chinese?.text].includes(part('.prompt-text')?.textContent);
+    return same ? one.title : JSON.stringify([on.length, one?.title, P.title()]);
+  };
   const coded = () => {
     const text = part('.prompt-text'), { whiteSpace, fontFamily } = getComputedStyle(text), kept = text.textContent.includes('\n    "weather');
     return ('code' in text.dataset && kept && whiteSpace.startsWith('pre') && /mono/i.test(fontFamily)) || JSON.stringify([kept, whiteSpace, fontFamily]);
   };
-
-  // 一行字的底线在哪；头一个题目和右边那句大字的齐不齐。GitHub 那边没有苹方，换成别的字体要差 1
+  // 一行字的底线在哪；左边题目和右边全文头一行的底线齐，「收起」和题目那一行的正中齐。GitHub 那边没有苹方，换成别的字体要差 1
   const baseline = (el) => {
     const mark = document.createElement('span');
     mark.style.display = 'inline-block';
@@ -36,100 +75,37 @@ Object.assign(window.__pp, (() => {
     mark.remove();
     return bottom;
   };
+  const mid = (b) => b.y + b.h / 2;
   const level = () => {
-    const [left, right] = [baseline(names()[0].firstElementChild), baseline(part('.prompt-lead'))];
-    return Math.abs(left - right) < 1.1 || JSON.stringify([left, right]);
+    const [title, words, close] = [baseline(part('h2')), baseline(part('.prompt-text')), mid(box(P.act('收起')))];
+    const line = box(part('h2')).y + parseFloat(getComputedStyle(part('h2')).lineHeight) / 2;
+    const [side, text] = ['.prompt-side', '.prompt-text'].map((one) => box(part(one))), beside = side.right <= text.x;
+    return ((beside ? Math.abs(title - words) < 1.6 : side.bottom <= text.y) && Math.abs(close - line) < 1.1) || JSON.stringify([title, words, close, line]);
+  };
+  // 往下读长的一条：左边那一栏、「收起」停在工具栏下面
+  const stuck = () => {
+    const [side, close] = [box(part('.prompt-side')), box(P.act('收起'))].map((b) => Math.round(b.y));
+    return (side > 70 && side < 130 && close === side && box(P.panel()).y < 0) || JSON.stringify([side, close]);
+  };
+  // 哪儿都没伸到外面、谁也不压着谁
+  const apart = () => {
+    const page = P.area(), all = ['.prompt-side', '.prompt-text'].map((one) => box(part(one))), its = box(P.panel()), pane = box(S.$('.prompt-pane'));
+    const [side, text] = all, over = side.right > text.x && side.bottom > text.y;
+    const within = all.every((b) => b.x >= its.x && b.right <= its.right) && its.x >= pane.x && its.right <= pane.right;
+    return (!over && within && page.scrollWidth <= page.clientWidth)
+      || JSON.stringify([its, side, text, page.scrollWidth, page.clientWidth].map((one) => (one.w ? round(one) : one)));
   };
 
-  // 「复制」那颗：图标画着，图标和字合起来在按钮正中。图标两边本来就空一点，差几个像素的不算
-  const middle = () => {
-    const [frame, icon, word] = [part('.prompt-copy'), part('.prompt-copy .icon'), part('.prompt-copy > span:last-child')].map(box);
-    const [left, right] = [icon.x - frame.x, frame.right - word.right];
-    return (icon.w > 8 && Math.abs(left - right) < 8) || JSON.stringify([icon.w, left, right]);
-  };
-
-  // 鼠标放哪：第几条题目上
-  const at = (n) => { const b = box(name(n)); return `${Math.round(b.x + 40)} ${Math.round(b.y + b.h / 2)}`; };
-
-  // 在页面里动鼠标：一条条指过去的、一步不停擦过去的，外面一下下动太慢
-  const steer = (x, y) => document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
-  // 指着一条题目，等右边换成它；页面还在动时指的不算，隔一会儿再动一下，最多 6 秒
-  const readOne = async (el) => {
-    const want = promptOf(el).title;
-    for (let k = 0; k < 120 && reading() !== want; k++) {
-      const b = box(el);
-      steer(b.x + 30, Math.round(b.y + b.h / 2) + (k % 2));
-      await wait(50);
-    }
-    return reading() === want ? want : `没读到 ${want}`;
-  };
-  const read = (n) => readOne(name(n));
-  // 从上到下指一遍露着的：每条都读得到，出处、按钮、全文各在原处
-  const walk = async () => {
-    const places = new Map();
-    for (const one of names().filter((each) => box(each).bottom < innerHeight - 4)) {
-      const got = await readOne(one), spots = ['.prompt-meta', '.prompt-acts', '.prompt-box'].map((each) => Math.round(box(part(each)).y * 10) / 10).join();
-      places.set(spots, [...(places.get(spots) ?? []), got]);
-    }
-    const all = [...places.values()].flat();
-    return (places.size === 1 && all.length > 5 && !all.some((one) => one.startsWith('没读到'))) || [...places];
-  };
-  // 从这条题目斜着往右边那一栏走，一步不停：擦过底下几条
-  const slip = (el) => {
-    const b = box(el), passed = new Set();
-    for (let k = 0; k < 8; k++) {
-      const [x, y] = [b.x + 30 + k * 30, b.y + b.h / 2 + k * 14];
-      steer(x, y);
-      passed.add(promptOf(document.elementFromPoint(x, y).closest('.prompt-name'))?.title);
-    }
-    S.$('.prompt-names').dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: S.$('.prompt-read') }));
-    return passed.size;
-  };
-
-  // 去了侧栏的一组：标题停在工具栏下面，侧栏、工具栏写的是它，读它的头一条
-  const scopeOf = (label) => P.rail().find((one) => P.row(one).textContent.startsWith(label));
-  const landed = (label) => {
-    const head = S.$$('.prompt-names-shelf').find((one) => one.textContent.startsWith(label)), top = Math.round(box(head).y);
-    const first = promptOf(head.parentElement.querySelector('.prompt-name')).title, lit = P.lit(), said = S.$('.prompt-where')?.textContent;
-    return (top > 70 && top < 130 && lit === scopeOf(label) && said === label && reading() === first) || JSON.stringify([top, lit, said, first, reading()]);
-  };
-  // 眼前头一条是哪条、在哪；正读着的那条露着
-  const eye = () => { const one = names().find((each) => box(each).bottom > 70); return `${one?.dataset.prompt} ${one && Math.round(box(one).y)}`; };
-  const shown = () => { const b = box(S.$('.prompt-name[data-on]')); return (b.y >= 70 && b.bottom <= innerHeight) || JSON.stringify(b); };
-  // 眼前的题目各在哪；一条换到最后那一组去（后台改的）；除了 gone，原来在眼前的都没动
-  const stood = () => Object.fromEntries(names().map((one) => [one.dataset.prompt, Math.round(box(one).y)]).filter(([, y]) => y > 70 && y < innerHeight));
-  const toLast = (its) => {
-    const category = F.prompts.categories.filter((one) => one.kind === 'text').at(-1).id;
-    F.prompts.change([its], (was) => was.map((one) => (one.id === its ? { ...one, category, filed: true } : one)));
-  };
-  const unmoved = (was, gone) => { const now = stood(); return Object.entries(was).every(([key, y]) => key === String(gone) || now[key] === y); };
-  // 字多的那条，右边一直长到窗口底
-  const tall = () => { const pane = S.$('.prompt-read'), bottom = pane ? box(pane).bottom : 0; return Math.abs(innerHeight - 24 - bottom) < 1.1 || bottom; };
-  // 全文那个框自己滚不滚。装不下的才滚：Tab 停得进去，滚到头不带着左边那一列；装得下的什么都不拦，在它上面滚的是左边那一列。
-  // 滚轮在这里总落在左上角，不落在鼠标停的地方，所以查样式
-  const rolls = () => {
-    const el = part('.prompt-box'), more = el.scrollHeight > el.clientHeight + 1;
-    const got = [getComputedStyle(el).overscrollBehaviorY === 'contain', el.hasAttribute('tabindex')];
-    return got.every((one) => one === more) ? more : JSON.stringify([more, ...got]);
-  };
-  // 全文、左边那一列各滚到哪了
-  const scrolled = () => ({ text: Math.round(part('.prompt-box')?.scrollTop ?? -1), page: Math.round(P.area().scrollTop) });
-
-  const marks = (where) => S.$$(`${where} mark`).length;
-  // 全文里头一处搜到的，在框的正中
-  const centered = () => {
-    const [hit, frame] = [part('.prompt-box mark'), part('.prompt-box')].map((one) => (one ? box(one) : { y: -999, h: 0 }));
-    return Math.abs(hit.y + hit.h / 2 - frame.y - frame.h / 2) < 3 || JSON.stringify([hit, frame]);
+  const marks = (el) => (el ? [...el.querySelectorAll('mark')].map((one) => one.textContent).join() : '');
+  // 全文里头一处搜到的，在眼前露着的那一块里
+  const hitShown = () => {
+    const b = box(part('.prompt-text mark'));
+    return (b.y > 70 && b.bottom < innerHeight) || JSON.stringify(b);
   };
   // 一条光有字的收藏
   const plain = () => F.items.find((one) => !one.media?.length && !one.video && !one.note && !one.needs_completion).id;
-  // 左右两栏谁也不压着谁，没有伸到外面去的
-  const apart = () => {
-    const [left, right, page] = [box(S.$('.prompt-names')), box(S.$('.prompt-read')), P.area()];
-    return (left.right <= right.x && right.right <= innerWidth && page.scrollWidth <= page.clientWidth) || JSON.stringify([left, right, page.scrollWidth]);
-  };
   return {
-    sample, rename, names, name, heads, part, tap, reading, saying, coded, level, middle, at, read, walk, slip,
-    scopeOf, landed, eye, stood, toLast, unmoved, shown, tall, rolls, scrolled, marks, centered, plain, apart,
+    sample, rename, notes, note, titles, peek, tap, columns, falls, sized, ready, saying, at, atCopy,
+    part, reading, coded, level, stuck, apart, marks, hitShown, plain,
   };
 })());

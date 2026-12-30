@@ -68,12 +68,14 @@ ab press Escape >/dev/null
 expect "Esc：只收面板，没改，展开着的还开着（防：按一下退了两层）" "!$P.sheet() && !!$P.panel() && $P.title() === '窗台上的纸船'"
 
 ab eval "$P.kind('text')" >/dev/null
-expect "到了文字这一类（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-read .prompt-text')"
-ab eval "getSelection().selectAllChildren($S.\$('.prompt-read .prompt-text')); window.__ours = $P.rightText()" >/dev/null
+expect "到了文字这一类（检查自己的准备）" "$P.still() && !!$P.cell(400000)"
+ab eval "$P.open(400000)" >/dev/null
+expect "展开头一条（检查自己的准备）" "$P.still() && $P.title() === $P.one(400000).title"
+ab eval "getSelection().selectAllChildren($P.inside('.prompt-text')); window.__ours = $P.rightText()" >/dev/null
 expect "全文里选了几个字，在上面点右键：留给系统的「拷贝」（防：想拷一句，拷不了）" "window.__ours === false && !$P.items().length"
 ab eval "window.__ours = (getSelection().removeAllRanges(), $P.rightText())" >/dev/null
 expect "没选字：出这一条的菜单" "window.__ours === true && $P.items()[0] === '复制提示词' || $P.items().join()"
-ab eval "$it = Number($S.\$('.prompt-read').dataset.prompt); $pace.hold('prompts'); $P.pick('重新整理')" >/dev/null
+ab eval "$it = 400000; $pace.hold('prompts'); $P.pick('重新整理')" >/dev/null
 expect "重新整理：说一声，叫后台整理的是它原来那条收藏，废纸篓里的不拿回来" \
   "$P.said() === '正在重新整理提示词' && $P.gathered() === JSON.stringify({ id: $P.one($it).item }) || $P.gathered()"
 ab eval "$P.rightText()" >/dev/null
@@ -190,11 +192,13 @@ ab eval "$P.toBin($P.list().filter((one) => one.kind === 'text').slice(0, 2))" >
 expect "侧栏写着里面有两条（检查自己的准备）" "$P.count('废纸篓') === 2"
 ab eval "$P.scope('废纸篓').click()" >/dev/null
 expect "图片在里面一条都没有、文字有：直接看文字的（防：进去一看是空的，以为没删）" \
-  "$P.still() && $S.\$('.prompt-kinds [aria-selected=true]').dataset.kind === 'text' && !!$S.\$('.prompt-read')"
+  "$P.still() && $S.\$('.prompt-kinds [aria-selected=true]').dataset.kind === 'text' && $S.\$\$('.prompt-wall .prompt-note').length === 2"
 ab eval "$P.kind('video')" >/dev/null
 expect "换到没有的那一类：说别的类里有几条" "$P.empty() === '废纸篓中没有视频提示词「文字」中有 2 条。' || $P.empty()"
 ab eval "$P.kind('text')" >/dev/null
-expect "再换回来（检查自己的准备）" "$P.still() && !!$P.button('彻底删除')"
+expect "再换回来（检查自己的准备）" "$P.still() && !!$P.cell(400000)"
+ab eval "$P.open(400000)" >/dev/null
+expect "展开一条（检查自己的准备）" "$P.still() && !!$P.button('彻底删除')"
 ab eval "window.__two = $P.binned(); $P.button('彻底删除').click()" >/dev/null
 expect "彻底删除先问，写着找不回来、原收藏不受影响" "$P.asks().includes('无法恢复') && $P.asks().includes('原收藏不受影响') || $P.asks()"
 ab eval "$P.answer('取消')" >/dev/null
@@ -202,7 +206,8 @@ expect "取消：一条没少" "!$P.asks() && $P.binned() === window.__two && !!
 ab eval "$P.button('彻底删除').click()" >/dev/null
 expect "再问（检查自己的准备）" "!!$P.asks()"
 ab eval "$P.answer('彻底删除')" >/dev/null
-expect "确认：没有了，读顶上来的那条" "$P.still() && $P.binned() === window.__two.split(',')[1] && !!$P.button('放回') || $P.binned()"
+expect "确认：没有了，展开着的那块收起来，只剩另一条" \
+  "$P.still() && $P.binned() === window.__two.split(',')[1] && !$P.panel() && $S.\$\$('.prompt-wall .prompt-note').length === 1 || $P.binned()"
 ab eval "$P.button('清空').click()" >/dev/null
 expect "清空也先问，写着几条" "$P.asks().includes('1 条') || $P.asks()"
 ab eval "$P.answer('清空废纸篓')" >/dev/null

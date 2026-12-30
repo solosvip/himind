@@ -1,6 +1,6 @@
 # 网页检查：「提示词」里的合集（browserCheck.sh 拼进来跑，提示词第 07 张；用 browserCheck.sh 的 open_shell、$S）：一条收藏里给了一长串的，收成一格。
 # 1 图片：只占一格，点开在原地摊开、再收起，里面照样展开、换条，两个一起摊开，离开再回来；2 找和改：搜到里面的一条、去它的合集、整个移走再撤销、
-# 废纸篓里的、来了新的、少了一条；3 视频：合集那一格、里面的排得齐、全没画面的；4 文字：指着看目录、目录里直接复制、点开、点一条、上下键、收起。
+# 废纸篓里的、来了新的、少了一条；3 视频：合集那一格、里面的排得齐、全没画面的。文字的不收，见 promptTexts.sh。
 # 编的合集每类一个，二十四条（setSamples.ts，?sets=24）。每个 ✓ 后面写着它防什么问题。
 P=window.__pp
 G=window.__fakeShell.prompts
@@ -8,10 +8,10 @@ sets_page() {
   open_shell "$1"
   ab eval "$S.holdToasts(); localStorage.removeItem('himind.prompts.notice'); \
     Object.assign(window.__fakeShell.ai.uses, { promptGather: 'm00000001', quickDecide: 'm00000001' }); \
-    $(cat $here/promptWallHelpers.js $here/promptTextsHelpers.js $here/promptEditsHelpers.js $here/promptSetsHelpers.js)" >/dev/null
+    $(cat $here/promptWallHelpers.js $here/promptEditsHelpers.js $here/promptSetsHelpers.js)" >/dev/null
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
   ab eval "$P.kind('$2')" >/dev/null
-  expect "到了这一类，画好了（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-wall [data-bundle], .prompt-names [data-bundle]')"
+  expect "到了这一类，画好了（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-wall [data-bundle]')"
 }
 spread() {
   ab eval "$P.setOf('$1').click()" >/dev/null
@@ -125,46 +125,4 @@ expect "全没画面的照样排，格子里写着提示词的开头（防：一
   "$P.sameWide() === true && $P.sits(0, 28) === true && $P.kidsOf().every((one) => one.querySelector('.prompt-shot-words')?.textContent.length > 4) \
     || JSON.stringify([$P.sameWide(), $P.sits(0, 28)])"
 no_page_errors "提示词合集：视频"
-fi
-
-if section 4 文字; then
-ab set viewport 1440 900 >/dev/null
-sets_page "?prompts=0&texts=14&sets=24" text
-expect "左边一列里只占一行，写着几条" "$P.bundleRow().textContent === '二十四封节气来信，每封都有写法24' && !$P.kidNames() && $P.names().length === 14 || $P.bundleRow().textContent"
-ab eval "$P.pointRow()" >/dev/null
-expect "指着它，右边是里面的目录：二十四条各叫什么、做什么" \
-  "$P.onRow() === true && $P.picks().length === 24 && $P.picks()[17].textContent.includes('霜降那天写的信') || JSON.stringify([$P.onRow(), $P.picks().length])"
-at=$(ab eval "$P.pickSpot(2)"); at=${at//\"/}
-ab mouse move ${=at} >/dev/null
-expect "指着目录里的一条：右头出「复制」，别的几条没有" "$P.pickReady() === '3' || $P.pickReady()"
-at=$(ab eval "$P.pickSpot(2, true)"); at=${at//\"/}
-ab mouse move ${=at} >/dev/null; ab mouse down >/dev/null; ab mouse up >/dev/null
-expect "点它：复制的是这一条的全文，写着已复制；还看着目录，合集没摊开（防：要先点进去，才复制得了）" \
-  "$S.sentLast('copy')?.text === $P.list().find((one) => one.id === $P.idAt('text', 2)).text && $P.pickSaid() === '3' && $P.onRow() === true && !$P.kidNames() \
-    || JSON.stringify([$S.sentLast('copy'), $P.pickSaid(), $P.onRow()])"
-ab eval "window.__sent = $S.sentLast('copy'); window.__y = Math.round($P.box($P.bundleRow()).y); $P.bundleRow().click()" >/dev/null
-expect "点它：在它下面摊开，它自己不动；不当成复制（防：点开合集，剪贴板里的字没了）" \
-  "$P.still() && $P.kidNames() === 24 && Math.round($P.box($P.bundleRow()).y) === window.__y && $S.sentLast('copy') === window.__sent \
-    || JSON.stringify([$P.kidNames(), window.__y])"
-ab eval "$P.picks()[17].click()" >/dev/null
-expect "点目录里的第十八条：读它，左边滚到看得见" "$P.still() && $P.reading() === '霜降那天写的信' && $P.shown() === true || JSON.stringify([$P.reading(), $P.shown()])"
-ab eval "$P.press('ArrowDown')" >/dev/null
-expect "↓：接着读里面的下一条" "$P.still() && $P.reading() === '立冬那天写的信' && $P.shown() === true || $P.reading()"
-ab eval "$P.press('Escape')" >/dev/null
-expect "Esc：收起，停在合集那一行上，看得见它（防：收起以后不知道读到哪了）" \
-  "$P.still() && !$P.kidNames() && $P.onRow() === true && $P.box($P.bundleRow()).y >= 70 && $P.box($P.bundleRow()).bottom <= innerHeight || $P.onRow()"
-ab eval "$P.press('ArrowDown')" >/dev/null
-expect "再按 ↓：到合集后面的那条，不钻进收着的里面" "$P.still() && $P.reading() === $P.names()[2].textContent || JSON.stringify([$P.reading(), $P.names()[2].textContent])"
-ab eval "$P.bundleRow().click()" >/dev/null
-expect "再摊开（检查自己的准备）" "$P.still() && $P.kidNames() === 24 && $P.onRow() === true"
-ab eval "$P.press('Escape'); $P.press('ArrowDown')" >/dev/null
-expect "一按 Esc 就按 ↓：收起，读它后面那条（防：正收着又钻回里面，合集自己又摊开）" \
-  "$P.still() && !$P.kidNames() && $P.reading() === $P.names()[2].textContent || JSON.stringify([$P.kidNames(), $P.reading()])"
-
-ab eval "$P.seek('谷雨')" >/dev/null
-expect "搜到里面的一条：读着它，出处写着合集" "$P.still() && $P.reading() === '谷雨那天写的信' && $P.homeName().textContent === '二十四封节气来信，每封都有写法' || $P.reading()"
-ab eval "$P.homeName().click()" >/dev/null
-expect "点合集的名字：搜的字放开，合集摊开着，还读着这一条" \
-  "$P.still() && $S.\$('.prompt-find input').value === '' && $P.kidNames() === 24 && $P.reading() === '谷雨那天写的信' && $P.shown() === true || $P.reading()"
-no_page_errors "提示词合集：文字"
 fi

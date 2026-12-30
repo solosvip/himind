@@ -23,8 +23,8 @@ export interface PromptView {
   models: Readonly<Record<PromptKind, string | null>>;
   /** 滚到哪一组了（侧栏亮它）；最上面、没分组时是 null */
   at: ShelfKey | null;
-  /** 展开着哪条；文字那一类是正读着哪条，停在合集那一行上时是合集的 key */
-  open: number | string | null;
+  /** 展开着哪条 */
+  open: number | null;
   /** 展开着的是一套时，正看着哪一步；看的是成品自己、换了一条是 null */
   step: number | null;
   /** 摊开着哪几个合集，后摊开的在后 */
@@ -32,7 +32,7 @@ export interface PromptView {
   aim: Aim | null;
   /** 可替换的地方换成了什么：提示词的编号 → 原文里的字 → 换上的字 */
   fills: ReadonlyMap<number, Fills>;
-  /** 自己换过的看哪份，没换过的看原文；q 是换的那会儿搜着什么 */
+  /** 自己换过的看哪份，没换过的看中文；q 是换的那会儿搜着什么 */
   faces: ReadonlyMap<number, { face: Face; q: string }>;
 }
 
@@ -53,8 +53,8 @@ export interface ViewStore {
   turn(kind: PromptKind): void;
   /** 去废纸篓，先看里面的哪一类；已经在里面的回最上面 */
   toBin(kind: PromptKind): void;
-  /** 去一条，展开它：搜的、筛的都放开。它在合集里的写上是哪个，先摊开 */
-  show(kind: PromptKind, prompt: number, bundle?: string | null): void;
+  /** 去一条，展开它：搜的、筛的都放开。它在合集里的，墙自己把合集摊开 */
+  show(kind: PromptKind, prompt: number): void;
   /** 去一个合集，摊开它，不展开里面的 */
   toBundle(kind: PromptKind, bundle: string): void;
   /** 摊开一个合集、收起它；本来就是那样的不动 */
@@ -114,7 +114,7 @@ export function createView(): ViewStore {
     },
     turn: (kind) => set(kind === store.get().kind ? { aim: top } : { kind, aim: null, ...AFRESH }),
     toBin: (kind) => set(store.get().bin ? { aim: top } : { kind, bin: true, aim: null, ...AFRESH, ...WIDE }),
-    show: (kind, prompt, bundle) => set({ kind, bin: false, aim: { prompt }, ...AFRESH, ...WIDE, ...(bundle && { spread: [bundle] }) }),
+    show: (kind, prompt) => set({ kind, bin: false, aim: { prompt }, ...AFRESH, ...WIDE }),
     toBundle: (kind, bundle) => set({ kind, bin: false, aim: { bundle }, ...AFRESH, ...WIDE, spread: [bundle] }),
     spread(bundle, on) {
       const { spread } = store.get();
