@@ -3,7 +3,9 @@ import Shared
 
 /// 存进来的外文自己翻好那件活（待定第 274 张、提示词第 19 张）：照名单（TranslateJobs）一条一条翻，后台重开接着翻，翻好的几段不重翻。
 /// - 没翻成的过 5 分钟、1 小时、6 小时各再来，往后等用户点。
-/// - 模型忙、连不上：整队等着，自己会好。密钥不对、余额不足、连着几条都没成：整队停住写清原因，改了模型设置、点了重试、自己点「翻译」翻成了再接上。
+/// - 模型忙、连不上：整队等着，自己会好。同一条连着两回都这样，先让开、换下一条试：下一条翻得成，就是让开的自己的事，记成没翻成，不让它挡着后面的；
+///   连着几条都不通，才是模型的事，接着等。
+/// - 密钥不对、余额不足、连着几条都没成：整队停住写清原因，改了模型设置、点了重试、自己点「翻译」翻成了再接上。
 /// - 用户关掉开关、停下补翻：手上那条马上停，翻好的几段留着。
 /// - 没有要翻的时候，把以前存的看一遍有没有外文（Library.scanForeign），设置里好写还有几条没翻。
 actor AutoTranslator {
@@ -12,7 +14,7 @@ actor AutoTranslator {
         var delays: [TimeInterval] = [30, 60, 120, 300, 600]
         /// 没翻成的隔多久自己再来
         var retries: [TimeInterval] = [300, 3600, 21600]
-        /// 连着几条没翻成就停，免得后面的白花钱
+        /// 连着几条没翻成就停，免得后面的白花钱；连着几条不通才算模型的事
         var most = 3
         /// 读不出密钥时隔多久再试；用户自己正在翻的那条隔多久再看
         var keyless: TimeInterval = 600, look: TimeInterval = 5
@@ -28,6 +30,8 @@ actor AutoTranslator {
     private var pause: (until: Date, why: String)?
     private var busy = 0
     private var missed: Set<TranslateJobs.Target> = []
+    /// 没通、还不知道是模型的事还是它自己的事的几条：aside 的先让开，换下一条试
+    private var doubts: [(job: TranslateJobs.Job, failure: AIClient.Failure, aside: Bool)] = []
     private var working: (target: TranslateJobs.Target, task: Task<Void, any Error>)?
 
     init(library: Library, models: AIModelBook, translator: Translator, pace: Pace = Pace()) {
@@ -51,7 +55,7 @@ actor AutoTranslator {
 
     /// 换了模型、点了重试：停住的、在等的接上
     func carryOn() async {
-        (busy, missed, pause) = (0, [], nil)
+        (busy, missed, pause, doubts) = (0, [], nil, [])
         do { try await library.setTranslatingStopped(nil) } catch { AgentLog.write("自动翻译：没接上：\(error)") }
         await loop.wake()
     }
@@ -95,7 +99,14 @@ actor AutoTranslator {
         do {
             if let left = pause?.until.timeIntervalSinceNow, left > 0 { return try await library.scanForeign() ? .more : .rest(left) }
             pause = nil
-            if let job = try await library.nextTranslation() { return try await work(job) }
+            let aside = doubts.filter(\.aside)
+            if let job = try await library.nextTranslation(besides: aside.map(\.job.id)) { return try await work(job) }
+            if !aside.isEmpty {
+                // 没有别的可以试：等满了没回话的记在它头上，免得一遍遍白花钱；断网、模型忙的接着等
+                doubts = []
+                for one in aside where one.failure.reach == .unsure { try await miss(one.job, one.failure) }
+                return .more
+            }
             return try await library.scanForeign() ? .more : .rest(library.translationWait())
         } catch {
             AgentLog.write("自动翻译出错，过一会儿再看：\(error)")
@@ -127,7 +138,9 @@ actor AutoTranslator {
         do {
             try outcome.get()
             try await library.finishTranslation(job)
-            (busy, missed) = (0, [])
+            // 这一条翻得成，模型没事：让开的那几条是自己的事
+            for one in doubts where one.aside { try await miss(one.job, one.failure) }
+            (busy, missed, doubts) = (0, [], [])
         } catch let failure as AIClient.Failure {
             // 问到一半用户换了模型：是原来那个模型的事，不拿它停住新选的
             guard try await library.chosenModel(for: .translate) == chosen else { return .more }
@@ -166,13 +179,16 @@ actor AutoTranslator {
         if let temporary = failure.temporary {
             busy += 1
             pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
+            // 头一条再给一回；以前就没翻成过的、已经有让开的，这一回不通就让开
+            let again = doubts.contains { $0.job.id == job.id }
+            doubts.removeAll { !$0.aside }
+            doubts.append((job, failure, again || job.tries > 0 || !doubts.isEmpty))
+            if doubts.count >= pace.most { doubts = [] }
         } else if failure.reach == .everything {
             AgentLog.write("自动翻译停住了：\(failure.message)")
             try await library.setTranslatingStopped(failure.plain)
         } else {
-            AgentLog.write("自动翻译：\(job.target) 没翻成：\(failure.message)")
-            let again = job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
-            try await library.missTranslation(job, failure.plain, again: again)
+            try await miss(job, failure)
             guard failure.reach != .thisOne else { return }
             missed.insert(job.target)
             if missed.count >= pace.most {
@@ -180,5 +196,12 @@ actor AutoTranslator {
                 try await library.setTranslatingStopped("连续 \(pace.most) 条未能翻译：\(failure.plain)")
             }
         }
+    }
+
+    /// 记在这一条上，过一会儿再来；来满几回的等用户点
+    private func miss(_ job: TranslateJobs.Job, _ failure: AIClient.Failure) async throws {
+        AgentLog.write("自动翻译：\(job.target) 没翻成：\(failure.message)")
+        let again = job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
+        try await library.missTranslation(job, failure.plain, again: again)
     }
 }

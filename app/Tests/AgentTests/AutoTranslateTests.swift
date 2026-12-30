@@ -10,17 +10,21 @@ import Testing
     typealias G = PromptGatherTests
     typealias API = TranslateAPI
 
-    /// 假的翻译：交过来的每一段前面加「译：」。fails 是下一问起怎么没成，holding 时停住等检查放开
+    /// 假的翻译：交过来的每一段前面加「译：」。fails 是下一问起怎么没成（写了 only 的，只有这几段不成），holding 时停住等检查放开
     final class Speaker: AIAsker, @unchecked Sendable {
         let name = "假的翻译"
         private let lock = NSLock()
-        private var questions: [[String]] = [], failure: AIClient.Failure?, held = false, plain = false
+        private var questions: [[String]] = [], failure: AIClient.Failure?, picked: Set<String> = [], held = false, plain = false
 
         /// 一问一组：交过来的几段
         var asked: [[String]] { lock.withLock { questions } }
         var fails: AIClient.Failure? {
             get { lock.withLock { failure } }
             set { lock.withLock { failure = newValue } }
+        }
+        var only: Set<String> {
+            get { lock.withLock { picked } }
+            set { lock.withLock { picked = newValue } }
         }
         var holding: Bool {
             get { lock.withLock { held } }
@@ -37,7 +41,7 @@ import Testing
             lock.withLock { questions.append(pieces.compactMap { $0["text"].string }) }
             while holding, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
             if Task.isCancelled { return .failure(.init(message: "停下了", temporary: .offline)) }
-            if let fails { return .failure(fails) }
+            if let fails, only.isEmpty || pieces.contains(where: { only.contains($0["text"].string ?? "") }) { return .failure(fails) }
             if babbles { return .success("我先说两句") }
             let out = JSONValue.array(pieces.map { .object(["id": $0["id"], "text": .string("译：" + ($0["text"].string ?? ""))]) })
             return .success(String(decoding: (try? out.encoded()) ?? Data(), as: UTF8.self))
@@ -308,6 +312,61 @@ import Testing
         await Self.settle(agent)
         #expect(try await Self.state(agent) == API.Auto())
         #expect(try await Self.detail(agent, 2).root.translation != nil)
+    }
+
+    static let silent = AIClient.Failure(message: "编的：等满了没有响应", temporary: .offline, reach: .unsure)
+
+    /// 这几条各记了几回没翻成，等到和 want 一样
+    static func tried(_ agent: TestAgent, _ want: [Int64]) async throws {
+        var tries: [Int64] = []
+        for _ in Patience() {
+            await settle(agent)
+            tries = try agent.rows("SELECT tries FROM translate_jobs ORDER BY item_id").compactMap { $0[0].integer }
+            if tries == want { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(tries == want)
+    }
+
+    @Test("有两条总等不到回话：别的照样翻完，记在它们自己头上；没有别的可试了也不一遍遍问，来满几回停下写清为什么") func someSilent() async throws {
+        let speaker = Speaker(), clock = TestClock(), agent = try await Self.start(speaker, clock: clock)
+        defer { agent.stop() }
+        let texts = (1...4).map { "\(Self.root) \($0)" }
+        (speaker.holding, speaker.only, speaker.fails) = (true, Set(texts.prefix(2)), Self.silent)
+        for (n, text) in texts.enumerated() {
+            try await Self.save(agent, [T.tweet("\(n + 1)00", text: text, lang: "en")], root: "\(n + 1)00")
+            try await Self.asked(speaker, 1)
+        }
+        speaker.holding = false
+        try await Self.tried(agent, [1, 1, 0, 0])
+        #expect(speaker.asked == [0, 0, 1, 2, 3].map { [texts[$0]] }, "防：一条卡住，后面的全等着；两条挨着的来回让，还是全等着")
+        let state = try await Self.state(agent)
+        #expect(state.waiting == 2 && state.failed == 0 && state.stopped == nil, "\(state)")
+        for (n, wait) in [300, 3600, 21600].enumerated() {
+            clock.advance(seconds: Double(wait) + 1)
+            try await Self.tried(agent, [Int64(n) + 2, Int64(n) + 2, 0, 0])
+            #expect(speaker.asked.count == 5 + (n + 1) * 2, "防：只剩它们时没完没了地问，白花钱")
+        }
+        #expect(try await Self.detail(agent).auto == .init(phase: .failed, problem: "编的：等满了没有响应"))
+    }
+
+    @Test("模型整个没有回话：换了别的几条也不通，哪条都不算没翻成，也不停住；好了自己接着翻完") func allSilent() async throws {
+        let speaker = Speaker(), clock = TestClock(), agent = try await Self.start(speaker, clock: clock)
+        defer { agent.stop() }
+        speaker.fails = Self.silent
+        for n in 1...4 { try await Self.save(agent, [T.tweet("\(n)00", text: "\(Self.root) \(n)", lang: "en")], root: "\(n)00") }
+        try await Self.asked(speaker, 10)
+        #expect(try agent.rows("SELECT COUNT(*) FROM translate_jobs WHERE state = 'queued' AND tries = 0")[0][0].integer == 4)
+        #expect(try await Self.state(agent).stopped == nil)
+        speaker.fails = nil
+        for _ in Patience() {
+            await Self.settle(agent)
+            if try await Self.state(agent) == API.Auto() { break }
+            // 好起来那一刻正被换下来的那条，过 5 分钟再翻
+            clock.advance(seconds: 301)
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await Self.state(agent) == API.Auto())
     }
 
     @Test("连着三条都没翻成：整队停住，后面的不再白花钱") func most() async throws {

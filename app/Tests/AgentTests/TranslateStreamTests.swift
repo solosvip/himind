@@ -60,6 +60,13 @@ import Testing
         #expect(failure.message.contains("overloaded"))
     }
 
+    @Test("等满了一个字没来：说不准是断网还是这一段的事；断网、断在半路的，换哪一段都一样") func silent() {
+        func broken(_ code: URLError.Code) -> AIClient.Failure { AIClient.broken(URLError(code), host: "127.0.0.1", waited: "60 秒") }
+        let full = broken(.timedOut), cut = broken(.networkConnectionLost)
+        #expect(full.temporary == .offline && full.reach == .unsure && full.message.contains("60 秒内没有响应"), "\(full)")
+        #expect(cut.temporary == .offline && cut.reach == .everything, "\(cut)")
+    }
+
     @Test("一行行回的：来一截说一截，拼起来是整段；一次回完的、说不收 stream 的照样问得成；真出错照实说、不再问第二回")
     func streams() async throws {
         let ai = try FakeAIServer.start()

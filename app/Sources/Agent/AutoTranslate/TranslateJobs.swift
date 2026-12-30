@@ -90,13 +90,14 @@ struct TranslateJobs {
                 [.text(next.rawValue), .integer(Int64(letters)), .integer(next == .failed ? 1 : 0)])
     }
 
-    /// 到时候了的下一个：新存的先，再是补翻的
-    func next(at time: Date) throws -> Job? {
+    /// 到时候了的下一个：新存的先，再是补翻的。skipped 是先跳过的那几行
+    func next(at time: Date, besides skipped: [Int64]) throws -> Job? {
         try database.rows("""
             SELECT job.id, job.item_id, job.prompt_id, job.tries, job.touched \(Self.from)
               AND job.state = 'queued' AND (job.again_at IS NULL OR job.again_at <= ?)
+              AND job.id NOT IN (SELECT value FROM json_each(?))
             ORDER BY job.rank, job.asked_at, job.id LIMIT 1
-            """, [.text(CoreDatabase.timestamp(time))]).first.flatMap { row in
+            """, [.text(CoreDatabase.timestamp(time)), .text("\(skipped)")]).first.flatMap { row in
             guard let id = row[0].integer, let target = row[1].integer.map(Target.item) ?? row[2].integer.map(Target.prompt) else { return nil }
             return Job(id: id, target: target, tries: Int(row[3].integer ?? 0), touched: row[4].integer ?? 0)
         }
