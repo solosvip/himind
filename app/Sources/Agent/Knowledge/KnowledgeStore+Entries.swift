@@ -233,11 +233,12 @@ extension KnowledgeStore {
     private func unsplit(source: String, sourceId: String) throws -> Knowledge.Item? {
         try database.rows("""
             SELECT id, COALESCE(NULLIF(author_name, ''), author_handle), COALESCE(lead_translated, lead), saved_at, url,
-              (trashed_at IS NOT NULL) + (archived IS NOT NULL)
+              (trashed_at IS NOT NULL) + (archived IS NOT NULL), published_at
             FROM items LEFT JOIN item_previews ON item_id = id WHERE source = ? AND source_id = ?
             """, [.text(source), .text(sourceId)]).first.map { row in
             .init(key: source + "/" + sourceId, id: row[0].integer, source: source, sourceId: sourceId, author: row[1].text ?? "",
-                  title: Self.title(row[2].text ?? ""), savedAt: Self.date(row[3]), url: row[4].text ?? "", state: Self.state(row[5]))
+                  title: Self.title(row[2].text ?? ""), savedAt: Self.date(row[3]), publishedAt: Self.published(row[6], saved: Self.date(row[3])),
+                  url: row[4].text ?? "", state: Self.state(row[5]))
         }
     }
 }

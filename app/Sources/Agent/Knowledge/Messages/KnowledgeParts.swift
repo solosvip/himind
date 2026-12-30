@@ -38,6 +38,8 @@ enum Knowledge {
         var author: String
         var title: String
         var savedAt: Date
+        /// 原文哪天发的；原文没写日子的、彻底删掉的不写
+        var publishedAt: Date?
         var url: String
         var state: State
         var stats: Stats?

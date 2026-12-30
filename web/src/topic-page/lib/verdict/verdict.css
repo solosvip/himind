@@ -1,0 +1,82 @@
+/* 主题页开头的判断：什么情况选什么、常见误解、待补充。和下面收着的各节（fold/folded.css）对着同一条竖线：左边是什么，右边是怎样。 */
+.tp-part > :is(.tp-choices, .tp-myths), .tp-basis { margin: 0; padding: 0; list-style: none; text-align: left; }
+.tp-choices { display: grid; row-gap: var(--kb-s18); }
+.tp-choices > li, .tp-myths li { display: grid; grid-template-columns: var(--kb-when) minmax(0, 1fr); column-gap: var(--kb-s14); }
+.tp-myths li { align-items: baseline; }
+
+/* 情况后面跟一根线，引到右边那个选择跟前，末端一个点。线走在选择头一行的正中，和右边牵到依据的那根是同一个高度；字和选择坐在同一条线上 */
+.tp-when { font: var(--type-kb-say-mid); }
+.tp-when > span { display: flex; gap: var(--kb-s10); align-items: flex-start; }
+.tp-when > span > span { flex: none; max-width: 100%; text-wrap: balance; }
+.tp-when > span:first-child > span { padding-top: var(--kb-when-drop); }
+.tp-when i {
+  position: relative; flex: 1; height: 1px; margin-top: calc(var(--kb-choice-line) / 2); translate: 0 -100%;
+  background: var(--c-kb-line); transition: background-color var(--dur-fast);
+}
+.tp-when i::after {
+  content: ""; position: absolute; right: calc(-1 * var(--sp-2)); top: calc(-1 * var(--sp-2)); width: var(--kb-s5); height: var(--kb-s5);
+  border-radius: var(--r-full); background: var(--c-kb-leaf-2); transition: background-color var(--dur-fast), scale var(--dur-fast);
+}
+.tp-take > b { display: block; font: var(--type-kb-h2); line-height: var(--kb-choice-line); text-wrap: balance; }
+.tp-take .tp-mkb { margin: 0 0 0 var(--sp-6); }
+.tp-take .tp-mkb + .tp-mkb { margin-left: var(--sp-2); }
+.tp-take > span { display: block; margin-top: var(--sp-2); font: var(--type-kb-side); color: var(--c-text-2); text-wrap: pretty; }
+:is(.tp-choices > li:hover, .tp-choices > li[data-on]) .tp-when i { background: var(--c-kb-silk-2); }
+:is(.tp-choices > li:hover, .tp-choices > li[data-on]) .tp-when i::after { background: var(--c-kb-leaf-4); scale: 1.4; }
+:is(.tp-choices > li, .tp-myths li > b)[data-pick]:hover .tp-held:not([data-on]) { background: color-mix(in srgb, var(--c-kb-silk-2) 12%, transparent); }
+
+/* 窗口窄到一栏：依据跟在点中的那一条下面 */
+.tp-choices > .tp-under { display: block; }
+.tp[data-columns='1'] .tp-under > .tp-proof { margin: 0; }
+.tp-myths + .tp-proof { margin-top: var(--sp-12); }
+
+/* 小标题：常见误解、待补充、详细内容 */
+.tp-label { margin: var(--kb-s34) 0 var(--sp-8); font: var(--type-caption); font-weight: 500; color: var(--c-text-2); text-align: left; }
+.tp-sec:has(> .tp-label) { margin-top: 0; }
+.tp-myths { display: grid; row-gap: var(--sp-8); font: var(--type-kb-more); }
+.tp-myths li > b { font-weight: 400; text-wrap: balance; }
+.tp-myth { text-decoration: underline wavy color-mix(in srgb, var(--c-kb-red) 60%, transparent) 1px; text-underline-offset: 6px; }
+.tp-label + .tp-gaps { display: grid; row-gap: var(--sp-8); }
+.tp-label + .tp-gaps li { padding: 0; }
+.tp-label + .tp-gaps b { font: var(--type-kb-more); font-weight: 400; }
+.tp-label + .tp-gaps li > span { margin-top: 0; font: var(--type-kb-side); }
+.tp-sec + .tp-twig { margin-top: var(--kb-s34); }
+
+/* 依据栏里：这一条结论由哪几句得来 */
+.tp-basis { display: grid; gap: var(--kb-s14); margin-top: var(--sp-8); }
+.tp-basis button {
+  display: grid; grid-template-columns: var(--kb-mark-listed) minmax(0, 1fr); column-gap: var(--kb-s9);
+  width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--r-xs);
+  background: none; appearance: none; font: var(--type-kb-side); color: var(--c-text); text-align: left; cursor: pointer;
+}
+.tp-basis .tp-mark { width: var(--kb-mark-listed); height: var(--kb-mark-listed); margin-top: var(--sp-2); }
+.tp-basis small { display: block; margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.tp-basis button:hover > span > span { color: var(--c-kb-green-text); }
+.tp-basis button.part-focus:focus-visible { outline-offset: var(--sp-4); }
+.tp-to-basis {
+  display: flex; gap: var(--sp-4); align-items: center; height: var(--kb-head); margin: 0 0 var(--sp-6); padding: 0; border: 0; border-radius: var(--r-xs);
+  background: none; appearance: none; font: var(--type-kb-side); color: var(--c-text-2); cursor: pointer;
+}
+.tp-to-basis .icon { margin-left: calc(-1 * var(--sp-4)); color: var(--c-icon); }
+.tp-to-basis:hover { color: var(--c-kb-green-text); }
+
+@container tp-art (width < 460px) { /* 样式例外：情况和选择并排放不下的宽 */
+  .tp-choices > li, .tp-myths li { grid-template-columns: minmax(0, 1fr); }
+  .tp-when { font: var(--type-kb-side); color: var(--c-text-2); }
+  .tp-when i { display: none; }
+}
+
+/* 写了结论的一页，正文一行一件事：左边讲的是什么，右边一句话，和上面的结论同一条竖线；挨着几行讲同一样东西的靠近一点 */
+.tp-art[data-judged] .tp-pairs {
+  grid-template-columns: var(--kb-when) minmax(0, 1fr); gap: var(--sp-6) var(--kb-s14); font: var(--type-kb-more); text-wrap: wrap;
+}
+.tp-art[data-judged] .tp-pairs li:not([data-more], :first-child) { margin-top: var(--sp-6); }
+.tp-art[data-judged] .tp-pairs b { font-weight: 400; color: var(--c-text-2); }
+/* 几乎每句都只有一处来源：底下的点线去掉，看叶子和后面写的是谁 */
+.tp-art[data-judged] .tp-say[data-mark='single'] { text-decoration: none; }
+.tp-art[data-judged] .tp-note { text-wrap: wrap; }
+/* 一行后面：谁说的、哪天 */
+.tp-by { display: inline-block; max-width: 100%; font: var(--type-caption); color: var(--c-text-2); }
+.tp-who { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: bottom; text-overflow: ellipsis; white-space: nowrap; }
+:is(.tp-table, .tp-code) + .tp-by { display: block; margin: calc(-1 * var(--sp-6)) 0 var(--kb-s18); }
+.tp-code + .tp-by { margin-top: calc(-1 * var(--kb-s14)); }

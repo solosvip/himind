@@ -79,6 +79,14 @@ final class KnowledgeStore {
     /// 0 在，1 在废纸篓里，2 归档了
     static func state(_ value: SQLite.Value) -> Knowledge.Item.State { value.integer == 2 ? .archived : value.integer == 1 ? .trashed : .here }
 
+    /// 原文哪天发的。原文没写日子的，收藏里记的是收到它、或者后来重新抓取它的那一刻：和存下差不到几秒，或者比存下还晚、带着零头，都当没写。
+    /// 只写了日子、没写钟点的算成那天零点，也会比存下晚几个钟头，但是整秒，照旧算写了
+    static func published(_ value: SQLite.Value, saved: Date) -> Date? {
+        guard let time = value.text.flatMap(CoreDatabase.date(from:)) else { return nil }
+        let later = time.timeIntervalSince(saved), seconds = time.timeIntervalSince1970, odd = abs(seconds - seconds.rounded()) > 0.0005
+        return abs(later) <= 10 || (later > 0 && odd) ? nil : time
+    }
+
     /// 这几条收藏现在的样子（照 kb_items 的编号）：还在的看收藏本身，彻底删掉的看留下的来历
     func items(_ ids: some Collection<Int64>) throws -> [Int64: Knowledge.Item] {
         var found: [Int64: Knowledge.Item] = [:]
@@ -87,14 +95,16 @@ final class KnowledgeStore {
                 SELECT k.id, i.id, COALESCE(i.source, k.source), COALESCE(i.source_id, k.source_id),
                   CASE WHEN i.id IS NULL THEN k.author ELSE COALESCE(NULLIF(p.author_name, ''), i.author_handle) END,
                   CASE WHEN i.id IS NULL THEN k.title ELSE COALESCE(i.lead_translated, i.lead) END,
-                  COALESCE(i.url, k.url), COALESCE(i.saved_at, k.saved_at), (i.trashed_at IS NOT NULL) + (i.archived IS NOT NULL), k.views, k.saves
+                  COALESCE(i.url, k.url), COALESCE(i.saved_at, k.saved_at), (i.trashed_at IS NOT NULL) + (i.archived IS NOT NULL), k.views, k.saves,
+                  i.published_at
                 FROM kb_items k LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
                 WHERE k.id IN (\(Self.marks(chunk.count)))
                 """, chunk.map(SQLite.Value.integer)) {
                 guard let id = row[0].integer, let source = row[2].text, let sourceId = row[3].text else { continue }
                 let views = row[9].integer.map(Int.init), saves = row[10].integer.map(Int.init)
                 found[id] = Knowledge.Item(key: source + "/" + sourceId, id: row[1].integer, source: source, sourceId: sourceId, author: row[4].text ?? "",
-                                           title: Self.title(row[5].text ?? ""), savedAt: Self.date(row[7]), url: row[6].text ?? "",
+                                           title: Self.title(row[5].text ?? ""), savedAt: Self.date(row[7]),
+                                           publishedAt: Self.published(row[11], saved: Self.date(row[7])), url: row[6].text ?? "",
                                            state: row[1].integer == nil ? .deleted : Self.state(row[8]),
                                            stats: views == nil && saves == nil ? nil : .init(views: views, saves: saves))
             }

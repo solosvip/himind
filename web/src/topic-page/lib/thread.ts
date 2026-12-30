@@ -1,6 +1,6 @@
 // 点着的那一处牵到右边的那根线，从哪儿起、怎么拐：这句话头一行写到的最右边起，连它后面的叶子一起算。
 // 同一行后面还写着别的话，就从这一栏的右边起，线不从字上划过去。看原文的那一页也照这里牵。
-import type { Chosen } from './plan';
+import { BRIEF_SECTIONS, type Chosen } from './plan';
 
 /** 线头离字空多少 */
 const CLEAR = 6;
@@ -9,10 +9,10 @@ const LAST = 20;
 /** 表里点着的那一行，底色比字宽出这么多（topicBlocks.css 的 --sp-8） */
 const ROW = 8;
 
-/** 点着的那一处在页上是哪几块字。不知道是哪一处的、原来那一处没了的，先认正文里头一处：「要点」只是几个数 */
+/** 点着的那一处在页上是哪几块字。不知道是哪一处的、原来那一处没了的，先认正文里头一处：开头那几条是从正文里挑出来的 */
 export function piecesOf(art: Element, { claim, spot }: Chosen): HTMLElement[] {
   const all = [...art.querySelectorAll<HTMLElement>(`[data-claim~="${claim}"]`)];
-  const at = all.find((one) => one.dataset.spot === spot) ?? all.find((one) => !one.closest('[data-use="points"]')) ?? all[0];
+  const at = all.find((one) => one.dataset.spot === spot) ?? all.find((one) => !one.closest(BRIEF_SECTIONS)) ?? all[0];
   return all.filter((one) => one.dataset.spot === at?.dataset.spot);
 }
 

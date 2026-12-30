@@ -2,6 +2,8 @@
 // 分词用浏览器自带的 Intl.Segmenter（不带词典）。它常把一个词切成单个的字（手|冲、链|条），单字照下面几条并回去。
 // 各块接起来和原来的话一字不差；同一句算过就记着。
 
+import { amounts, MEASURES } from './amounts';
+
 const HAN = /^\p{Script=Han}+$/u;
 const SPACE = /^\s+$/;
 /** 不能落在行首的：收尾的标点 */
@@ -12,9 +14,6 @@ const OPENING = /^[（【「『《〈“‘([{]+$/;
 const AFTER = new Set('的了着过地得吗呢吧啊嘛么们');
 /** 单着的时候跟后面走的字：副词、介词、连词、常见的单字动词 */
 const BEFORE = new Set('不很更最太再也都就只才又还把被让给和与及或在从向对跟用看陪学做写读买找选装会能要想该可先别每这那哪一几第当');
-/** 数字后面的量词、单位开头的那个字。正文里一个数和它的单位不拆开，也照这一份（topic-page 的 prose.ts） */
-export const MEASURES = '个位条只张件本篇部台辆把支根颗粒块片份组套双对家所间次回遍步种类样项点段节章页行句字词天周月年岁号日时分秒刻钟元角毛米厘毫公千百万亿里克斤两吨升度倍成折层楼'
-  + '处题道名人版场轮笔门课招胜负平帧期集封杯勺瓶袋盒滴款档栏格列排代票赞';
 const UNITS = new Set(MEASURES);
 /** 以空白、句读收尾：后面的字不再往这一块上并 */
 const STOPPED = /[\s，。！？；：、]$/;
@@ -37,7 +36,7 @@ export function wordChunks(text: string): readonly string[] {
   const known = kept.get(text);
   if (known) return known;
   const words = segmenter ? [...segmenter.segment(text)].map((one) => one.segment) : [text];
-  const made = settle(glue(words));
+  const made = keepAmounts(text, settle(glue(words)));
   if (kept.size > 4000) kept.clear();
   kept.set(text, made);
   return made;
@@ -101,6 +100,24 @@ function settle(blocks: readonly Block[]): string[] {
     else if (open) out[out.length - 1] += text;
     else if (!closed && i + 1 < blocks.length) lead = text;
     else out.push(text);
+  }
+  return out;
+}
+
+/** 第三遍：切在一个数和它的单位中间的（「2 | GB」「6 | ～7」），并回一块 */
+function keepAmounts(text: string, chunks: readonly string[]): string[] {
+  const inside = new Set<number>();
+  let at = 0;
+  for (const one of amounts(text)) {
+    if (one.whole) for (let i = 1; i < one.text.length; i++) inside.add(at + i);
+    at += one.text.length;
+  }
+  const out: string[] = [];
+  at = 0;
+  for (const chunk of chunks) {
+    if (inside.has(at)) out[out.length - 1] += chunk;
+    else out.push(chunk);
+    at += chunk.length;
   }
   return out;
 }

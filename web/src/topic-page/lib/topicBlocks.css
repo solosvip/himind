@@ -30,9 +30,9 @@
   display: flex; flex-wrap: wrap; gap: var(--sp-12) var(--sp-16); align-items: flex-end; margin: var(--kb-s22) 0 0;
   font: var(--type-kb-tally); color: var(--c-text-2); text-align: left;
 }
-/* 一片占一格宽；放不下时几枝一起收窄（--room，leafRoom.ts），最窄收到一半。总是整像素，不然有的挨上、有的留缝 */
+/* 一片占一格宽；放不下时几枝一起收窄（--room，leafRoom.ts），最窄收到 6。总是整像素，不然有的挨上、有的留缝 */
 .tp-twig > div {
-  --leaf: clamp(var(--kb-twig-leaf) / 2, round(down, var(--room), 1px), var(--kb-twig-leaf));
+  --leaf: clamp(var(--sp-6), round(down, var(--room), 1px), var(--kb-twig-leaf));
   flex: none; max-width: 100%;
 }
 .tp-twig p { display: flex; flex-wrap: wrap; min-width: 100%; margin: 0; box-shadow: inset 0 -1px 0 var(--c-kb-line); }

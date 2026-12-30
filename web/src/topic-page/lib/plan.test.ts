@@ -1,7 +1,7 @@
 // 主题页排哪些东西（第 03、12 张知识库工单）：一面一节、正文里没提到的说法不丢、有误的单拎、没写进正文的带原因单列。
 import { describe, expect, test } from 'vitest';
 import type { Claim, Paragraph, Topic } from '../../bridge';
-import { blockOf, chunkOf, heldIn, oneSource, planTopic, sectionOf, type TopicPlan } from './plan';
+import { basisOf, blockOf, briefOf, chunkOf, heldIn, oneSource, planTopic, sectionOf, toldIn, type TopicPlan } from './plan';
 
 const claim = (id: string, facet: string, mark: Claim['mark'] = 'confirmed', unused: string | null = null): Claim =>
   ({ id, facet, mark, unused, text: `编的说法 ${id}` }) as unknown as Claim;
@@ -96,6 +96,56 @@ describe('「要点」和「有争议」', () => {
 
   test('左边的线照每一节写到的句子牵：要点里写到的也算（防：要点那片叶子没有线牵过来）', () => {
     expect(plan.sections.map((one) => heldIn(plan, one).map((held) => held.id))).toEqual([['s1'], ['s1'], ['s2'], ['s2']]);
+  });
+});
+
+describe('开头写了「结论」的一页', () => {
+  const judged = [{ id: 'j1', name: '结论' }, { id: 'm1', name: '常见误解' }, ...facets] as unknown as Topic['facets'];
+  const said = [claim('s1', 'f1'), claim('s2', 'f2'), claim('s3', 'f1', 'wrong'), claim('s4', 'f2', 'wrong')];
+  const head = '| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n';
+  const plan = planTopic({
+    facets: judged,
+    claims: said,
+    paragraphs: [
+      paragraph('p1', 'f1', '**磨细一格**\n\n- **刻度**：第 14 格[^s1]'),
+      paragraph('p2', 'v1', '**水要多烫**（没有定论）[^s2]\n\n- **刚烧开**｜甲\n- **九十六度**｜乙\n\n**闷多久**（算法不同）[^s1]\n\n- **一分钟**｜甲\n- **半分钟**｜乙'),
+      paragraph('p3', 'm1', '- **越细越好**[^s3]：太细会苦[^s1]'),
+      paragraph('p4', 'j1', `${head}| 三个人喝 | 大号 | 没人写过 |\n| 一个人喝 | 小号[^s2][^s1] | 冲两回 |`),
+    ],
+  });
+
+  test('先结论、再常见误解，结论不写节题，有争议还在最后', () => {
+    expect(plan.sections.map((one) => [one.use, one.name])).toEqual([['verdict', null], ['myths', '常见误解'], [null, '磨豆'], ['clashes', '有争议']]);
+    expect([plan.judged, planTopic({ facets, claims: said, paragraphs: [] }).judged]).toEqual([true, false]);
+  });
+
+  test('一打开点着头一条有凭据的结论，旁边列它由哪几句得来；点了其中一句就不是整条了（防：打开先看到一句有误的，或者空着一栏）', () => {
+    expect(plan.verdict).toEqual({ claim: 's2', spot: 'p4.0.1', whole: true });
+    expect(basisOf(plan, plan.verdict!)?.map((one) => one.id)).toEqual(['s2', 's1']);
+    expect(basisOf(plan, { claim: 's1', spot: 'p4.0.1' })).toBeNull();
+    // 那一条后来改没了
+    expect(basisOf(plan, { claim: 's2', spot: 'p4.0.7', whole: true })).toBeNull();
+  });
+
+  test('误解里讲到的有误不再单拎一遍，没讲到的照旧拎出来（防：同一句错话在开头出现两回，或者漏了一句）', () => {
+    expect(plan.wrong.map((one) => one.id)).toEqual(['s4']);
+  });
+
+  test('不知道点的是哪一处的，先认下面的正文，不认开头几条', () => {
+    expect([blockOf(plan, { claim: 's1', spot: null }), sectionOf(plan, { claim: 's1', spot: null })]).toEqual(['p1', 'f1']);
+  });
+
+  test('收成一行时写哪一句：段首加黑的，括号里的解释不写；几件争议写各自的题目；已经写在名字后面的，展开不写第二遍', () => {
+    expect(plan.sections.map(briefOf).slice(2)).toEqual(['磨细一格', '水要多烫；闷多久']);
+    const one = (text: string) => planTopic({ facets: judged, claims: said, paragraphs: [paragraph('p1', 'f1', text)] }).sections[0]!;
+    expect(briefOf(one('**先磨细。**（刻度往小拧） 再提水温[^s1]。'))).toBe('先磨细');
+    expect(briefOf(one('只有一句话[^s1]。'))).toBe('只有一句话');
+    expect([toldIn(plan.sections[2]!), toldIn(one('**先磨细**（刻度往小拧）[^s1]。'))]).toEqual([0, -1]);
+  });
+
+  test('用户拿「结论」这个名字叫自己的一面、里头装着说法：照平常的一节排', () => {
+    const own = planTopic({ facets: judged, claims: [claim('s1', 'j1')], paragraphs: [paragraph('p1', 'j1', `${head}| 一个人喝 | 小号[^s1] | 冲两回 |`)] });
+    expect([own.judged, own.verdict, own.sections[0]!.name]).toEqual([false, null, '结论']);
   });
 });
 
