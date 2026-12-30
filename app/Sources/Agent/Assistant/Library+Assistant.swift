@@ -62,6 +62,9 @@ extension Library {
             case "r":
                 guard let id = Int64(key.dropFirst()), let title = try database.reports.titles([id])[id] else { return nil }
                 return .init(key: key, kind: .report, title: title, id: id)
+            case "b":
+                guard let id = Int64(key.dropFirst()), let batch = try database.edits.batch(id) else { return nil }
+                return .init(key: key, kind: .edit, title: batch.title, id: id)
             default: return nil
             }
         }

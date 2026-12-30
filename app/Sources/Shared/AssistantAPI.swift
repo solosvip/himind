@@ -17,9 +17,9 @@ public enum AssistantAPI {
     public static let past = "/v1/assistant/past"
     /// POST One 接着收起来的那段说：现在这段收着，回那一段的 Talk。正在答的先停下；没有那一段 404
     public static let reopen = "/v1/assistant/reopen"
-    /// POST One 撤掉这一句改的，回 Talk。后来又改过的、正在改的 409
+    /// POST One 撤掉这一句改的，回 Talk。后来又改过的、正在改的 409；改了好几处的，撤得了的都撤，一处都撤不了才 409
     public static let undo = "/v1/assistant/undo"
-    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo]).union(ReportAPI.paths)
+    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo]).union(ReportAPI.paths).union(EditAPI.paths)
 
     public static let noModelStatus = 428
     public static let noModel = "未选择模型，请在设置的「AI 功能」中为「助手」选择"
@@ -106,31 +106,39 @@ public enum AssistantAPI {
         public var refs: [Ref]
         /// 没改过东西、撤不了的不写
         public var undo: Undo?
+        /// 改了收藏、分类的：是哪一批、几处
+        public var edit: EditAPI.Summary?
 
         public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, quote: String? = nil,
-                    doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil) {
+                    doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil, edit: EditAPI.Summary? = nil) {
             (self.id, self.said, self.askedAt, self.state) = (id, said, askedAt, state)
             (self.answer, self.problem, self.quote, self.doing, self.refs, self.undo) = (answer, problem, quote, doing, refs, undo)
+            self.edit = edit
         }
     }
 
     public struct Doing: Codable, Sendable, Equatable {
         /// think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；
-        /// write 在写报告、check 在核对它、revise 在改它的一段，what 是报告的题目，report 是它的编号
-        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check, revise }
+        /// write 在写报告、check 在核对它、revise 在改它的一段，what 是报告的题目，report 是它的编号；
+        /// change 在改收藏、分类；sort 在归一遍类，edit 是哪一批，一共 total 条看了 seen 条
+        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check, revise, change, sort }
         public var kind: Kind
         public var what: String?
         public var report: Int64?
-        public init(kind: Kind, what: String? = nil, report: Int64? = nil) { (self.kind, self.what, self.report) = (kind, what, report) }
+        public var edit: Int64?
+        public var seen: Int?, total: Int?
+        public init(kind: Kind, what: String? = nil, report: Int64? = nil, edit: Int64? = nil, seen: Int? = nil, total: Int? = nil) {
+            (self.kind, self.what, self.report, self.edit, self.seen, self.total) = (kind, what, report, edit, seen, total)
+        }
     }
 
-    /// 答里指着的一样东西。后来删了的、标了不给 AI 看的，refs 里没有
+    /// 答里指着的一样东西（edit 是改过的一批）。后来删了的、标了不给 AI 看的，refs 里没有
     public struct Ref: Codable, Sendable, Equatable {
-        public enum Kind: String, Codable, Sendable { case item, topic, entry, prompt, report }
+        public enum Kind: String, Codable, Sendable { case item, topic, entry, prompt, report, edit }
         public var key: String
         public var kind: Kind
         public var title: String
-        /// 收藏的编号、作者、哪个平台；提示词、报告的编号也写在 id
+        /// 收藏的编号、作者、哪个平台；提示词、报告、改过的一批的编号也写在 id
         public var id: Int64?
         public var author: String?
         public var source: String?

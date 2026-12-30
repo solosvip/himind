@@ -9,6 +9,7 @@ struct AssistantRoutes: Sendable {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
         do {
             if ReportAPI.paths.contains(request.path) { return try await ReportRoutes(assistant: assistant).handle(request) }
+            if EditAPI.paths.contains(request.path) { return try await EditRoutes(library: assistant.library).handle(request) }
             switch (request.method, request.path) {
             case ("GET", AssistantAPI.talk): return .encoded(try await assistant.talk())
             case ("GET", AssistantAPI.line):

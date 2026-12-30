@@ -41,7 +41,7 @@ struct ReportRecords {
 
         var group: ReportAPI.Source.Group {
             switch kind {
-            case .topic, .entry, .report: .knowledge
+            case .topic, .entry, .report, .edit: .knowledge
             case .item: source == Agent.Source.github.id ? .github : .item
             case .prompt: .prompt
             }

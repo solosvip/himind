@@ -134,15 +134,17 @@ final class SQLite {
         guard sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK else { throw failure(sql) }
     }
 
-    /// 一组写要么全成、要么全不成
+    /// 一组写要么全成、要么全不成。已经在一笔里的：里面这一组没成，只退这一组，成了也要等外面那一笔成了才算数
     func transaction<T>(_ body: () throws -> T) throws -> T {
-        try execute("BEGIN IMMEDIATE")
+        let outer = sqlite3_get_autocommit(handle) != 0
+        try execute(outer ? "BEGIN IMMEDIATE" : "SAVEPOINT inner_step")
         do {
             let result = try body()
-            try execute("COMMIT")
+            try execute(outer ? "COMMIT" : "RELEASE inner_step")
             return result
         } catch {
-            try? execute("ROLLBACK")
+            try? execute(outer ? "ROLLBACK" : "ROLLBACK TO inner_step")
+            if !outer { try? execute("RELEASE inner_step") }
             throw error
         }
     }

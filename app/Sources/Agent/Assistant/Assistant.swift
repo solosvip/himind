@@ -6,8 +6,9 @@ import Synchronization
 /// - 说的、答的先记进资料库再交出去；AI 那边的会话（AITalk）只为快，最多开一段（Assistant+Talk）。
 /// - 原话攒多了，答完以后把更早的压成要点，不挡着下一句（Assistant+Fold）。
 /// - 要分几段才答得清的，写成一份报告（Assistant+Report）；写好的能只改一段（Assistant+Revise）。
+/// - 叫它改收藏、改分类的，照单子改（Library+EditOrders）；一大片的归一遍类（Assistant+Sort）。改过的每一处都撤得回去。
 actor Assistant {
-    /// 除了 first、rounds、quick，都是多少个字。各家一次能收多长不知道，定一个都收得下的
+    /// 除了 first、rounds、sorting 和两样时间，都是多少个字。各家一次能收多长不知道，定一个都收得下的
     struct Limits: Sendable {
         /// 要点以后的原话攒到 most 就压，最近的留 keep
         var most = 30_000, keep = 8_000
@@ -21,6 +22,9 @@ actor Assistant {
         var first = 6
         /// 答一句最多问几回
         var rounds = 12
+        /// 归一遍类时一趟看几条；暂时不通的，等多久再来
+        var sorting = 24
+        var pause: Duration = .seconds(5)
         /// 接着说的那一问多快就断了，算会话早就没了（不是这一句的事），另开一段再问一回
         var quick: Duration = .seconds(30)
     }
@@ -153,6 +157,11 @@ actor Assistant {
         if line.state == .done, let edit = try await library.reportEdit(by: line.id), edit.undo == .done || revising?.report != edit.report {
             shown.undo = edit.undo
         }
+        if let edit = try await library.edits(by: line.id) {
+            shown.edit = edit
+            // 答到一半停下、没答成的，改了的照样撤得回去
+            if edit.state != .running, line.state != .running { shown.undo = edit.done > 0 ? .can : .done }
+        }
         let cited = AssistantCites.all(in: shown.answer).map(\.key)
         if !cited.isEmpty { shown.refs = try await library.assistantRefs(cited) }
         return shown
@@ -201,9 +210,14 @@ actor Assistant {
                 case .said(let result): return result
                 case .unfit(let why): turn.next(said, why + "。" + Self.left(left))
                 }
+            case .sort(let one):
+                switch await sort(one, for: line, asker, draft) {
+                case .said(let result): return result
+                case .unfit(let why): turn.next(said, why + "。" + Self.left(left))
+                }
             case .order where left == 0: break
             case .order(let steps):
-                let done = await hands.run(steps) { draft.begin($0) }
+                let done = await hands.run(steps, by: .init(line: line.id, model: asker.name)) { draft.begin($0) }
                 turn.next(said, done.text + "\n\n" + Self.left(left), did: done.did)
             case .broken(let why):
                 broken += 1

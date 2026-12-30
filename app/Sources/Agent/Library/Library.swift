@@ -86,6 +86,8 @@ actor Library {
     nonisolated let biliProgress = BiliProgress()
     /// 能撤的操作怎么改回去（Library+Undo.swift，第 15 张工单）
     var undoLog = UndoLog()
+    /// 助手正在归类的那一批（Library+Sort）
+    var sortingNow: Int64?
     /// 彻底删除拖进来的文件时在后台算校验值、真删的那件活（Library+DiscardLocal.swift）
     var discarding: Task<Void, Never>?
     let timeZone: TimeZone

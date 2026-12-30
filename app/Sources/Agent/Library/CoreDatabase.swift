@@ -85,6 +85,8 @@ final class CoreDatabase {
     /// 和助手说过的话（docs/adr/0029）
     var assistant: AssistantRecords { AssistantRecords(database: database) }
     var reports: ReportRecords { ReportRecords(database: database) }
+    /// 助手改过的
+    var edits: EditRecords { EditRecords(database: database) }
     /// 用途标签表和待确认的建议
     var tags: TagRecords { TagRecords(database: database) }
     var projectHome: ProjectHomeRecords { ProjectHomeRecords(database: database) }
@@ -231,6 +233,11 @@ final class CoreDatabase {
     /// 一个来源的全部收藏（废纸篓里的也算），从旧到新
     func items(from source: Source) throws -> [Int64] {
         try database.rows("SELECT id FROM items WHERE source = ? ORDER BY id", [.text(source.id)]).compactMap { $0[0].integer }
+    }
+
+    /// 照条件挑的收藏，最近存的在前；条件是写死的字，值走问号
+    func ids(where condition: String, _ values: [SQLite.Value]) throws -> [Int64] {
+        try database.rows("SELECT id FROM items WHERE \(condition) ORDER BY saved_at DESC, id DESC", values).compactMap { $0[0].integer }
     }
 
     /// 手机可能先存了几条单独的链接；拿到整段对话以后才知道它们是一条收藏。最早保存的留下。
