@@ -16,7 +16,8 @@ extension Library {
         let progress = try translationProgress(source, raw, lookup)
         return ItemDetail.Detail(id: id, source: item.source, url: item.url, savedAt: item.savedAt,
                                  file: contentPath(folder: item.folder), root: parts.root, thread: parts.thread, comments: parts.comments,
-                                 backup: try database.tidy.detail(folder: item.folder, item: id), progress: progress)
+                                 backup: try database.tidy.detail(folder: item.folder, item: id), progress: progress,
+                                 auto: try autoTranslation(of: id), translating: lookup.drafts.runningComments)
     }
 
     /// 正文翻到几成（正在翻，或者翻到一半停下了）

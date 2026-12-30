@@ -257,5 +257,24 @@ extension CoreDatabase {
         ) WITHOUT ROWID;
         CREATE INDEX prompt_steps_by_step ON prompt_steps(step_id);
         """,
+        // 待定第 274 张、提示词第 19 张：有外文的收藏和提示词，后台自己翻到哪了（AutoTranslate/TranslateJobs）。一行是一条收藏或一条提示词；
+        // idle 有外文没翻、也没排上（以前存的，关着时存的）。letters 是还有多少个字母没翻；touched 每重新抓取一回加一，翻的那会儿又来了新的认得出来
+        """
+        CREATE TABLE translate_jobs (
+          id INTEGER PRIMARY KEY,
+          item_id INTEGER UNIQUE REFERENCES items(id) ON DELETE CASCADE,
+          prompt_id INTEGER UNIQUE REFERENCES prompts(id) ON DELETE CASCADE,
+          state TEXT NOT NULL CHECK (state IN ('idle', 'queued', 'done', 'failed')),
+          rank INTEGER NOT NULL DEFAULT 0,
+          letters INTEGER NOT NULL,
+          touched INTEGER NOT NULL DEFAULT 0,
+          asked_at TEXT NOT NULL,
+          tries INTEGER NOT NULL DEFAULT 0,
+          again_at TEXT,
+          problem TEXT,
+          CHECK ((item_id IS NULL) <> (prompt_id IS NULL))
+        );
+        CREATE INDEX translate_jobs_by_state ON translate_jobs(state, rank, asked_at);
+        """,
     ]
 }

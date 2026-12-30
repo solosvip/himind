@@ -15,6 +15,11 @@ struct TranslationDrafts: Sendable, Equatable {
     var running: Set<String> = []
 
     var isEmpty: Bool { texts.isEmpty && running.isEmpty }
+    /// 几条一起在翻的评论的编号；没有是 nil
+    var runningComments: [String]? {
+        let ids = running.compactMap(TranslateAPI.Request.commentIds).flatMap { $0 }
+        return ids.isEmpty ? nil : ids.sorted()
+    }
 
     subscript(original: String) -> String? { texts.isEmpty ? nil : texts[Self.key(original)] }
 

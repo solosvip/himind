@@ -42,6 +42,16 @@ extension Library {
 }
 
 extension Translator {
+    /// 翻这一回、存下，回重算好的详情。没成的抛 AIClient.Failure，翻好的几段留着
+    func carry(_ asked: TranslateAPI.Request, _ pieces: [Piece], in library: Library, with asker: any AIAsker) async throws -> ItemDetail.Detail {
+        switch await translate(pieces, of: asked.id, part: asked.part, in: library, with: asker) {
+        case .success(let texts): return try await library.saveTranslation(asked, texts)
+        case .failure(let failure):
+            await library.leaveTranslation(asked)
+            throw failure
+        }
+    }
+
     /// 翻一条收藏的几段：翻好一段记一段，详情当场看得到。之后不管成没成都要叫资料库收尾（saveTranslation、leaveTranslation 那几个）
     func translate(_ pieces: [Piece], of item: Int64, part: String, in library: Library,
                    with asker: any AIAsker) async -> Result<[String: String], AIClient.Failure> {

@@ -197,7 +197,9 @@ extension Library {
         }
         gone.forEach(removePromptFiles)
         for (id, had) in replaced { dropPromptFiles(had, of: id) }
-        return try database.prompts.ids(of: [source.item]) + gone.map(\.id)
+        let kept = try database.prompts.ids(of: [source.item])
+        queuePromptTranslations(kept)
+        return kept + gone.map(\.id)
     }
 
     /// 〔图 1〕的号换成文件，模型名照以前用过的写法
