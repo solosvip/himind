@@ -7,6 +7,7 @@ import { pangu } from '../../shared';
 import { createAsk, type Ask, type Asked } from './asked';
 import { atOnce } from './atOnce';
 import { createPages, type Listing, type Pages } from './entryPages';
+import { isUndone, noteChange, wordsOf, type Noted } from './undoChange';
 import { refreshRecords, useWaiting, waitingCount } from './useRecords';
 import { wholeBranch } from './wholeBranch';
 
@@ -184,12 +185,16 @@ export function neighbours(shell: WindowShell, direction: string, id: string): B
   return beside.get(id) ?? {};
 }
 
-/** 改一样东西。改成了把动到的主题重新要一次（后台随后也会说知识库变了）；没改成原样交回原因 */
-export async function changeKnowledge(shell: WindowShell, change: KnowledgeChange): Promise<Result<Changed>> {
+/** 改一样东西。改成了把动到的主题重新要一次（后台随后也会说知识库变了），记下这一步好按 ⌘Z 撤；没改成原样交回原因 */
+export async function changeKnowledge(shell: WindowShell, change: KnowledgeChange, how: Noted = {}): Promise<Result<Changed>> {
+  // ⌘Z 已经撤了，原来那条提示条还没走，又点了它
+  if (change.op === 'undo' && isUndone(change.turn)) return { ok: true, value: { turn: change.turn, topics: [], id: null, kept: null } };
   const held = heldOf(shell);
+  const words = wordsOf(change, (id) => knownName(shell, id));
   const send = () => shell.knowledge.change(change);
   const done = 'id' in change ? await atOnce({ entry: held.entries.get(change.id), lists: [...held.lists.values()] }, change.id, change, send) : await send();
   if (!done.ok) return done;
+  noteChange(change, done.value, words, (turn) => changeKnowledge(shell, { op: 'undo', turn }), how);
   refreshRecords(shell);
   for (const id of done.value.topics) held.topics.get(id)?.again();
   // 改的是条目：它那一页、摆着它的列表也重要一遍

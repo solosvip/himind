@@ -8,7 +8,7 @@ big="document.querySelector('.kt-limb-name')?.textContent"
 bar="document.querySelector('.kb-pane .tb').textContent"
 row="((name) => [...document.querySelectorAll('.sb-tree .sb-cat')].find((r) => r.querySelector('.nav-row-label').textContent === name))"
 press_button="((name) => [...document.querySelectorAll('.name-panel button')].find((b) => b.textContent.trim() === name).click())"
-back="[...document.querySelectorAll('.toast button')].find((b) => b.textContent === '撤回')"
+back="[...document.querySelectorAll('.toast:not([data-leaving]) button')].findLast((b) => b.textContent === '撤回')"
 renames="window.__fakeShell.sent.filter((m) => m.path === '/v1/knowledge/change').length"
 
 # 在写着 $2 的那一样（$1 是选择器）上点右键，点「改名」，等框出来
@@ -91,3 +91,21 @@ right_rename '.kt-trunk' 做饭
 ab keyboard type "下厨" >/dev/null
 ab eval "$press_button('保存')" >/dev/null
 expect "整棵树上的名字点右键改：树上当场换" "[...document.querySelectorAll('.kt-trunk')].some((t) => t.textContent === '下厨')"
+
+# 按 ⌘Z 一步步往回撤，最近改的先撤
+trunks="[...document.querySelectorAll('.kt-trunk')].map((t) => t.textContent)"
+latest="[...document.querySelectorAll('.toast:not([data-leaving])')].at(-1)"
+ab press Meta+z >/dev/null
+expect "⌘Z：撤最近改的那一回，说一声撤了什么（防：提示条走了就再也撤不了）" \
+  "$trunks.includes('做饭') && !$trunks.includes('下厨') && $latest?.textContent.includes('已撤销：改名为「下厨」')"
+ab press Meta+z >/dev/null
+expect "再按一下：撤再前面那一回，在别的页上改的也撤得了" "$trunks.includes('骑车') && $latest?.textContent.includes('已撤销：改名为「自行车」')"
+right_rename '.kt-trunk' 做饭
+ab keyboard type "下厨" >/dev/null
+ab press Enter >/dev/null
+expect "（又改了一回）" "$trunks.includes('下厨') && !!$back"
+ab eval "$back.click()" >/dev/null
+expect "（提示条上撤回了）" "$trunks.includes('做饭')"
+ab press Meta+z >/dev/null
+expect "提示条上撤过的，⌘Z 不再撤它，接着撤更早的（防：同一回撤两遍，说已经撤回了）" \
+  "$latest?.textContent.includes('已撤销：改名为「怎么冲」') && [...document.querySelectorAll('.kt-name')].some((t) => t.textContent === '冲煮')"

@@ -13,8 +13,13 @@ import './pickList.css';
 /** leaves：只看标星的时候取消一颗，这条就从眼前走了，说一声、能撤销 */
 async function star(shell: WindowShell, id: string, on: boolean, leaves = false): Promise<void> {
   const done = await changeKnowledge(shell, { op: 'star', id, on });
-  if (!done.ok) showToast(`无法${on ? '标星' : '取消星标'}：${done.message}`, { icon: 'alert' });
-  else if (leaves) showToast('已取消星标', { actions: [{ label: '撤销', onClick: () => void star(shell, id, true) }] });
+  if (!done.ok) return void showToast(`无法${on ? '标星' : '取消星标'}：${done.message}`, { icon: 'alert' });
+  if (!leaves) return;
+  const undo = async () => {
+    const back = await changeKnowledge(shell, { op: 'undo', turn: done.value.turn });
+    if (!back.ok) showToast(`无法撤销：${back.message}`, { icon: 'alert' });
+  };
+  showToast('已取消星标', { actions: [{ label: '撤销', onClick: () => void undo() }] });
 }
 
 interface Props {

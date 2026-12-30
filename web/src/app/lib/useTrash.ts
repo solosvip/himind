@@ -231,7 +231,7 @@ export function useTrash(input: TrashInput) {
         navOpen(away.id);
       },
     };
-    showToast(`已撤销：${outcome.entry.label}`, { icon: 'retry', actions: see ? [see] : [] });
+    showToast(`已撤销：${outcome.entry.label}${outcome.note ? `，${outcome.note}` : ''}`, { icon: 'retry', actions: see ? [see] : [] });
   }
 
   return { trash, archive, purge, empty, undo, take: take as Take };

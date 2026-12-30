@@ -91,10 +91,10 @@ export function WaitingPage({ shell, waiting, onMore, onOpenItem, onOpen, onPeek
       return next;
     });
   // 先记成办过的（后台回话前名单可能已经换了，不记着这几项就没了）；没成就摘掉、说一句
-  const act = async (ids: readonly string[], change: KnowledgeChange, text: string, gone = false) => {
+  const act = async (ids: readonly string[], change: KnowledgeChange, text: string, gone = false, label?: string) => {
     const entry = { text, gone, byKey: byKey.current };
     mark(ids, { ...entry, turn: '' });
-    const result = await changeKnowledge(shell, change);
+    const result = await changeKnowledge(shell, change, { label, onBack: () => mark(ids, null) });
     if (result.ok) return mark(ids, { ...entry, turn: result.value.turn });
     mark(ids, null);
     failed(result, '保存');
@@ -125,17 +125,18 @@ export function WaitingPage({ shell, waiting, onMore, onOpenItem, onOpen, onPeek
   /** 整摞放到一处下面 */
   const put = (stack: WaitingStack, to: Pick<Choice, 'id' | 'name'>) => {
     const many = pagesIn(stack), text = many > 1 ? `${many} 页都放到「${to.name}」下面了` : `已放到「${to.name}」下面`;
-    void act([stack.id], { op: 'move', ids: stack.pages.map((page) => page.id), to: to.id }, text);
+    void act([stack.id], { op: 'move', ids: stack.pages.map((page) => page.id), to: to.id }, text, false, `把${many > 1 ? ` ${many} 页` : '一页'}放到「${to.name}」下面`);
   };
   /** 只拿走其中一页：它从这一摞里走了，提示条上能撤销 */
   const putOne = async (page: LoosePage, to: Pick<Choice, 'id' | 'name'>) => {
-    const result = await changeKnowledge(shell, { op: 'move', ids: [page.id], to: to.id });
+    const label = `把「${page.name}」放到「${to.name}」下面`;
+    const result = await changeKnowledge(shell, { op: 'move', ids: [page.id], to: to.id }, { label });
     if (!result.ok) return failed(result, '保存');
     const back = async () => {
       const undone = await changeKnowledge(shell, { op: 'undo', turn: result.value.turn });
       if (!undone.ok) failed(undone, '撤销');
     };
-    showToast(`已把「${page.name}」放到「${to.name}」下面`, { actions: [{ label: '撤销', onClick: () => void back() }] });
+    showToast(`已${label}`, { actions: [{ label: '撤销', onClick: () => void back() }] });
   };
   const nearOf = ({ near }: WaitingStack) => (near ? [...near.path, near.name] : []);
   const loose: LooseActions = {

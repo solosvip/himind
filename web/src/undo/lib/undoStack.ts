@@ -3,8 +3,10 @@
 // 几个编号可以算一步（新建分类并放进去）：撤的时候倒着撤。⌘Z 撤最近一步；提示条上的「撤销」撤的是它说的那一步。
 // 两条路走的是同一份：撤的时候先拿掉，不会一个撤了、另一个又撤一遍；没撤成（后台没开、名字被占了）放回原处，还能再撤。
 // 后台说这一步撤过了、记不住了（后台重启过）：拿掉，⌘Z 接着撤更早的一步。
+// 知识库的改动不照编号撤，照「哪一回」：记的时候带上自己怎么撤（back）。后来又改动过、撤不了的不留着，不然 ⌘Z 一直停在它这儿；
+// 它在知识库的更新记录里还看得到。
 // 撤完通知订了的（分类那一份撤了新建、删除要重新要一遍分类），再做这一步挂着的 after（把删掉以前开着的那条重新打开）。
-import type { Shell, Undone } from '../../bridge';
+import type { Result, Shell, Undone } from '../../bridge';
 import { showToast } from '../../parts';
 
 export interface UndoEntry {
@@ -15,11 +17,13 @@ export interface UndoEntry {
   /** 后台的撤销编号，从早到晚 */
   steps: readonly number[];
   /** 撤完以后再做的 */
-  after?: () => void;
+  after?: (() => void) | undefined;
+  /** 不照编号撤的：自己去撤。撤成了回提示条上要接着说的半句，没有就是空的 */
+  back?: () => Promise<Result<string>>;
 }
 
 export type UndoOutcome =
-  | { ok: true; entry: UndoEntry; undone: Undone }
+  | { ok: true; entry: UndoEntry; undone: Undone; note?: string }
   /** gone：这一步后台已经记不住了；failed：没撤成，message 说为什么（这一步还留着） */
   | { ok: false; entry: UndoEntry; reason: 'gone' | 'failed'; message: string };
 
@@ -28,10 +32,10 @@ export const MAX_UNDO = 100;
 const stack: UndoEntry[] = [];
 const listeners = new Set<(undone: Undone) => void>();
 
-/** 记一步；一个撤销编号都没有（什么都没变）就不记，回 null */
+/** 记一步；一个撤销编号都没有（什么都没变）、自己也不会撤的不记，回 null */
 export function recordUndo(entry: Omit<UndoEntry, 'steps'> & { steps: readonly (number | null)[] }): UndoEntry | null {
   const steps = entry.steps.filter((step): step is number => step !== null);
-  if (steps.length === 0) return null;
+  if (steps.length === 0 && !entry.back) return null;
   const kept: UndoEntry = { ...entry, steps };
   stack.push(kept);
   if (stack.length > MAX_UNDO) stack.splice(0, stack.length - MAX_UNDO);
@@ -44,6 +48,15 @@ export async function undoEntry(shell: Shell, entry: UndoEntry): Promise<UndoOut
   if (at < 0) return null;
   stack.splice(at, 1);
   const undone: Undone = { changed: [], categories: false };
+  if (entry.back) {
+    const result = await entry.back();
+    if (!result.ok) {
+      if (result.reason === 'offline') stack.splice(Math.min(at, stack.length), 0, entry);
+      return { ok: false, entry, reason: 'failed', message: result.reason === 'offline' ? '无法连接后台' : result.message };
+    }
+    entry.after?.();
+    return { ok: true, entry, undone, note: result.value };
+  }
   let any = false;
   const steps = [...entry.steps];
   while (steps.length > 0) {
@@ -64,6 +77,12 @@ export async function undoEntry(shell: Shell, entry: UndoEntry): Promise<UndoOut
   for (const listener of listeners) listener(undone);
   entry.after?.();
   return { ok: true, entry, undone };
+}
+
+/** 别处已经撤了这一步：不再记着它 */
+export function dropUndo(entry: UndoEntry): void {
+  const at = stack.indexOf(entry);
+  if (at >= 0) stack.splice(at, 1);
 }
 
 /** ⌘Z：撤最近一步；后台已经记不住的跳过，接着撤更早的。一步都没有了回 null */

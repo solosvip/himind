@@ -5,10 +5,11 @@ import { changeKnowledge } from '../../knowledge';
 import { showToast } from '../../parts';
 
 type Again = { label: string; run(): void };
-export type Run = (change: KnowledgeChange, again?: Again) => Promise<Result<Changed>>;
+/** same：和这一回算同一步，⌘Z 一起撤 */
+export type Run = (change: KnowledgeChange, again?: Again, same?: string) => Promise<Result<Changed>>;
 
-export async function changeOne(shell: WindowShell, change: KnowledgeChange, again?: Again): Promise<Result<Changed>> {
-  const done = await changeKnowledge(shell, change);
+export async function changeOne(shell: WindowShell, change: KnowledgeChange, again?: Again, same?: string): Promise<Result<Changed>> {
+  const done = await changeKnowledge(shell, change, { with: same });
   if (!done.ok) {
     const message = done.reason === 'offline' ? '无法连接后台，未能保存' : `保存失败：${done.message}`;
     showToast(message, { icon: 'alert', actions: again ? [{ label: again.label, onClick: again.run }] : [] });
@@ -17,5 +18,5 @@ export async function changeOne(shell: WindowShell, change: KnowledgeChange, aga
 }
 
 export function useChange(shell: WindowShell): Run {
-  return useCallback((change, again) => changeOne(shell, change, again), [shell]);
+  return useCallback((change, again, same) => changeOne(shell, change, again, same), [shell]);
 }

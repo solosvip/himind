@@ -46,8 +46,10 @@ press $people 撤销
 expect "撤销：三页都回来" "$(state $people) === 'open' && $(pages $people) === '小林,老周,陈姨'"
 press $people '放到「咖啡」下面'
 expect "放到最近的那一处" "$(said $people).includes('4 页都放到「咖啡」下面了')"
-press $people 撤销
-expect "（撤销了）" "$(state $people) === 'open'"
+ab press Meta+z >/dev/null
+expect "按 ⌘Z 也撤得了：那一摞回到没放的样子（防：树上撤了，这里还写着放好了）" "$(state $people) === 'open' && $toast === '已撤销：把 4 页放到「咖啡」下面'"
+# 后面又是鼠标点的：不碰一下鼠标，页面当还在用键盘，办完一样就把焦点和页面挪过去
+ab eval "document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))" >/dev/null
 ab eval "$(wt $people).querySelector('[data-page=n0000000314] .row-button').click()" >/dev/null
 expect "只拿走一页：分支、主题都能放（防：一摞里混进来一页，只能整摞一起放）" \
   "${choices}[0] === '咖啡' && ['冲煮', '手冲发酸怎么调'].every((one) => $choices.includes(one))"
