@@ -119,6 +119,16 @@ ab eval "$D.q('.row-button', $D.cards()[0]).click()" >/dev/null
 expect "取消一颗：那条走了，右下角能撤销（防：手滑点掉一颗，那条就从眼前没了）" "($D.keys().length === 2 && $D.said() === '已取消星标') || $D.said()"
 ab eval "$D.act().click()" >/dev/null
 expect "「撤销」：回来了" "$D.keys()[0] === 'e4000000004'"
+ab eval "$D.q('.kb-pi-open', $D.cards()[0]).click()" >/dev/null
+at="$D.q('.kb-en .kb-idea-state')?.dataset.idea"
+expect "（点开头一条）" "$at === 'e4000000004' && !document.querySelector('.kb-walk')"
+ab press ArrowDown >/dev/null
+expect "只看着标星的，按 ↓：到下一条标了星的（防：走到没标星的那几条里去了）" "$at === 'e4000000013' || $at"
+ab eval "document.querySelector('.list-pane .tb [aria-label=取消星标]').click()" >/dev/null
+expect "（这一条的星取消了）" "!!document.querySelector('.list-pane .tb [aria-label=标星]')"
+ab press ArrowDown >/dev/null
+expect "取消了这一条的星再按 ↓：从它原来的地方接着走（防：它不在里面了，按不动）" "$at === 'e4000000022' || $at"
+check "到了最后一条标星的，「下一条」是灰的" "document.querySelector('.list-pane .tb [aria-label=下一条]').disabled"
 
 # 窗口窄了：三种收进一颗按钮；底下的搜索框和提示条不叠
 to_ideas 520x640

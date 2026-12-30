@@ -21,11 +21,12 @@ const subscribe = (listener: () => void) => {
 };
 
 export function setFilter(direction: string, next: Partial<Filter>): void {
-  held.set(direction, { ...(held.get(direction) ?? NONE), ...next });
+  held.set(direction, { ...filterOf(direction), ...next });
   for (const listener of listeners) listener();
 }
 
-export const useFilter = (direction: string): Filter => useSyncExternalStore(subscribe, () => held.get(direction) ?? NONE);
+export const filterOf = (direction: string): Filter => held.get(direction) ?? NONE;
+export const useFilter = (direction: string): Filter => useSyncExternalStore(subscribe, () => filterOf(direction));
 
 /** 这个方向的列表现在看的是哪一种选题（工具栏标题后面那个数照它写） */
 export const useIdeaState = (direction: string | undefined): IdeaState => useFilter(direction ?? '').state;

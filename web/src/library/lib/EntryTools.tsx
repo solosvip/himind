@@ -1,11 +1,12 @@
 // 条目页工具栏右边：上一条、下一条；星标、更多（改标题和摘要、重新拆解、移出知识库）。
 import { useRef } from 'react';
 import type { Direction, Entry, IdeaState, SourceItem, WindowShell } from '../../bridge';
-import { changeKnowledge, neighbours, useDirections, useEntry, useEntryList } from '../../knowledge';
+import { changeKnowledge, useDirections, useEntry, useEntryList } from '../../knowledge';
 import { kbPage, navBack, navReplace } from '../../nav';
 import { CapButton, Capsule, openMenu, showToast } from '../../parts';
 import { useKeyText } from '../../shortcuts';
 import { startEditing } from '../../topic-page';
+import { besideOf } from './beside';
 import { removeEntries } from './removeEntries';
 
 export const turnTo = (id: string) => navReplace(kbPage(['entry', id]));
@@ -24,11 +25,11 @@ async function star(shell: WindowShell, entry: Entry): Promise<void> {
 }
 
 /** 前后两条照那个方向的列表：要先有那一份（从主题页直接进来的也翻得动）。选题照打开它时是哪一种要：看着看着标成写过了，还照原来那张列表换 */
-function Turn({ shell, entry, grouped }: { shell: WindowShell; entry: Entry; grouped: boolean }) {
+function Turn({ shell, entry, direction }: { shell: WindowShell; entry: Entry; direction: Direction }) {
   const opened = useRef<{ id: string; state: IdeaState | undefined }>(null);
   if (opened.current?.id !== entry.id) opened.current = { id: entry.id, state: entry.idea?.state };
-  useEntryList(shell, entry.direction.id, grouped, opened.current.state);
-  const { prev, next } = neighbours(shell, entry.direction.id, entry.id);
+  useEntryList(shell, direction.id, ['copy', 'read', 'open'].includes(direction.use), opened.current.state);
+  const { prev, next } = besideOf(shell, entry, direction);
   const key = useKeyText();
   return (
     <Capsule>
@@ -58,7 +59,7 @@ export function EntryTools({ shell, id, onResplit }: { shell: WindowShell; id: s
     );
   return (
     <>
-      {direction && !direction.onTree && <Turn shell={shell} entry={value} grouped={['copy', 'read', 'open'].includes(direction.use)} />}
+      {direction && !direction.onTree && <Turn shell={shell} entry={value} direction={direction} />}
       <Capsule>
         <CapButton
           icon={value.starred ? 'starFill' : 'star'}

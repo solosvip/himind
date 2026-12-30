@@ -3,13 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { Direction, Entry, SourceItem, WindowShell } from '../../bridge';
 import { directionIcon, Icon } from '../../icons';
-import { neighbours, OFF_TREE, useDirections, useEntry } from '../../knowledge';
+import { OFF_TREE, useDirections, useEntry } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { Button, LetterBadge, Picture } from '../../parts';
 import { countText } from '../../shared';
 import { LeafMark } from '../../strands';
 import { readOriginal, openTopic, useEditing } from '../../topic-page';
 import { ageOf } from './age';
+import { besideOf } from './beside';
 import { drawWeaves } from './drawWeave';
 import { EntryBody } from './EntryBody';
 import { EntryEdit } from './EntryEdit';
@@ -46,14 +47,14 @@ export function EntryPage({ shell, id, onOpenItem, onResplit }: Props) {
 }
 
 /** ↑↓、J K 换上一条、下一条 */
-function useTurns(shell: WindowShell, entry: Entry): void {
+function useTurns(shell: WindowShell, entry: Entry, direction: Direction | undefined): void {
   useEffect(
     () =>
       onStep((way) => {
-        const to = neighbours(shell, entry.direction.id, entry.id)[way];
+        const to = besideOf(shell, entry, direction)[way];
         if (to) turnTo(to);
       }),
-    [shell, entry.direction.id, entry.id],
+    [shell, entry, direction],
   );
 }
 
@@ -62,7 +63,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
   const titling = useEditing('title', entry.id), summing = useEditing('summary', entry.id);
   const use = direction?.use ?? 'read';
   const topics = use === 'look' ? [...new Map(entry.claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic] as const] : []))).values()] : entry.topics;
-  useTurns(shell, entry);
+  useTurns(shell, entry, direction);
   const draw = () => {
     const el = box.current!;
     el.style.minHeight = '';
