@@ -69,8 +69,9 @@
 .kt-more b { font: var(--type-ui-strong); font-variant-numeric: tabular-nums; }
 .kt-more .icon { margin-left: var(--sp-4); color: var(--c-text-2); vertical-align: -1px; }
 
-/* 窗口窄了：名字小一号，一行只留题目 */
+/* 窗口窄了：名字小一号，一行只留题目和归在它下面的几页 */
 @container (max-width: 760px) {
   .kt-limb-name { left: var(--sp-8); font: var(--type-kb-h2); }
-  .kt-row-count, .kt-row i, .kt-row-below { display: none; }
+  .kt-row { grid-template-columns: minmax(0, 1fr); }
+  .kt-row-count, .kt-row i { display: none; }
 }

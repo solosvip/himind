@@ -24,8 +24,11 @@ const NAME_CLEAR = { wide: 100, narrow: 48 };
 const NARROW = 760;
 /** 页面最矮按这么高排 */
 const LOWEST = 360;
-/** 组名的字号（样式里同一档） */
+/** 组名、它后面那个数的字号（样式里同一档） */
 const NAME_SIZE = 18;
+const COUNT_SIZE = 12;
+/** 窄窗口里，最靠右的叶子到字留多少 */
+const CLEAR = 28;
 
 export interface LimbLeaf {
   key: string;
@@ -142,11 +145,9 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
   // 窗口窄了，左下角那束线整个收窄
   const scale = Math.min(1, faceX / 470);
   const step = scale < 1 ? 15 : 19;
-  const textLeft = faceX + MOST_LEAVES * step + 10;
-
   const groups = groupsOf(page);
   const count = groups.reduce((sum, group) => sum + group.rows.length, 0);
-  // 题目、一句话、小名字三样都有的才加高；窄了一行只留题目
+  // 题目、一句话、小名字三样都有的才加高；窄了不写一句话，也不用
   const more = ({ topic }: Draft) => (width > NARROW && topic?.line && topic.below.length ? BELOW : 0);
   const room = GAP * Math.max(0, groups.length - 1) + groups.reduce((sum, group) => sum + group.rows.reduce((some, row) => some + more(row), 0), 0);
   const rowHeight = clamp((h - TOP - FOOT - room) / Math.max(1, count), ROW.low, ROW.high);
@@ -237,7 +238,8 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
     if (!twig.node) continue;
     // 组名量过再放：它占的那一段里，自己那股线最高到哪，名字就坐在那上面
     const left = Math.max(254 * scale, root + half + 14);
-    const end = left + 8 * scale + measure(twig.node.name, NAME_SIZE, true) + (twig.count > FEW ? 44 : 4);
+    const words = left + 8 + measure(twig.node.name, NAME_SIZE, true);
+    const end = words + (twig.count > FEW ? 44 : 4);
     let sit = twig.y;
     for (const path of mine) {
       for (let i = 9; i < 15; i++) {
@@ -247,9 +249,15 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
         }
       }
     }
+    // 也不碰叶子：名字、后面那个数，哪样伸到叶子底下的那一截，整个坐到叶子上面去
+    const tail = words + (twig.count > FEW ? 8 + measure(String(twig.count), COUNT_SIZE, false) : 0) + 4;
+    for (const { row } of twig.rows) for (const leaf of row.leaves) if (leaf.x - leaf.radius < tail) sit = Math.min(sit, leaf.y - leaf.radius * 1.1 + 4);
     names.push({ node: twig.node, count: twig.count, left, y: sit, first: twig.rows[0]!.row.key });
   }
 
   const rows = placed.flatMap((one) => one.rows.map((row) => row.row));
+  // 字从哪开始：宽的照最多几片叶子留，每一页都在同一条竖线上；窄的照这一页真有几片，省下的给名字
+  const tip = Math.max(...rows.flatMap((row) => row.leaves.map((leaf) => leaf.x + leaf.radius)), faceX);
+  const textLeft = Math.min(faceX + MOST_LEAVES * step + 10, width > NARROW ? Infinity : Math.round(tip) + CLEAR);
   return { width, height, faceX, textLeft, rows, names, strands, per };
 }
