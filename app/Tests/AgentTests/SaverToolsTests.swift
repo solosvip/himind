@@ -33,13 +33,14 @@ import Testing
         "title": .string("周末/野餐：带什么"), "text": .string("# 野餐清单\n\n垫子要防潮的那一面朝下。"), "by": .string("编的助手"),
     ]
 
-    @Test("没允许存入：三个存的工具不列出来，硬叫也存不进；设置里打开马上就有，关了马上又没有；只改存入不动查阅")
+    @Test("没允许存入：几个存的工具不列出来，硬叫也存不进；设置里打开马上就有，关了马上又没有；只改存入不动查阅")
     func gate() async throws {
         let open = try await Self.open(saving: false)
         defer { open.agent.stop() }
         #expect(try await Self.tools(open) == ["search", "read", "tree"])
         let asked: [(String, [String: JSONValue])] = [
             ("save_link", ["url": .string(InsInboxTests.post)]), ("save_note", Self.note), ("add_to_knowledge", ["ids": .array([.string("x/1")])]),
+            ("add_to_page", ["page": .string("手冲咖啡")]),
         ]
         for (tool, arguments) in asked {
             let said = try await open.use(tool, arguments)
@@ -52,9 +53,9 @@ import Testing
             try TestAgent.decoded(try await open.agent.send("POST", ReadingAPI.change, body: try JSONEncoder().encode(change), origin: nil))
         }
         #expect(try await turn(.init(saving: true)) == .init(on: true, saving: true))
-        #expect(try await Self.tools(open) == ["search", "read", "tree", "save_link", "save_note", "add_to_knowledge"])
+        #expect(try await Self.tools(open) == ["search", "read", "tree", "save_link", "save_note", "add_to_knowledge", "add_to_page"])
         let list = try await open.ask("tools/list").body["result"]["tools"].array ?? []
-        #expect(list.map { $0["annotations"]["readOnlyHint"] == .bool(true) } == [true, true, true, false, false, false], "存的不能说成只读：对方会不问用户就用")
+        #expect(list.map { $0["annotations"]["readOnlyHint"] == .bool(true) } == [true, true, true, false, false, false, false], "存的不能说成只读：对方会不问用户就用")
         #expect(try await open.ask("initialize").body["result"]["instructions"].string?.contains("用户明确说要存时才存") == true)
         #expect(try await turn(.init(saving: false)) == .init(on: true, saving: false))
         #expect(try await Self.tools(open).count == 3)

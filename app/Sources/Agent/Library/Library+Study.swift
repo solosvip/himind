@@ -233,17 +233,21 @@ extension Library {
         let report = StudyReport(model: read.model, dropped: read.dropped.isEmpty ? nil : read.dropped, unseen: unseen > 0 ? unseen : nil,
                                  wordsOnly: read.wordsOnly ? true : nil)
         // 读的这会儿原文没变过：以前拆出来的几句，原话也照这一版对过了
-        let text = try? knowledgeMaterial(one.item).text
-        let row = try knowledge.database.rows("""
-            SELECT COALESCE(NULLIF(p.author_name, ''), i.author_handle), i.published_at, i.saved_at
-            FROM items i LEFT JOIN item_previews p ON p.item_id = i.id WHERE i.id = ?
-            """, [.integer(one.item)]).first
-        let day = row.flatMap { KnowledgeStore.published($0[1], saved: KnowledgeStore.date($0[2])) }.map { LocalTime.day($0, timeZone) }
-        let from = KnowledgeStore.Studied(item: one.item, author: row?[0].text ?? "", byline: source.byline, day: day, text: source.quotable)
+        let text = try? knowledgeMaterial(one.item).text, from = try studied(from: one.item, byline: source.byline, text: source.quotable)
         _ = try knowledge.study(read.draft, from: from, model: read.model, at: now()) { turn in
             if let text, text.version == source.version, let kept = try knowledge.enrolled(one.item) { try knowledge.recheck(kept, text) }
             try studied(one, turn == nil ? "nothing" : "read", turn: turn, report)
         }
+    }
+
+    /// 写进树时要的几样：是谁写的、哪天发的
+    func studied(from item: Int64, byline: String, text: String) throws -> KnowledgeStore.Studied {
+        let row = try knowledge.database.rows("""
+            SELECT COALESCE(NULLIF(p.author_name, ''), i.author_handle), i.published_at, i.saved_at
+            FROM items i LEFT JOIN item_previews p ON p.item_id = i.id WHERE i.id = ?
+            """, [.integer(item)]).first
+        let day = row.flatMap { KnowledgeStore.published($0[1], saved: KnowledgeStore.date($0[2])) }.map { LocalTime.day($0, timeZone) }
+        return .init(item: item, author: row?[0].text ?? "", byline: byline, day: day, text: text)
     }
 
     /// 没有字可读的

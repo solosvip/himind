@@ -10,7 +10,7 @@ import { Button, EmptyState, isComposing } from '../../parts';
 import { BLANK } from '../../search';
 import { ClaimMarkIcon, openTopic } from '../../topic-page';
 import { arrived, justAsked } from './asked';
-import { chainOf, groupsOf, MOST, type Group } from './groups';
+import { chainOf, groupsOf, MOST, struckNote, type Group } from './groups';
 import { Threads } from './Threads';
 import './find.css';
 
@@ -48,6 +48,14 @@ function Say({ claim: { text, mark } }: { claim: Pick<FoundClaim, 'text' | 'mark
     </>
   );
 }
+
+/** 不算数了的一句：划掉，下面写着现在是哪一句 */
+const Struck = ({ claim: { text, struck }, note }: { claim: FoundClaim; note: string | null }) => (
+  <span className="kb-fd-old" data-wrong={struck?.state === 'wrong' || undefined}>
+    <s>{text}</s>
+    {note && <small>{note}</small>}
+  </span>
+);
 
 interface RowProps {
   /** 这一行是什么：退回来照它找 */
@@ -100,7 +108,7 @@ function TopicGroup({ group, on, hold, open }: TopicGroupProps) {
         {group.says.map((claim) => (
           <li key={claim.id}>
             <Row id={claim.id} className="kb-fd-say" onOpen={to(claim.id)}>
-              <Say claim={claim} />
+              {claim.struck ? <Struck claim={claim} note={struckNote(claim, group.says)} /> : <Say claim={claim} />}
             </Row>
           </li>
         ))}

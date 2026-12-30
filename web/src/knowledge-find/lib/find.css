@@ -31,6 +31,10 @@
 .kb-fd-end { white-space: nowrap; }
 .kb-fd-end .tp-mark { margin-left: var(--sp-4); vertical-align: -1px; }
 .kb-fd-end[data-snug] .tp-mark { margin-left: calc(0px - var(--kb-s5)); }
+/* 不算数了的一句：和主题页上划掉的一个样 */
+.kb-fd-old s { color: var(--c-text-2); text-decoration: line-through color-mix(in srgb, var(--c-text-2) 70%, transparent) 1px; }
+.kb-fd-old[data-wrong] s { text-decoration-color: color-mix(in srgb, var(--c-kb-red) 82%, transparent); }
+.kb-fd-old small { display: block; margin-top: var(--sp-2); font: var(--type-kb-side); color: var(--c-text-2); }
 
 /* 条目：方向的图标、标题、一句话 */
 .kb-fd-topic + .kb-fd-entries { margin-top: var(--kb-s30); }

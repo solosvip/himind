@@ -44,7 +44,7 @@ import Testing
             #expect(text.contains("能信多少：\(verdict)"), "\(text)")
         }
         let page = try await Self.read(open, topic)
-        for line in ["## 这几条收藏能信多少\n\n- ", "编号 x/9100：\(verdict)", "〔已证实〕发酸先把咖啡豆磨细一点", "，有遗漏：没说只对浅烘管用　",
+        for line in ["## 这几条收藏能信多少\n\n- ", "编号 x/9100：\(verdict)", "- 〔已证实，说法 1〕发酸先把咖啡豆磨细一点", "，有遗漏：没说只对浅烘管用　",
                      "查证 · 原始出处「冲煮手册」（2026-11-10）：手册写磨细一格　https://example.org/manual", "查证 · 第三方「试味小组」（2026-11-10）", "查证（2026-11-01）：以前查的"] {
             #expect(page.contains(line), "少了「\(line)」：\(page)")
         }

@@ -283,9 +283,10 @@ import Testing
         defer { run.agent.stop() }
         // 建库时自己归：先不给沉淀选模型，不然它也抢着归一遍
         let ids = try await KnowledgeFindFixtures.build(run.library, [KnowledgeFindFixtures.subjects[14]])
-        try await Self.use(run, "knowledgeSettle", "fake0")
         run.clock.advance(seconds: 5)
         try await Self.turn(run, true)
+        // 开了自动读再选模型：先选的话，开之前那一下它会照老办法去写那一页
+        try await Self.use(run, "knowledgeSettle", "fake0")
         try await Self.keep(run, "101", [moved.says])
         #expect(run.model.asked == "读看跟" && run.model.asked(.read).first?.contains(moved.old) == false, "\(run.model.asked)")
         #expect(try await run.library.knowledgeTopic(ids[0]).claims.contains { $0.text == moved.old } == false, "划掉了，页上不列")

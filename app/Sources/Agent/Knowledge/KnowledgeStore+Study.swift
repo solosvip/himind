@@ -13,6 +13,8 @@ extension KnowledgeStore {
         var day: String?
         /// 全文：看别的叫法在不在里头
         var text: String
+        /// 不是自己读的，是别的 AI 补的一句：哪个工具（知识库第 37 张）
+        var by: String?
     }
 
     /// 回写进树的那一回；什么都没写成是 nil。done 和它一起存盘：断在中间不会读第二遍
@@ -23,8 +25,8 @@ extension KnowledgeStore {
                 let work = try KnowledgeStudying(turn, draft, source, kept: enroll(source.item))
                 try work.run()
                 guard work.wrote else { throw Nothing() }
-                // 窗口照它认：这一回是读收藏来的，说一声写到了哪
-                turn.touch(turn.id)
+                // 窗口照它认：这一回是读收藏来的，说一声写到了哪。别的 AI 补的，由它自己跟用户说
+                if source.by == nil { turn.touch(turn.id) }
                 try done(turn.id)
             }
         } catch is Nothing {
@@ -60,6 +62,8 @@ private final class KnowledgeStudying {
         /// 这一份没直接说到，跟着别的一条改的
         var followed: [String] = []
         var same: [String] = []
+        /// 别的 AI 补的几句
+        var lent: [String] = []
         var laidOut = false
     }
 
@@ -81,10 +85,11 @@ private final class KnowledgeStudying {
         guard wrote else { return }
         for id in order where said[id]?.fresh != true {
             try turn.bump(topic: id)
+            guard source.by == nil else { continue }
             // 老页写的是一段段的正文：这一回动到了它，换成一行一件事
             if try turn.layOut(id) { tell(id) { $0.laidOut = true } }
         }
-        try turn.climb()
+        if source.by == nil { try turn.climb() }
         try tell()
     }
 
@@ -219,7 +224,9 @@ private final class KnowledgeStudying {
         for spot in spots { try put(id, spot.spot, on: spot.page) }
         try mark(id)
         if let how = one.how, how != .unsure { try strike(id, one, how) }
-        for spot in spots { tell(spot.page) { $0.added += 1 } }
+        for spot in spots {
+            tell(spot.page) { if let by = source.by { $0.lent.append("\(by) 补了" + KnowledgeTurn.brief(one.said.text)) } else { $0.added += 1 } }
+        }
     }
 
     private func insert(_ one: StudyDraft.Claim, kind: Knowledge.Kind) throws -> String {
@@ -413,6 +420,7 @@ private final class KnowledgeStudying {
             guard let one = said[page] else { continue }
             if one.fresh { try turn.did(page, .newTopic, one.added > 0 ? "新建这一页，\(one.added) 句" : "新建这一页") }
             for text in one.changed + one.followed { try turn.did(page, .correct, text) }
+            for text in one.lent { try turn.did(page, .add, text) }
             if !one.fresh, one.added > 0 { try turn.did(page, .add, "新增 \(one.added) 句") }
             if !one.same.isEmpty { try turn.did(page, .support, one.same.count == 1 ? one.same[0] + "又有一处这么说" : "\(one.same.count) 句又有一处这么说") }
             if one.laidOut { try turn.did(page, .edit, KnowledgeTurn.laidOut) }

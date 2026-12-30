@@ -152,6 +152,12 @@ struct ReaderGate: Sendable {
             return one
         }
         found.claims.removeAll { topics.contains($0.topic.id) && !clean($0.id) }
+        for index in found.claims.indices {
+            guard var struck = found.claims[index].struck else { continue }
+            if struck.over.map(items.contains) == true { (struck.why, struck.until, struck.now, struck.over) = ("", nil, nil, nil) }
+            if struck.now.map({ claims.contains($0.id) }) == true { (struck.why, struck.now) = ("", nil) }
+            found.claims[index].struck = struck
+        }
         found.entries.removeAll { entries.contains($0.id) }
         return found
     }

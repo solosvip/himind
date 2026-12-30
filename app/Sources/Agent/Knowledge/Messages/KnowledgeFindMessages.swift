@@ -29,6 +29,25 @@ extension Knowledge {
             var mark: Mark
             /// 长在哪个主题上
             var topic: Ref
+            /// 不算数了的一句：别当成现在的说
+            var struck: Struck?
+        }
+
+        /// 怎么不算数的，和 Past 里的几样一个意思
+        struct Struck: Codable, Sendable, Equatable {
+            var state: Past.State
+            var until: String?
+            var why: String
+            /// 现在看哪一句；连着换过几回的是最后那一句
+            var now: Now?
+            /// 哪条收藏一来，它就不算数了（Item.key）
+            var over: String?
+        }
+
+        struct Now: Codable, Sendable, Equatable {
+            var id: String
+            var text: String
+            var mark: Mark
         }
 
         struct EntryHit: Codable, Sendable, Equatable {

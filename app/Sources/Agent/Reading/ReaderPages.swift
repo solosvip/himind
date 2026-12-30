@@ -31,8 +31,20 @@ enum ReaderPages {
 
     // MARK: - 搜到的
 
-    static func found(_ kept: Search, _ known: Knowledge.Found?, _ prompts: PromptHits = .init(), timeZone: TimeZone, source: (String) -> String) -> String {
-        var parts: [String] = []
+    /// page 是问话里写着名字的那一页
+    static func found(_ kept: Search, _ known: Knowledge.Found?, _ prompts: PromptHits = .init(), page: ReaderTools.Glance? = nil, timeZone: TimeZone,
+                      source: (String) -> String) -> String {
+        var parts: [String] = [], known = known
+        if page?.bare != true, let struck = known.map(struck), !struck.isEmpty {
+            parts.append("## 问到的这一句，现在不算数了\n\n" + struck.map(said).joined(separator: "\n"))
+            known?.claims.removeAll { one in struck.contains { $0.id == one.id || $0.struck?.now?.id == one.id } }
+        }
+        if let page {
+            let more = page.next > 0 ? "\n\n（这一页还有 \(page.left) 个字：read 的 id 写 \(page.id)、from 写 \(page.next) 接着读）" : ""
+            parts.append(page.text + more + "\n\n---")
+            known?.topics.removeAll { $0.id == page.id }
+            known?.claims.removeAll { page.text.contains($0.text) }
+        }
         // 知识是从收藏里拆出来的：收藏里一条够得上的都没有，知识库里那几样又只是比较接近，不算找到
         if let known, !(known.topics.isEmpty && known.entries.isEmpty && known.claims.isEmpty), !(kept.looked != nil && known.near == true) {
             parts.append(notes(known))
@@ -59,13 +71,32 @@ enum ReaderPages {
         return "没有找到。查了 \(looked.items) 条收藏\(newest)\(left)。" + again
     }
 
+    /// 问话正好说中的、已经划掉了的：排在最前几样里，又比换成它的那一句更像。说不准是不是在讲这件事的不算
+    static func struck(_ known: Knowledge.Found) -> [Knowledge.Found.ClaimHit] {
+        guard known.near != true else { return [] }
+        return known.claims.prefix(3).enumerated().filter { at, one in
+            guard let struck = one.struck else { return false }
+            return !known.claims.prefix(at).contains { $0.id == struck.now?.id }
+        }.map(\.element)
+    }
+
+    /// 搜到的一句说法。不算数了的，写明怎么不算的、现在看哪一句
+    private static func said(_ one: Knowledge.Found.ClaimHit) -> String {
+        let place = "在主题「\(one.topic.name)」，编号 \(one.topic.id)"
+        guard let struck = one.struck else { return "- 〔\(name(one.mark))〕\(one.text)　\(place)" }
+        let notes = [struck.until.map { "到 \($0) 为止" } ?? "", struck.why].filter { !$0.isEmpty }
+        let now = struck.now.map { (struck.state == .changed ? "换成了：" : "现在看：") + "〔\(name($0.mark))〕\($0.text)" }
+        return "- 〔\(name(struck.state))，别当成现在的说〕\(one.text)" + (notes.isEmpty ? "" : "（\(notes.joined(separator: "；"))）") + "　\(place)"
+            + (now.map { "\n  " + $0 } ?? "")
+    }
+
     private static func notes(_ known: Knowledge.Found) -> String {
         var lines = ["## 知识库"] + (known.near == true ? ["", close] : [])
         let topics = known.topics.prefix(ReaderTools.notes).map { one in
             "- \(one.name)（\((one.path.map(\.name)).joined(separator: " › "))）\(one.line.map { "：" + $0 } ?? "")　编号 \(one.id)"
         }
         if !topics.isEmpty { lines += ["", "主题："] + topics }
-        let claims = known.claims.prefix(ReaderTools.notes).map { "- 〔\(name($0.mark))〕\($0.text)　在主题「\($0.topic.name)」，编号 \($0.topic.id)" }
+        let claims = known.claims.prefix(ReaderTools.notes).map(said)
         if !claims.isEmpty { lines += ["", "说法："] + claims }
         let entries = known.entries.prefix(ReaderTools.notes).map { "- \($0.title)（\($0.direction.name)）：\($0.summary)　编号 \($0.id)" }
         if !entries.isEmpty { lines += ["", "条目："] + entries }

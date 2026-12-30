@@ -13,6 +13,7 @@ struct ToolCard: Sendable {
 
     static func text(_ about: String) -> JSONValue { .object(["type": .string("string"), "description": .string(about)]) }
     static func number(_ about: String) -> JSONValue { .object(["type": .string("integer"), "description": .string(about)]) }
+    static func yes(_ about: String) -> JSONValue { .object(["type": .string("boolean"), "description": .string(about)]) }
     static func list(_ about: String, most: Int? = nil) -> JSONValue {
         var fields: [String: JSONValue] = ["type": .string("array"), "items": .object(["type": .string("string")]), "description": .string(about)]
         if let most { fields["maxItems"] = .int(Int64(most)) }

@@ -61,7 +61,7 @@ check "「允许其他 AI 存入」默认关着，说关了会怎样（防：答
 ab eval "$Q.save().click()" >/dev/null
 expect "打开存入：只改这一样，说能存什么（防：把查阅一起改了）" \
   "$Q.sent('/v1/reading/change').at(-1)?.body === JSON.stringify({ saving: true }) && $Q.save().getAttribute('aria-checked') === 'true' && \
-  $Q.toggle().getAttribute('aria-checked') === 'true' && $Q.desc('存入') === '可以存入网址和文档，也可以拆进知识库；新开对话后生效'"
+  $Q.toggle().getAttribute('aria-checked') === 'true' && $Q.desc('存入') === '可以存入网址和文档、拆进知识库、向主题页补充说法；新开对话后生效'"
 check "没点「复制」前没问后台要说明，页上也不露出密钥（防：截图、路过的人看见）" "$Q.sent('/v1/reading/guide').length === 0 && !$Q.group().textContent.includes('hm-')"
 ab eval "$Q.copy().click()" >/dev/null
 expect "点「复制」：问后台要了说明，剪贴板里就是那一段，提示已复制" "$H.copies().at(-1) === $G.guide && $H.toast() === '已复制接入说明'"

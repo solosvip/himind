@@ -25,6 +25,14 @@ function placeIn(nodes: readonly TreeNode[], id: string): readonly Ref[] {
   return [];
 }
 
+/** 划掉的一句下面写什么：现在是哪一句（就在旁边列着的不再写一遍）；没有换成别的，写怎么不算数的、为什么 */
+export function struckNote({ struck }: Pick<FoundClaim, 'struck'>, beside: readonly Pick<FoundClaim, 'id'>[]): string | null {
+  if (!struck) return null;
+  const { now, state, why } = struck;
+  if (now && state === 'changed') return beside.some((one) => one.id === now.id) ? null : `现在：${now.text}`;
+  return [{ ended: '已过时', changed: '已改变', wrong: '有误' }[state], why].filter(Boolean).join('：');
+}
+
 /** 先照找到的主题，再接只有说法对上的那些主题（它们在哪，从树上看） */
 export function groupsOf({ topics, claims }: Pick<KnowledgeFound, 'topics' | 'claims'>, trunks: readonly TreeNode[]): Group[] {
   const known = new Set(topics.map((topic) => topic.id));
@@ -32,7 +40,8 @@ export function groupsOf({ topics, claims }: Pick<KnowledgeFound, 'topics' | 'cl
   const all = [...topics, ...[...others.values()].map((topic) => ({ ...topic, line: null, path: placeIn(trunks, topic.id) }))];
   return all.slice(0, MOST.groups).map(({ id, name, path, line }) => ({
     id, name, path, line,
-    says: claims.filter((one) => one.topic.id === id).slice(0, MOST.says),
+    // 划掉的排在还算数的后面
+    says: claims.filter((one) => one.topic.id === id).sort((a, b) => Number(!!a.struck) - Number(!!b.struck)).slice(0, MOST.says),
   }));
 }
 

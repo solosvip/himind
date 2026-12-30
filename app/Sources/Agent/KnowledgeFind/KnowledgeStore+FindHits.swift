@@ -23,6 +23,7 @@ extension KnowledgeStore {
 
     private func claimHits(_ ids: [String]) throws -> [Knowledge.Found.ClaimHit] {
         let found = try byId(.claims, ids, "gone_at IS NULL")
+        let over = try items(found.values.compactMap { $0.row["turned_by"]?.integer })
         return try ids.compactMap { id in
             // 放在好几页上的，写头一处那一页
             guard let row = found[id], let mark = row["mark"].flatMap(Knowledge.Mark.init(rawValue:)),
@@ -30,8 +31,24 @@ extension KnowledgeStore {
                       SELECT f.parent FROM kb_claims c JOIN kb_places p ON p.id = \(Self.firstPlace) JOIN kb_nodes f ON f.id = p.facet WHERE c.id = ?
                       """, [.text(id)]).first?[0].text,
                   let topic = try shape[parent] else { return nil }
-            return .init(id: id, text: row["text"] ?? "", mark: mark, topic: .init(id: topic.id, name: topic.name))
+            let struck = try row["state"].flatMap(Knowledge.Past.State.init(rawValue:)).map { state in
+                Knowledge.Found.Struck(state: state, until: row["until"], why: row["because"] ?? "", now: try now(insteadOf: row),
+                                       over: row.row["turned_by"]?.integer.flatMap { over[$0]?.key })
+            }
+            return .init(id: id, text: row["text"] ?? "", mark: mark, topic: .init(id: topic.id, name: topic.name), struck: struck)
         }
+    }
+
+    /// 换成了、凭哪一句划掉的：那一句后来也换了，就一直找到还算数的
+    private func now(insteadOf row: OwnedRow) throws -> Knowledge.Found.Now? {
+        var next = row["became"], seen: Set<String> = []
+        while let id = next, seen.insert(id).inserted, let there = try byId(.claims, [id], "gone_at IS NULL")[id] {
+            if there["state"] == "current" || there["state"] == "unsure" {
+                return there["mark"].flatMap(Knowledge.Mark.init(rawValue:)).map { .init(id: id, text: there["text"] ?? "", mark: $0) }
+            }
+            next = there["became"]
+        }
+        return nil
     }
 
     private func entryHits(_ ids: [String]) throws -> [Knowledge.Found.EntryHit] {
