@@ -11,18 +11,20 @@ extension Deeds {
 
     /// 和这句话最像的几样怎么写，一样一行；都不像的是空的
     static func near(_ said: String, most: Int = 4) -> [String] {
-        let asked = pairs(said)
-        guard !asked.isEmpty else { return [] }
-        var likely: [(usage: String, score: Double)] = []
-        for one in known {
-            // 他这句话里的字说中了这一样多少，越少见的字越算数
-            let hits = asked.filter { one.pairs[$0] != nil }
-            // 只碰上两个字的多半是凑巧：「为什么开花不结果」碰上了「检查结果」
-            guard hits.count > 1 else { continue }
-            let score = hits.reduce(0.0) { $0 + (one.pairs[$1] ?? 0) * (rare[$1] ?? 0) }
-            if score >= enough { likely.append((one.usage, score)) }
+        var best: [Int: Double] = [:]
+        // 一小句一小句比：话长了，东碰一个字西碰一个字也能凑够
+        for part in said.split(whereSeparator: { "，。！？；,!?;\n".contains($0) }) {
+            let asked = pairs(String(part)), least = max(enough, Double(asked.count) * share)
+            for (at, one) in known.enumerated() {
+                let hits = asked.filter { one.pairs[$0] != nil }
+                // 只碰上两个字的多半是凑巧：「为什么开花不结果」碰上了「检查结果」
+                guard hits.count > 1 else { continue }
+                // 说中了这一样多少，越少见的字越算数
+                let score = hits.reduce(0.0) { $0 + (one.pairs[$1] ?? 0) * (rare[$1] ?? 0) }
+                if score >= least { best[at] = max(best[at] ?? 0, score) }
+            }
         }
-        return likely.sorted { $0.score > $1.score }.prefix(most).map(\.usage)
+        return best.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(most).map { known[$0.key].usage }
     }
 
     /// 同一类里名字像、又收这一格的几样怎么写
@@ -33,8 +35,8 @@ extension Deeds {
         }.prefix(3).map(usage)
     }
 
-    /// 几成像才递过去。拿 app/Tests/Samples/AssistantSaid.json 里的话量过：再低，问内容的话也会带上一堆
-    private static let enough = 6.0
+    /// 多像才递过去；share 是一小句里每一截字至少摊到几分。拿 app/Tests/Samples/AssistantSaid.json 里的话量过：再松，问内容的话、长话也会带上一堆
+    private static let enough = 6.0, share = 0.9
     /// 问什么都会带的字，不算说中了哪一样
     private static let common: Set<String> = [
         "多少", "什么", "哪些", "哪条", "哪几", "有没", "没有", "为什", "怎么", "那条", "这条", "那几", "这几", "几条", "一条", "一个", "这个", "那个", "几个", "一下", "现在", "帮我",
@@ -72,7 +74,7 @@ extension Deeds {
         for run in text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }) {
             for piece in run.matches(of: /[a-z0-9]+|\p{Han}+/).map({ Array($0.output) }) {
                 if piece[0].isASCII {
-                    found.insert(String(piece))
+                    if piece.count > 1 { found.insert(String(piece)) }
                 } else {
                     for (one, next) in zip(piece, piece.dropFirst()) { found.insert("\(one)\(next)") }
                 }
