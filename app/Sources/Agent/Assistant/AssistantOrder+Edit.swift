@@ -159,7 +159,7 @@ extension AssistantOrder {
 
     private static func undo(_ one: JSONValue, _ word: String) throws(Unfit) -> Undo {
         guard let id = text(one[word]).flatMap({ $0.wholeMatch(of: /b([0-9]+)/) }).flatMap({ Int64($0.output.1) }) else {
-            throw Unfit(why: "\(word) 要写是哪一批，像 b7")
+            throw Unfit(why: "\(word) 要写是哪一批，像 b7；替他点的一样，像 d41")
         }
         return Undo(batch: id, only: names(one["only"]), redo: word == "redo")
     }

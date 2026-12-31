@@ -103,6 +103,6 @@ extension Deeds {
         Deed(name: "彻底删除报告", about: "废纸篓里的一份报告彻底删掉", road: .post(ReportAPI.purge), needs: [.listed("report", "废纸篓里的哪一份", binned)],
              weight: .ask("彻底删除后找不回来"), calls: { filled, _ in [.init(.post(ReportAPI.purge), ["ids": .array([filled["report"]])])] }),
         Deed(name: "立即检查", about: "每日检查现在就看一遍新存的", road: .post(CheckAPI.run)),
-        .look("每日检查的单子", "单子上还有几处等他点、上次什么时候查的", CheckAPI.sheet),
+        .look("每日检查的单子", "单子上还有几处等他点、上次什么时候查的。开着的每天晚上 9 点查一回，几点查改不了", CheckAPI.sheet),
     ])
 }

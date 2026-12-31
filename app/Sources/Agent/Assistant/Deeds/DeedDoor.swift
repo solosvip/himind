@@ -39,7 +39,10 @@ enum DeedDigest {
 
     /// has：只要带着这几个字的那几项
     static func text(_ value: JSONValue, _ deed: Deed, has: String?, _ zone: TimeZone) -> String {
-        let text = written(value, deed, has: has, zone, top: true).flatMap { try? $0.encoded() }.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        guard let whole = written(value, deed, has: has, zone, top: true) else { return "{}" }
+        var text = flat(whole)
+        // 装不下的先把长句子缩短：从后面截，最后那几项它就当没有了
+        for most in [400, 160, 60] where text.count > longest { text = flat(clipped(whole, to: most)) }
         return text.count > longest ? text.prefix(longest) + "（后面还有 \(text.count - longest) 字没有列）" : text
     }
 
@@ -60,11 +63,24 @@ enum DeedDigest {
             return .object(Dictionary(uniqueKeysWithValues: fields.compactMap { key, one in
                 if hidden.contains(key), !deed.keeps.contains(key) { return nil }
                 if key.hasSuffix("bytes") || key == "last_added", let bytes = one.int { return (key, .string(size(bytes))) }
+                if ["state", "phase"].contains(key), let state = one.string.flatMap({ states[$0] }) { return (key, .string(state)) }
                 return written(one, deed, has: has, zone).map { (key, $0) }
             }))
         default: return value
         }
     }
+
+    private static func clipped(_ value: JSONValue, to most: Int) -> JSONValue {
+        switch value {
+        case .string(let text): .string(text.count > most ? text.prefix(most) + "……（没有列全）" : text)
+        case .array(let all): .array(all.map { clipped($0, to: most) })
+        case .object(let fields): .object(fields.mapValues { clipped($0, to: most) })
+        default: value
+        }
+    }
+
+    /// 做到哪一步了，写成中文：弱的模型把 waiting 看成「等你点一下」
+    private static let states = ["waiting": "排着队，还没轮到", "queued": "排着队，还没轮到", "pending": "排着队，还没轮到", "running": "正在做", "done": "做完了", "failed": "没做成"]
 
     private static func picked(_ value: JSONValue, _ only: Set<String>) -> JSONValue {
         guard case .object(let fields) = value else { return value }

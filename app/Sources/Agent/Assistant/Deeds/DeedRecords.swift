@@ -28,10 +28,10 @@ struct DeedRecords {
             let how = switch state {
             case .waiting: "备好了，他还没有点"
             case .doing: "正在做"
-            case .done: going == nil ? "做好了" : "带他去了"
+            case .done: going != nil ? "带他去了" : back.isEmpty ? "做好了" : "做好了，退回去写 d\(id)"
             case .failed: "没有做成：\(problem ?? "原因不明")"
             case .declined: "他点了「取消」，没有做"
-            case .undone: "他点了「撤销」，已经退回去了"
+            case .undone: "已经撤销，退回去了"
             }
             return "\(title)（\(how)）"
         }

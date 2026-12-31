@@ -89,6 +89,7 @@ struct AssistantHands: Sendable {
         case .list, .categories, .change, .category, .undo, .claims, .page, .prompts: return await edit(step, by: by)
         case .how(let name): return (Deeds.how(name), .init(kind: .think))
         case .act(let one): return await act(one, by: by)
+        case .back(let id): return await back(id, by: by)
         case .go(let place, let how): return await go(place, how, by: by)
         }
     }
@@ -141,6 +142,7 @@ struct AssistantHands: Sendable {
         case .list, .categories: .init(kind: .search, what: "收藏和分类")
         case .change, .category, .undo, .claims, .page, .prompts: .init(kind: .change)
         case .act(let one): .init(kind: .act, what: Deeds.named(one["act"].string ?? "")?.name)
+        case .back: .init(kind: .act, what: "撤销")
         case .how, .go: .init(kind: .think)
         }
     }
@@ -165,6 +167,7 @@ struct AssistantHands: Sendable {
         case .prompts: "# 改提示词"
         case .how(let name): "# 怎么写「\(name)」"
         case .act(let one): "# \(one["act"].string ?? "")"
+        case .back(let id): "# 撤销 d\(id)"
         case .go(let place, _): "# 去「\(place)」"
         }
     }

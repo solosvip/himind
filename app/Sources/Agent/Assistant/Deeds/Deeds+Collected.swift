@@ -31,10 +31,20 @@ extension Deeds {
              fixed: ["keep": .string("author")], weight: .ask("删掉的评论找不回来")),
         Deed(name: "彻底删除收藏", about: "把废纸篓里的几条彻底删掉，连下载好的图片、视频", road: .post(TrashAPI.purge), needs: [.binned("废纸篓里的哪几条")],
              weight: .ask("彻底删除后找不回来")),
-        Deed(name: "清空废纸篓", about: "把一个平台的废纸篓清空", road: .post(TrashAPI.purge), needs: [.source("哪个平台的")], weight: .ask("彻底删除后找不回来")),
-        Deed(name: "分类排前后", about: "把一个分类挪到同一层的另一个后面；不写 after 是挪到最前", road: .post(CategoryAPI.order),
-             needs: [.category("category", "哪个分类"), .category("after", "排到哪个分类后面").maybe], also: [.get(CategoryAPI.categories)],
-             calls: { filled, door in [.init(.post(CategoryAPI.order), ["ids": .array(try await order(filled, door).new.map(JSONValue.int))])] },
+        Deed(name: "清空废纸篓", about: "废纸篓里的都彻底删掉；不写 source 是每个平台的都清空", road: .post(TrashAPI.purge), needs: [.source("只清空哪个平台的").maybe],
+             also: [.get(MarkAPI.tallies)], weight: .ask("彻底删除后找不回来"),
+             asks: { filled, door in
+                 let full = try await binned(filled, door)
+                 return (full.count > 1 ? full.map { "\($0.name) \($0.count) 条" }.joined(separator: "、") : "\(full[0].count) 条") + "，彻底删除后找不回来"
+             },
+             calls: { filled, door in try await binned(filled, door).map { .init(.post(TrashAPI.purge), ["source": .string($0.source)]) } }),
+        Deed(name: "分类排前后", about: "把一个分类挪到同一层的另一个前面、后面；before、after 都不写是挪到最前", road: .post(CategoryAPI.order),
+             needs: [.category("category", "哪个分类"),
+                     .category("before", "排到哪个分类前面").maybe, .category("after", "排到哪个分类后面").maybe], also: [.get(CategoryAPI.categories)],
+             calls: { filled, door in
+                 let (old, new) = try await order(filled, door)
+                 return old == new ? [] : [.init(.post(CategoryAPI.order), ["ids": .array(new.map(JSONValue.int))])]
+             },
              back: { filled, door in [.init(.post(CategoryAPI.order), ["ids": .array(try await order(filled, door).old.map(JSONValue.int))])] }),
         Deed(name: "停用分类", about: "一个分类先不用了，AI 不再往里放；里面的搬到 to，不写是变成没分类", road: .post(CategoryAPI.shelve),
              needs: [.category("category", "哪个分类").named("id"), .category("to", "里面的搬到哪个分类").maybe]),
@@ -86,6 +96,17 @@ extension Deeds {
         (try await door.get(ReasonAPI.reasons)["reasons"].array ?? []).compactMap { $0["id"].int }
     }
 
+    /// 废纸篓里有东西的平台，各几条
+    private static func binned(_ filled: DeedFilled, _ door: DeedDoor) async throws -> [(source: String, name: String, count: Int64)] {
+        let all = try await door.get(MarkAPI.tallies)["sources"].array ?? [], asked = filled["source"].string
+        let full: [(source: String, name: String, count: Int64)] = all.compactMap { one in
+            guard let id = one["source"].string, asked == nil || asked == id, let count = one["trashed"].int, count > 0 else { return nil }
+            return (id, Source.all.first { $0.id == id }?.folder ?? id, count)
+        }
+        guard !full.isEmpty else { throw Rejection(status: 404, message: asked == nil ? "每个平台的废纸篓都是空的" : "这个平台的废纸篓是空的") }
+        return full
+    }
+
     /// 全部分类的先后：那一个连着自己的小类一起挪
     private static func order(_ filled: DeedFilled, _ door: DeedDoor) async throws -> (old: [Int64], new: [Int64]) {
         // 各套分类各排各的
@@ -97,9 +118,12 @@ extension Deeds {
         func isMine(_ one: Int64, _ top: Int64) -> Bool { one == top || parents[one] == .some(top) }
         let moving = old.filter { isMine($0, id) }
         var left = old.filter { !isMine($0, id) }
-        if let after = filled["after"].int {
-            guard parents[after] == parents[id], after != id else { throw Rejection.badRequest("两个分类要在同一层") }
-            left.insert(contentsOf: moving, at: (left.lastIndex { isMine($0, after) } ?? left.count - 1) + 1)
+        if let beside = filled["before"].int ?? filled["after"].int {
+            guard parents[beside] == parents[id], beside != id else { throw Rejection.badRequest("两个分类要在同一层") }
+            let isBefore = filled["before"].int != nil
+            // 他说的是谁在谁前面，已经是了就不动
+            if let own = old.firstIndex(of: id), let other = old.firstIndex(of: beside), isBefore == (own < other) { return (old, old) }
+            left.insert(contentsOf: moving, at: isBefore ? left.firstIndex(of: beside) ?? 0 : (left.lastIndex { isMine($0, beside) } ?? left.count - 1) + 1)
         } else {
             let parent = parents[id] ?? nil
             left.insert(contentsOf: moving, at: parent.flatMap { top in left.firstIndex(of: top).map { $0 + 1 } } ?? 0)

@@ -312,7 +312,7 @@ AgentTests.ReaderRosterTests	4	0.24	1/7
 AgentTests.KnowledgeRowsTests	9	0.96	3/7
 AgentTests.TopTests	9	1.45	3/7
 AgentTests.AssistantReportTests	6	1.14	1/7
-AgentTests.ReportTextTests	11	0.10	7/7
+AgentTests.ReportTextTests	12	0.10	7/7
 AgentTests.KnowledgeLooseTests	7	0.66	3/7
 AgentTests.ReaderPageTests	8	1.77	3/7
 AgentTests.AssistantReviseTests	7	1.67	2/7
@@ -396,3 +396,4 @@ AgentTests.StudyWordsTests	12	0.40	6/7
 AgentTests.OnlineVectorsTests	10	10.00	4/7
 AgentTests.DeedsTests	10	-	3/7
 AgentTests.AssistantWebTests	10	-	3/7
+AgentTests.DeedsSaidTests	9	-	3/7
