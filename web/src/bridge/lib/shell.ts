@@ -68,6 +68,7 @@ import { mediaFilesApi, type MediaFilesApi } from './mediaFilesProtocol';
 import { parsePicked } from './backupProtocol';
 import { setupApi, type SetupApi } from './setupApi';
 import { pageImageFile } from './pageImage';
+import { renewals } from './renewals';
 
 export type { TakeFile, Transport } from './transport';
 
@@ -270,6 +271,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   start: StartApi;
   /** 设置「统计」（统计页第 01 张） */
   stats: StatsApi;
+  /** 助手替用户改了设置、模型这些：窗口里记着的都再要一遍（renewals.ts） */
+  renew(): void;
 }
 
 export function createShell(transport: Transport): WindowShell {
@@ -482,6 +485,7 @@ export function createShell(transport: Transport): WindowShell {
     exports, setup, start, stats, autoTranslate: autoTranslateApi({ get, send }), assistant: assistantApi({ get, send }),
     reports: reportsApi({ get, send, ask, read }),
     edits: editsApi({ get, send }), check: checkApi({ get, send }),
+    renew: () => (renewals.next(), latest.agent && listeners.forEach((listener) => listener(latest.agent!))),
     ...knowledge,
   };
 }

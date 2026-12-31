@@ -1,9 +1,9 @@
 // 底下的框接到窗口上（助手第 04、05 张）：停在哪一栏底下（右边开着详情时是左边那一栏，详情盖上来、铺满时是整个窗口），
 // 挑了一行、去看全部交给谁做。收藏到搜到的那一页里打开（记一步，「‹」退回来），主题、条目、提示词到它自己那一页。
-// 跟助手说话时带上窗口里正开着什么、主题页上点着哪一句；它指着的点了去哪看在 openRef.ts，刚改过的知识库的一处去那一页看（edits 的 walkTo）。
+// 跟助手说话时带上窗口里正开着什么、主题页上点着哪一句；它指着的点了去哪看在 openRef.ts，它带他去哪一页在 openGoing.ts，刚改过的知识库的一处去那一页看（edits 的 walkTo）。
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AskBar, foldOpen, type BarGo } from '../../assistant';
-import type { AssistantPlace, AssistantRef, WindowShell } from '../../bridge';
+import type { AssistantPlace, AssistantRef } from '../../bridge';
 import { leaveWalked, useCheck, useNotes, useWalked, walkTo } from '../../edits';
 import { goFind } from '../../knowledge-find';
 import { editOf, inCheck, inPrompts, inUnsorted, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
@@ -14,11 +14,11 @@ import { pickFeatureModel } from '../../settings';
 import { openTopic, usePicked } from '../../topic-page';
 import { openFound } from './KnowledgePages';
 import { stageWidth, type Layout } from './layout';
+import { openGoing, type GoingTo } from './openGoing';
 import { openRef } from './openRef';
 import { layoutSizes } from './useWindow';
 
-export interface AskLayerProps {
-  shell: WindowShell;
+export interface AskLayerProps extends GoingTo {
   search: { data: PickData; names: PickNames };
   fallbackSource: string;
   layout: Layout;
@@ -28,11 +28,9 @@ export interface AskLayerProps {
   nav: Pick<NavState, 'page' | 'detail'>;
   title: string;
   picked: readonly number[];
-  reach(page: string, id: number): void;
-  openTab(tab: string): void;
 }
 
-export function AskLayer({ shell, search: { data, names }, fallbackSource, layout, width, nav, title, picked, reach, openTab }: AskLayerProps) {
+export function AskLayer({ shell, search: { data, names }, fallbackSource, layout, width, nav, title, picked, reach, openTab, narrow }: AskLayerProps) {
   const { page, detail } = nav;
   const whole = layout.mode === 'overlay' || layout.mode === 'full', stage = whole ? width : stageWidth(width, layoutSizes(), layout.sidebar === 'open');
 
@@ -104,6 +102,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
       away={layout.mode === 'photo'}
       onGo={go}
       onOpen={(ref, quote) => (ref.at ? walkTo({ ...ref.at, batch: ref.id!, row: null }, onTopic) : openRef(shell, reach, ref, quote))}
+      onGoing={(going) => openGoing({ shell, reach, openTab, narrow }, going)}
       onChoose={(at, again) => void pickFeatureModel({ shell, feature: 'assistant', at, openTab, title: '选择助手使用的模型', onPicked: again })}
     />
   );

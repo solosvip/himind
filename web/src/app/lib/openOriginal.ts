@@ -7,12 +7,12 @@ import { openFile } from '../../media-detail';
 import { showToast } from '../../parts';
 import { sourceById } from '../../sources';
 
-export function openOriginal(shell: Shell, item: Item): void {
+export function openOriginal(shell: Shell, item: Pick<Item, 'id' | 'source' | 'url'>): void {
   if (!sourceById(item.source)?.local) return shell.openLink(item.url);
   void openFile(shell, item.id);
 }
 
-export function revealInFinder(shell: Shell, item: Item): void {
+export function revealInFinder(shell: Shell, item: Pick<Item, 'id'>): void {
   void shell.revealItem(item.id).then((result) => {
     if (!result.ok) showToast(`无法在访达中显示：${result.message}`, { icon: 'alert' });
   });

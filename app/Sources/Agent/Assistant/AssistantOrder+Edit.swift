@@ -164,7 +164,7 @@ extension AssistantOrder {
         return Undo(batch: id, only: names(one["only"]), redo: word == "redo")
     }
 
-    private static func filter(_ one: JSONValue, _ name: String) throws(Unfit) -> Filter {
+    static func filter(_ one: JSONValue, _ name: String) throws(Unfit) -> Filter {
         guard case .object = one else { throw Unfit(why: "\(name) 要写成 {\"in\":\"分类\",\"source\":\"平台\"} 这样，几样条件挑着写") }
         var filter = Filter(category: text(one["in"]), source: text(one["source"]), from: text(one["from"]), to: text(one["to"]),
                             starred: bool(one["starred"]), read: bool(one["read"]), trashed: one["trashed"] == .bool(true))

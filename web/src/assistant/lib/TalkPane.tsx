@@ -7,9 +7,12 @@ import { dateText, daysFrom, hourText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { AnswerText, type AnswerTextProps } from './AnswerText';
 import { doingText } from './answer';
+import { DeedRows, type DeedRowsProps } from './DeedRows';
 import type { useGrip } from './useGrip';
 
-export interface TalkPaneProps extends Omit<AnswerTextProps, 'line'> {
+type RowActs = Omit<AnswerTextProps, 'line'> & Pick<DeedRowsProps, 'onPick' | 'onGoing'>;
+
+export interface TalkPaneProps extends RowActs {
   lines: readonly AssistantLine[];
   /** 有收起来的几段 */
   older: boolean;
@@ -70,14 +73,15 @@ export function TalkPane({ lines, older, grip, onAgain, onUndo, onOlder, onRenew
   );
 }
 
-interface SaidProps extends AnswerTextProps {
+interface SaidProps extends RowActs {
+  line: AssistantLine;
   onUndo(line: AssistantLine): void;
   /** 最后一句没答成的，能再来一回 */
   onAgain?(line: AssistantLine): void;
 }
 
-const Said = memo(function Said({ line, onAgain, onUndo, ...answer }: SaidProps) {
-  const { said, quote, notes, state, problem, doing, undo } = line, running = state === 'running';
+const Said = memo(function Said({ line, onAgain, onUndo, onPick, onGoing, ...answer }: SaidProps) {
+  const { said, quote, notes, state, problem, doing, undo, deeds } = line, running = state === 'running';
   return (
     <section className="ask-said">
       <div className="ask-me" data-content="">
@@ -91,6 +95,7 @@ const Said = memo(function Said({ line, onAgain, onUndo, ...answer }: SaidProps)
       </div>
       <div className="ask-ai" data-content="">
         <AnswerText line={line} {...answer} />
+        {deeds && <DeedRows {...{ deeds, onPick, onGoing }} />}
         {running && (doing || !line.answer) && <p className="ask-doing"><StatusDot state="running" /><span>{doingText(line)}</span></p>}
         {state === 'stopped' && <p className="ask-doing">已停止</p>}
         {state === 'failed' && (

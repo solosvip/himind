@@ -281,12 +281,12 @@ export function App({ shell }: { shell: WindowShell }) {
     photo: photoWall ? { open: opened !== null, scroll: (dir) => photo.current?.scroll(dir) } : null,
     onStep: () => setInDetail(false),
   });
-  const chooseFilter = (choice: FilterChoice) => {
+  const chooseFilter = (choice: FilterChoice, page = here) => {
     const next = choice === 'all' ? undefined : choice;
+    if (page !== here || !listed) return list.narrow(page, next);
     if (next === filter) return;
     picking.clear();
-    // 换了筛选从头看
-    forgetPlace(placeOf(here, next));
+    forgetPlace(placeOf(here, next)); // 换了筛选从头看
     browse.refilter();
     keepFilter(next);
   };
@@ -490,7 +490,7 @@ export function App({ shell }: { shell: WindowShell }) {
       <SaveSheet shell={shell} openSettings={openTab} />
       <ProgressSheet shell={shell} openSettings={openTab} openPage={(path) => navGo(kbPage(path))} />
       <AskLayer {...{ shell, layout, width, openTab }} nav={itemNav} title={titleOf(nav.page)} picked={picked.map((one) => one.id)}
-        search={searchData} fallbackSource={sourceId} reach={browse.reach} />
+        search={searchData} fallbackSource={sourceId} reach={browse.reach} narrow={chooseFilter} />
       <CommandPalette
         {...commandPaletteProps({ shell, source: sourceId, chosen, sidebarShown, collected, authors: searchData.data.authors, categories, tallies, listKey, toggleSidebar, openSettings, reach: browse.reach })}
       />

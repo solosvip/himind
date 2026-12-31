@@ -87,6 +87,8 @@ final class CoreDatabase {
     var reports: ReportRecords { ReportRecords(database: database) }
     /// 助手改过的
     var edits: EditRecords { EditRecords(database: database) }
+    /// 助手替他点的几样
+    var deeds: DeedRecords { DeedRecords(database: database) }
     /// 用途标签表和待确认的建议
     var tags: TagRecords { TagRecords(database: database) }
     var projectHome: ProjectHomeRecords { ProjectHomeRecords(database: database) }

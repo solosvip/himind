@@ -238,8 +238,8 @@ struct AgentService: Sendable {
         // 其他 AI 看收藏和知识库、往里存（知识库第 07 张），也挂在这个端口上
         let saver = SaverTools(library: library, links: LinkSaver(library: library, collector: links, waiting: waiting), files: localFiles, desk: desk)
         // 助手找和读的也是给其他 AI 的那一套
-        let tools = ReaderTools(library: library, search: search, finder: knowledgeFinder), door = MCPDoor(tools: tools, saver: saver)
-        let assistant = Assistant(library: library, models: ai, tools: tools, limits: assistantLimits)
+        let tools = ReaderTools(library: library, search: search, finder: knowledgeFinder), door = MCPDoor(tools: tools, saver: saver), deeds = DeedDoor()
+        let assistant = Assistant(library: library, models: ai, tools: tools, door: deeds, limits: assistantLimits)
         let (sharingServer, sharingError) = SharingServer.open(port: sharingPort, sharing: sharing, models: shared, readers: readers, door: door)
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, localQueue: localQueue, photoFiler: photoFiler, filer: filer,
@@ -310,7 +310,7 @@ struct AgentService: Sendable {
                                               models: shared, error: sharingError)
             let assistantRoutes = AssistantRoutes(assistant: assistant)
             // 照地址分给各自的那一份（各自再查是谁来的），都不是的给插件
-            server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes) { request in
+            server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes, handler: deeds.open { request in
                 if request.path == AgentStatus.path || request.path == AgentStatus.stallPath { return await status.handle(request) }
                 if request.path.hasPrefix(ListImage.prefix + "/") { return await images.handle(request) }
                 if request.path == YouTubeEmbed.path { return await youtube.handle(request) }
@@ -361,7 +361,7 @@ struct AgentService: Sendable {
                 if TypesetStyleAPI.paths.contains(request.path) { return await typeset.handle(request) }
                 if StatsAPI.paths.contains(request.path) { return await stats.handle(request) }
                 return await plugin.handle(request)
-            }
+            })
         } catch let failure as HTTPServer.Failure where failure.portTaken {
             sharingServer?.stop()
             throw PortTaken(port: port)

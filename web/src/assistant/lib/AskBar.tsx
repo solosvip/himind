@@ -4,7 +4,7 @@
 // 停在哪、多大在 place.ts，页面另有讲究的在 seat.ts，按住左边能拖走（useGrip.ts）；列什么、回车做什么在 rows.ts，边打边找在 useFound.ts。
 // 去哪一页由外壳做（onGo、onOpen）：打开一条、看全部。用中文输入法打字时，选字的回车、删除键归输入法。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import type { AssistantNote, AssistantPlace, WindowShell } from '../../bridge';
+import type { AssistantDeed, AssistantNote, AssistantPlace, DeedChoice, WindowShell } from '../../bridge';
 import { closeCommandPalette } from '../../command-palette';
 import { Icon } from '../../icons';
 import { isComposing, liftToasts, openMenu, showToast, tokenPx, useStable } from '../../parts';
@@ -13,7 +13,7 @@ import {
 } from '../../search';
 import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
-import { doingText, endText } from './answer';
+import { doingText, endText, soleUndo } from './answer';
 import {
   bar, clearBar, dropQuote, endPick, enterBar, foldBar, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar, type Quoted,
 } from './bar';
@@ -85,10 +85,12 @@ const sizesNow = (): Sizes => ({
   margin: tokenPx('--sp-24'), edge: tokenPx('--sp-12'), top: tokenPx('--tb-band'), snap: SNAP,
 });
 
-export function AskBar({ shell, data, names, fallbackSource, showing, notes, where, spot, here: open, onOpen, onGo, onChoose, ...around }: AskBarProps) {
+export function AskBar({
+  shell, data, names, fallbackSource, showing, notes, where, spot, here: open, onOpen, onGoing, onGo, onChoose, ...around
+}: AskBarProps) {
   const { lane, window: win, lift, away: hidden } = around;
   const { on, text, query, picking, talk, quote, seek, turn } = useBar();
-  const { lines, past, fresh, sending, talks } = useTalk(shell, { spot, here: open, onBatch: !!showing.edit, onOpen });
+  const { lines, past, fresh, sending, talks } = useTalk(shell, { spot, here: open, onBatch: !!showing.edit, onOpen, onGoing });
   const big = on || talk, line = running({ lines }), busy = sending || line !== null;
   // 上一句还在答：写好的先等着，答完再带。⌘F 叫开的是来搜，这一回不带
   const noted = notes.length > 0 && !seek && !busy, talking = talk || quote !== null || noted;
@@ -212,7 +214,11 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, whe
     const reply = await talks.undo(id);
     if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，未能撤销' : `未能撤销：${reply.message}`, { icon: 'alert' });
   });
-  const show = useStable(onOpen);
+  const show = useStable(onOpen), going = useStable(onGoing);
+  const act = useStable(async ({ id }: AssistantDeed, choice: DeedChoice) => {
+    const reply = await talks.pick(id, choice);
+    if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，操作未完成' : reply.message, { icon: 'alert' });
+  });
 
   const grip = useGrip({ at, place, onDrag: setDragging, onTap: () => input.current!.focus() });
   const waiting = noted ? notes.length : 0;
@@ -220,8 +226,8 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, whe
   const upper = (
     <>
       {talk && (
-        <TalkPane {...{ lines, grip }} here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onOlder={older} onFold={foldBar}
-          onRenew={() => { void talks.renew(); input.current!.focus(); }} />
+        <TalkPane {...{ lines, grip }} here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onPick={act} onGoing={going}
+          onOlder={older} onFold={foldBar} onRenew={() => { void talks.renew(); input.current!.focus(); }} />
       )}
       <BarUpper
         {...{ words, picking, hints, only, rows, says, other, q }}
@@ -244,7 +250,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, whe
   const last = useRef<ReactNode>(null);
   if (big) last.current = upper;
 
-  const ended = lines.find((one) => one.id === fresh), plain = placeholder(query, picking, names);
+  const ended = lines.find((one) => one.id === fresh), sole = ended ? soleUndo(ended) : null, plain = placeholder(query, picking, names);
   const grey = noted ? '可以直接发送'
     : picking || narrowedTo(query) ? plain
     : quote !== null ? '就选中的内容提问'
@@ -308,7 +314,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, whe
             does={doesText(enter, busy, { q, found, semantic: data.semantic })}
             asks={enter === 'ask'}
             shortcut={key('ask')}
-            onUndo={!big && !noted && ended?.undo === 'can' ? () => void undo(ended) : null}
+            onUndo={big || noted || !ended ? null : ended.undo === 'can' ? () => void undo(ended) : sole && (() => void act(sole, 'undo'))}
             onMore={openTalk}
             onStop={() => void talks.stop()}
           />

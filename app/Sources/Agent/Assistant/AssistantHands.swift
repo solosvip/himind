@@ -26,6 +26,8 @@ struct AssistantHands: Sendable {
 
     let library: Library
     let tools: ReaderTools
+    /// 窗口那些路的门：替他点的走它
+    let door: DeedDoor
 
     /// 用户刚说完，先拿他的原话找一遍：多数「是哪条」这一趟就答得出。收藏最多列 most 条。他在知识库里点着一句的，那一句凭什么一起给
     func look(for said: String, at place: String? = nil, most: Int) async -> (text: String, did: [Did]) {
@@ -80,6 +82,9 @@ struct AssistantHands: Sendable {
             return (reply.text, .init(kind: .read, what: key, seen: reply.failed ? [] : await seen([key])))
         case .tree: return (await tools.run(.tree, .object([:])).text, .init(kind: .tree))
         case .list, .categories, .change, .category, .undo, .claims, .page, .prompts: return await edit(step, by: by)
+        case .how(let name): return (Deeds.how(name), .init(kind: .think))
+        case .act(let one): return await act(one, by: by)
+        case .go(let place, let how): return await go(place, how, by: by)
         }
     }
 
@@ -124,6 +129,8 @@ struct AssistantHands: Sendable {
         case .tree: .init(kind: .tree)
         case .list, .categories: .init(kind: .search, what: "收藏和分类")
         case .change, .category, .undo, .claims, .page, .prompts: .init(kind: .change)
+        case .act(let one): .init(kind: .act, what: Deeds.named(one["act"].string ?? "")?.name)
+        case .how, .go: .init(kind: .think)
         }
     }
 
@@ -144,6 +151,9 @@ struct AssistantHands: Sendable {
         case .claims: "# 改知识库里的一句"
         case .page(let one): "# 改知识库「\(one.name)」"
         case .prompts: "# 改提示词"
+        case .how(let name): "# 怎么写「\(name)」"
+        case .act(let one): "# \(one["act"].string ?? "")"
+        case .go(let place, _): "# 去「\(place)」"
         }
     }
 

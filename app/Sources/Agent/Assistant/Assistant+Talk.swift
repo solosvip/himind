@@ -85,6 +85,7 @@ extension Assistant {
         }
         await leave()
         let script = AssistantScript(gist: talk.gist, past: past, seen: try await library.assistantSeen(for: past.map(\.id)),
+            deeds: try await library.deeds(of: past.map(\.id)),
                                      rounds: AssistantScript.Round.fitting(turn.rounds, in: room), now: now, timeZone: library.timeZone)
         switch await asker.talk(AssistantScript.rules) {
         case .success(let opened):

@@ -14,6 +14,7 @@
   "/v1/assistant/check",
   "/v1/assistant/check/decline",
   "/v1/assistant/check/run",
+  "/v1/assistant/deed",
   "/v1/assistant/edit",
   "/v1/assistant/edit/pick",
   "/v1/assistant/edit/redo",

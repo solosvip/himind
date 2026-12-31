@@ -15,7 +15,7 @@ extension Library {
 
     /// 用户说了一句：接在现在这段后面，还没有就开一段
     func hearAssistant(_ said: String, _ place: AssistantAPI.Place? = nil, notes: [AssistantAPI.Note] = []) throws -> AssistantRecords.Line {
-        let seen = [try place.flatMap(described), try sheetNamed(in: said, place)].compactMap(\.self).joined(separator: "；")
+        let seen = (try deedsHeard() + [try place.flatMap(described), try sheetNamed(in: said, place)].compactMap(\.self)).joined(separator: "；")
         let place = seen.isEmpty ? nil : seen, notes = try heard(notes), line = try database.together {
             let talk = try database.assistant.current() ?? database.assistant.begin(at: now())
             return try database.assistant.add(said, place: place, notes: notes, to: talk.id, at: now())

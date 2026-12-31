@@ -23,6 +23,8 @@ struct AssistantScript: Sendable {
     /// 要点以后、这一句以前的原话，从早到晚；那几句看过哪几样（只有编号和标题）
     var past: [AssistantRecords.Line]
     var seen: [Int64: [AssistantHands.Seen]] = [:]
+    /// 那几句里替他点了哪几样、现在到哪一步了
+    var deeds: [Int64: [DeedRecords.Row]] = [:]
     var rounds: [Round] = []
     /// 这一回要交的
     var now: String
@@ -37,6 +39,8 @@ struct AssistantScript: Sendable {
         \(AssistantOrder.editGuide)
 
         \(AssistantOrder.knowledgeGuide)
+
+        \(Deeds.guide)
 
         他每说一句，himind 先拿他的话找一遍，结果附在后面。够答就直接答；找得不对路，换几种说法再找；和他说的不相干，就当没看见。
         他问的是「都怎么说」「还有哪几条」「有没有别的说法」：头一遍常常只找到一种。先换两三种说法再找一趟，拿最短的词找，反过来的说法也找，看全了再答。
@@ -90,7 +94,8 @@ struct AssistantScript: Sendable {
         case .failed: answer.isEmpty ? "（没有答成）" : "（说到这里断了）"
         }
         let read = seen[line.id].flatMap { $0.isEmpty ? nil : "〔答这句时看过：\(AssistantHands.Seen.listed($0))〕" }
-        return [answer.isEmpty ? nil : answer, left, read].compactMap(\.self).joined(separator: "\n")
+        let did = deeds[line.id].flatMap { $0.isEmpty ? nil : "〔这一句里替他点的：\($0.map(\.told).joined(separator: "、"))〕" }
+        return [answer.isEmpty ? nil : answer, left, did, read].compactMap(\.self).joined(separator: "\n")
     }
 
     func transcript(_ lines: [AssistantRecords.Line]) -> String {

@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// 助手回的一段话是答用户的，还是要 himind 替它做事的单子（规格「说一句以后」）：单子是一个 JSON，写着做哪几样，或者写一份报告。
 /// 只认字，不管怎么做（AssistantHands）。
@@ -38,12 +39,16 @@ enum AssistantOrder: Equatable {
         case claims(Claims)
         case page(Page)
         case prompts(Prompts)
+        /// 问一类、一样怎么写；替他点一样；带他去哪一页、打开哪一样（Deeds）
+        case how(String)
+        case act(JSONValue)
+        case go(String, AssistantAPI.Going.How)
     }
 
     /// 一回最多几样
     static let most = 6
     /// 改东西的那几样，一回最多几样
-    static let edits = ["change", "category", "undo", "redo", "claim", "topic", "prompt"], mostEdits = 30
+    static let edits = ["change", "category", "undo", "redo", "claim", "topic", "prompt", "act"], mostEdits = 30
     /// 一份报告最多照几条写
     static let mostUsed = 20
 
@@ -122,7 +127,10 @@ enum AssistantOrder: Equatable {
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
         let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|claim)"\s*:)/
-        return text.prefixMatch(of: first)?.range.upperBound
+        if let found = text.prefixMatch(of: first) { return found.range.upperBound }
+        // 提示词也有 {"act":"Linux Terminal" 这样开头的：写着登记过的名字才是单子
+        let deed = text.prefixMatch(of: /(?:```[a-z]*\s*)?\{\s*"(?:act|how)"\s*:\s*"(?<name>[^"]+)"/)
+        return deed.map { Deeds.knows(String($0.output.name)) } == true ? text.firstIndex(of: "{") : nil
     }
 
     /// 从这里起的那个对象：后面又带了话的，从最后一个括号往前试
@@ -172,7 +180,26 @@ enum AssistantOrder: Equatable {
             guard let id = text("read") else { throw Unfit(why: "read 要写一个编号") }
             return .read(id, from: max(Int(one["from"].int ?? 0), 0))
         }
-        guard one["tree"] == .bool(true) else { throw Unfit(why: "每一样只能是 search、read、tree、list、categories、change、category、claim、topic、prompt、undo") }
+        if one["act"] != .null {
+            guard text("act") != nil else { throw Unfit(why: "act 要写做哪一样") }
+            return .act(one)
+        }
+        if one["how"] != .null {
+            guard let name = text("how") else { throw Unfit(why: "how 要写问哪一类") }
+            return .how(name)
+        }
+        if one["go"] != .null {
+            guard let place = text("go") else { throw Unfit(why: "go 要写编号，或者哪一页") }
+            let how: AssistantAPI.Going.How = switch text("in")?.lowercased() {
+            case "浏览器", "browser": .browser
+            case "访达", "finder": .finder
+            default: .here
+            }
+            return .go(place, how)
+        }
+        guard one["tree"] == .bool(true) else {
+            throw Unfit(why: "每一样只能是 search、read、tree、list、categories、change、category、claim、topic、prompt、undo、how、act、go")
+        }
         return .tree
     }
 }

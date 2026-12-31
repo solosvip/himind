@@ -53,7 +53,7 @@ extension Library {
     }
 
     /// 点名的几条：写编号，或者题目里的几个字（只对得上一条才算）。没有的、不给看的、对得上好几条的，missing 里各写一句
-    private func promptsNamed(_ names: [String], trashed: Bool) throws -> (ids: [Int64], missing: [String]) {
+    func promptsNamed(_ names: [String], trashed: Bool) throws -> (ids: [Int64], missing: [String]) {
         var ids: [Int64] = [], missing: [String] = []
         for name in names {
             var found: [(id: Int64, title: String)] = []

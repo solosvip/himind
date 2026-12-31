@@ -24,6 +24,8 @@ export interface ListPage {
   search: SearchQuery | null;
   scope: FeedScope;
   chooseFilter(next: Filter | undefined): void;
+  /** 还没到的那一页先定好筛选（助手带他去「小红书里标了星的」） */
+  narrow(page: string, next: Filter | undefined): void;
 }
 
 export function useListPage(page: Page, listed: boolean): ListPage {
@@ -53,12 +55,12 @@ export function useListPage(page: Page, listed: boolean): ListPage {
     }),
     [filter, category, author, trash, search, byName],
   );
-  const chooseFilter = (next: Filter | undefined) =>
+  const narrow = (at: string, next: Filter | undefined) =>
     setFilters((was) => {
       const now = new Map(was);
-      if (next) now.set(key, next);
-      else now.delete(key);
+      if (next) now.set(at, next);
+      else now.delete(at);
       return now;
     });
-  return { key, filter, category, author, trash, search, scope, chooseFilter };
+  return { key, filter, category, author, trash, search, scope, chooseFilter: (next) => narrow(key, next), narrow };
 }
