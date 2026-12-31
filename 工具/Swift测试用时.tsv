@@ -310,7 +310,7 @@ AgentTests.StudyFollowTests	6	1.72	1/7
 AgentTests.StudyVoiceTests	5	1.20	3/7
 AgentTests.ReaderRosterTests	4	0.24	1/7
 AgentTests.KnowledgeRowsTests	9	0.96	3/7
-AgentTests.TopTests	8	1.45	3/7
+AgentTests.TopTests	9	1.45	3/7
 AgentTests.AssistantReportTests	6	1.14	1/7
 AgentTests.ReportTextTests	11	0.10	7/7
 AgentTests.KnowledgeLooseTests	7	0.66	3/7

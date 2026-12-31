@@ -58,6 +58,30 @@ import Testing
         #expect(try await KnowledgeTreeTests.broken(run.library).isEmpty)
     }
 
+    @Test("页上有一句被指出说错了：只有两条也写，给它看那一句说错了；隔天又来一条，再写一回。只是后来变了的、别的页，照旧等够八条") func wrong() async throws {
+        let heard = Fact(says: "听人说滤纸不用先冲", section: "滤纸", label: "冲滤纸", short: "不用先冲")
+        let right = Fact(says: "滤纸不冲喝得出纸味，那句不对", section: "滤纸", label: "纸味", short: "不冲喝得出", old: heard.says, how: .wrong)
+        let run = try await Rows.start([heard, right, S.warm, S.hotter] + Self.more, [S.warm])
+        defer { run.agent.stop() }
+        try await Rows.keep(run, "102", [S.hotter])
+        try await Rows.keep(run, "103", [heard])
+        #expect(run.model.asked(.top).isEmpty, "改了一句、听来一句，都还不算说错")
+        try await Rows.keep(run, "104", [right])
+        let page = try await Rows.page(run), asked = run.model.asked(.top)
+        #expect(asked.count == 1 && page.claims.count == 2 && page.past?.contains { $0.state == .wrong && $0.text == heard.says } == true, "\(page.past ?? [])")
+        #expect(asked.first?.components(separatedBy: "<材料>\n").last?.contains(heard.says) == true, "\(asked.first ?? "没问")")
+        #expect(page.facets.contains { $0.line?.isEmpty == false } && page.trouble == nil)
+
+        try await Rows.keep(run, "105", [Self.more[0]])
+        #expect(run.model.asked(.top).count == 1, "同一天的不重写")
+        run.clock.advance(hours: 25)
+        await S.settle(run)
+        #expect(run.model.asked(.top).count == 2)
+        run.clock.advance(hours: 25)
+        await S.settle(run)
+        #expect(run.model.asked(.top).count == 2, "没有新的，不重写")
+    }
+
     @Test("「结论」引的那句换掉了，马上重写；没写成的，原来的字还在、标着等重写、写明没成，过一个钟头自己再来；一路撤到头，什么都不剩") func again() async throws {
         let run = try await Self.start()
         defer { run.agent.stop() }
