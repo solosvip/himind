@@ -2,11 +2,17 @@ import Foundation
 
 // 一页最上面的「结论」「常见误解」这几样什么时候写、拿什么写（知识库第 35 张）。正文是照表排的一行一件事，来了新的页上当场就有，不等这一步。
 // 开着「存进来就读」时才写。没有另存队伍，现查：够了条数还没写过的；写过以后，它引的一句变了的马上写，别的变了一天最多写一回。
+// 页上有一句被指出说错了的，不等够条数：听人说的、后来知道不对的，要写进「常见误解」，多半就在没几条的页上（第 17 张）。
 extension Library {
     /// 还能算数的一句（kb_claims 里叫 c）放在 t 这一页上的有几句
     private static let count = """
         (SELECT COUNT(*) FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL
           JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL AND c.state IN ('current', 'unsure') WHERE f.parent = t.id AND f.gone_at IS NULL)
+        """
+    /// t 这一页上有一句说错了的：来了新的才知道它不对，或者标着「有误」
+    private static let wrong = """
+        EXISTS (SELECT 1 FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+          WHERE f.parent = t.id AND f.gone_at IS NULL AND (c.state = 'wrong' OR COALESCE(json_extract(c.mine, '$.mark'), c.mark) = 'wrong'))
         """
     /// 几节里 AI 写的一段段正文；「结论」「常见误解」等着重写的
     private static let prose = "SELECT g.topic FROM kb_paragraphs g JOIN kb_nodes f ON f.id = g.facet WHERE \(KnowledgeTurn.prose)"
@@ -20,7 +26,7 @@ extension Library {
         WHERE t.kind = 'topic' AND t.gone_at IS NULL AND NOT \(SettleStuck.held("t.id", "t.updated_at", "?1")) AND (
           t.id IN (\(stale))
           OR (k.topic IS NULL OR (t.updated_at > k.at AND k.at <= ?2))
-            AND \(count) >= CASE WHEN k.topic IS NULL THEN ?3 WHEN k.verdict = 1 THEN 1 ELSE k.claims * \(TopQuestion.grown) END
+            AND \(count) >= CASE WHEN k.verdict = 1 OR \(wrong) THEN 1 WHEN k.topic IS NULL THEN ?3 ELSE k.claims * \(TopQuestion.grown) END
             AND t.id NOT IN (\(prose)))
         ORDER BY t.id IN (\(stale)) DESC, t.updated_at, t.id LIMIT 1
         """
