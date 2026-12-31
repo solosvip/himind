@@ -38,7 +38,7 @@ extension AssistantOrder.Step {
         switch self {
         case .search, .web, .read, .tree, .list, .categories, .how, .go: false
         case .act(let one): Deeds.named(one["act"].string ?? "").map { $0.weight != .look } ?? false
-        case .change, .category, .undo, .claims, .page, .prompts: true
+        case .change, .category, .undo, .claims, .page, .prompts, .back: true
         }
     }
 }

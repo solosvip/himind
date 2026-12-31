@@ -25,7 +25,8 @@ extension AssistantHands {
             let back = await deed.undoing(filled, door), row = try await library.addDeed(new, line: by.line), work = await DeedWork.run(calls, back: back, door)
             try await library.setDeed(row.id, work.state, back: work.back, problem: work.problem)
             guard let problem = work.problem else {
-                return ("做好了：\(row.title)。himind 回的：\(DeedDigest.text(work.reply, deed, has: nil, library.timeZone).prefix(Self.told))", did)
+                let undo = work.back.isEmpty ? "" : #"他要退回去的写 {"undo":"d\#(row.id)"}。"#
+                return ("做好了：\(row.title)。\(undo)himind 回的：\(DeedDigest.text(work.reply, deed, has: nil, library.timeZone).prefix(Self.told))", did)
             }
             return ("\(work.done > 0 ? "没有做完" : "没有做成")：\(row.title)。\(problem)", did)
         } catch let rejection as Rejection {
@@ -35,6 +36,23 @@ extension AssistantHands {
         } catch {
             AgentLog.write("助手：替他点「\(name)」的时候出错：\(error)")
             return ("没有做成：himind 出错了，详细信息已记录在后台日志中", did)
+        }
+    }
+
+    /// 他说「算了」「换回去」：和点那一行的「撤销」一样
+    func back(_ id: Int64, by: Library.EditBy?) async -> (String, Did) {
+        let did = Did(kind: .act, what: "撤销")
+        do {
+            guard let by, !by.only else { throw Rejection.badRequest("他标注了几处，只改那几处") }
+            guard let row = try await library.deed(id) else { throw Rejection.badRequest("没有 d\(id) 这一样") }
+            guard row.shown.undoable == true else { throw Rejection.badRequest("「\(row.title)」退不回去了。能反着再点一样的，就再点一样") }
+            let work = await DeedWork.run(row.back, door)
+            if let problem = work.problem { throw Rejection.badRequest(problem) }
+            try await library.setDeed(id, .undone)
+            return ("撤销了：\(row.title)，已经退回原来的样子", did)
+        } catch let rejection as Rejection { return ("没有撤成：\(rejection.message)", did) } catch {
+            AgentLog.write("助手：撤销 d\(id) 的时候出错：\(error)")
+            return ("没有撤成：himind 出错了，详细信息已记录在后台日志中", did)
         }
     }
 

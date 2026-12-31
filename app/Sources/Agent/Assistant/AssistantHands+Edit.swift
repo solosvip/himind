@@ -30,7 +30,7 @@ extension AssistantHands {
             case .claims(let one): return try await changed(by) { try await library.edit(one, by: $0) }
             case .page(let one): return try await changed(by) { try await library.edit(one, by: $0) }
             case .prompts(let one): return try await changed(by) { try await library.edit(one, by: $0) }
-            case .search, .web, .read, .tree, .how, .act, .go: return ("", .init(kind: .think))
+            case .search, .web, .read, .tree, .how, .act, .back, .go: return ("", .init(kind: .think))
             }
         } catch let rejection as Rejection { return ("没有改成：" + rejection.message, .init(kind: .change)) } catch {
             AgentLog.write("助手：照单子改的时候出错：\(error)")

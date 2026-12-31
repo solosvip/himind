@@ -44,6 +44,8 @@ enum AssistantOrder: Equatable {
         /// 问一类、一样怎么写；替他点一样；带他去哪一页、打开哪一样（Deeds）
         case how(String)
         case act(JSONValue)
+        /// 替他点过的一样退回去
+        case back(Int64)
         case go(String, AssistantAPI.Going.How)
     }
 
@@ -176,6 +178,7 @@ enum AssistantOrder: Equatable {
             guard AssistantOrder.text(one["act"]) != nil else { throw Unfit(why: "act 要写做哪一样") }
             return .act(one)
         }
+        if let id = AssistantOrder.text(one["undo"])?.wholeMatch(of: /d([0-9]+)/).flatMap({ Int64($0.output.1) }) { return .back(id) }
         // 改收藏也写 read（标成读过没有）：先认是不是要改东西
         if let step = try editing(one) { return step }
         func text(_ name: String) -> String? {

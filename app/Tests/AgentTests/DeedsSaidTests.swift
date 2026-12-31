@@ -82,12 +82,32 @@ import Testing
 
     @Test("看到的太长：先把长句子缩短，每一项都还在；做到哪一步写成中文；空的说空的") func shortens() throws {
         let deed = try #require(Deeds.named("拆解方向"))
-        let rows = (1...8).map { JSONValue.object(["name": .string("方向\($0)"), "note": .string(String(repeating: "说", count: 900))]) }
+        let rows = (1...8).map { JSONValue.object(["name": .string("方向\($0)"), "body": .string(String(repeating: "说", count: 900))]) }
         let text = DeedDigest.text(.object(["directions": .array(rows)]), deed, has: nil, .gmt)
         #expect(text.count <= DeedDigest.longest && (1...8).allSatisfy { text.contains("方向\($0)") }, "\(text.count)")
         #expect(text.contains("没有列全") && !text.contains("后面还有"))
         let state = DeedDigest.text(.object(["job": .object(["state": .string("waiting")])]), try #require(Deeds.named("整理到哪了")), has: nil, .gmt)
         #expect(state.contains("排着队") && !state.contains("waiting"))
+    }
+
+    @Test("他说「换回去」：写上编号就退回原样；退不回去的说清楚") func takesBack() async throws {
+        let model = Desk.Listener("甲"), desk = try await AssistantEditTests.desk(model)
+        defer { desk.agent.stop() }
+        func quality() async throws -> Int64? { try await desk.agent.get(SettingsAPI.settings).body["image_quality"].int }
+        let was = try #require(try await quality())
+        model.plays(#"{"do":[{"act":"改图片质量","image_quality":75}]}"#, "改成 75 了。")
+        let deed = try #require(try await desk.say("图片质量改成 75").deeds?.first)
+        #expect(try await quality() == 75 && was != 75)
+        #expect(model.asked.last?.last?.content.contains(#"{"undo":"d\#(deed.id)"}"#) == true)
+        model.plays(#"{"do":[{"undo":"d\#(deed.id)"}]}"#, "换回去了。")
+        let line = try await desk.say("算了换回去")
+        #expect(line.answer == "换回去了。" && line.deeds == nil)
+        #expect(model.asked.last?.first { $0.content.contains("退回去写 d\(deed.id)") } != nil, "没有会话的，编号写在前面说过的里")
+        #expect(try await quality() == was)
+        model.plays(#"{"do":[{"undo":"d\#(deed.id)"}]}"#, "退不了。")
+        try await desk.say("再退一次")
+        #expect(model.asked.last?.last?.content.contains("退不回去了") == true)
+        guard case .broken = AssistantOrder(#"{"do":[{"undo":"x41"}]}"#) else { return #expect(Bool(false), "编号写错了") }
     }
 
     @Test("排分类：排到谁前面、谁后面；本来就是的不动") func orders() async throws {
