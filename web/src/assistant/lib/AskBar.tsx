@@ -20,7 +20,7 @@ import {
 import { BarChips } from './BarChips';
 import { BarEnd } from './BarEnd';
 import { BarUpper, OTHER, sayKey } from './BarUpper';
-import { hintsFor } from './hints';
+import { hintsFor, type Where } from './hints';
 import { moved } from './moved';
 import { placeOf, wideOf, type PlaceInput, type Sizes } from './place';
 import { cycle, hintsOf, nothing, rowsOf, stepTo, suggestionKey, type Row } from './rows';
@@ -55,8 +55,8 @@ export interface AskBarProps extends TalkAround {
   showing: AssistantPlace;
   /** 正看着的那一批改动里写好的几处标注，跟下一句一起交过去 */
   notes: readonly AssistantNote[];
-  /** 停在「尚未归类」那一页：能叫它整批归 */
-  unsorted: boolean;
+  /** 停在能整批做的那两页 */
+  where: Where;
   onGo(go: BarGo): void;
   /** 没选模型：当场问用哪个，选好了再说一回 */
   onChoose(at: HTMLElement, again: () => void): void;
@@ -85,7 +85,7 @@ const sizesNow = (): Sizes => ({
   margin: tokenPx('--sp-24'), edge: tokenPx('--sp-12'), top: tokenPx('--tb-band'), snap: SNAP,
 });
 
-export function AskBar({ shell, data, names, fallbackSource, showing, notes, unsorted, spot, here: open, onOpen, onGo, onChoose, ...around }: AskBarProps) {
+export function AskBar({ shell, data, names, fallbackSource, showing, notes, where, spot, here: open, onOpen, onGo, onChoose, ...around }: AskBarProps) {
   const { lane, window: win, lift, away: hidden } = around;
   const { on, text, query, picking, talk, quote, seek, turn } = useBar(), { lines, past, fresh, sending, talks } = useTalk(shell, { spot, here: open, onOpen });
   const big = on || talk, line = running({ lines }), busy = sending || line !== null;
@@ -103,7 +103,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, notes, uns
   const { shown, found, latest } = useFound({ shell, query, q, data, fallbackSource, on: on && !only && !saying });
   const hints = only || saying ? [] : hintsOf(list), rows = only || saying ? [] : rowsOf(shown, query, words);
   const idle = big && !busy && !noted && !q && !only && !narrowedTo(query) && (quote !== null || !talk || !lines.length);
-  const says = idle ? hintsFor(placed(showing, quote), unsorted) : [];
+  const says = idle ? hintsFor(placed(showing, quote), where) : [];
 
   // 停在哪一样上：挑条件时是第几个（一直停着一个），平时记着是哪一样，后到的排到它前面也不把它挤走
   const typed = JSON.stringify([text, picking, query]);

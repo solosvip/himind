@@ -14,6 +14,8 @@ test('题目写凭什么改的：说了为什么的写它，没说的看有没�
   expect(cardTitle(row('worded'))).toBe('已按你的说法修改');
   expect(cardTitle(row('worded', { state: 'undone', why: '原文说的是第二遍' }))).toBe('已撤销，恢复为原来的写法');
   expect(cardTitle(row('marked', { state: 'undone' }))).toBe('已撤销');
+  expect(cardTitle(row('worded', { state: 'asked' })), '每日检查列的，还没改（防：没点就写「已按原文修改」）').toBe('和原文不一致');
+  expect(cardTitle(row('removed', { state: 'declined' }))).toBe('原文没有提到');
 });
 
 test('不是改字的几种：写着动了什么、原来是什么样（防：拿掉一句，小卡写成「新建的主题」）', () => {

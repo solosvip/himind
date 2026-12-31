@@ -2,6 +2,9 @@
 import type { EditKnown, EditRow, EditPrompt } from '../../bridge';
 import { MARK_WORDS } from '../../topic-page';
 
+/** 每日检查列的，还没改：等用户点，或者用户点了不改 */
+export const isWaiting = ({ state }: Pick<EditRow, 'state'>) => state === 'asked' || state === 'declined';
+
 /** 标记的中文名；认不出的不写 */
 export const markName = (mark: string | null) => (mark && mark in MARK_WORDS ? MARK_WORDS[mark as keyof typeof MARK_WORDS] : '');
 
@@ -39,6 +42,7 @@ export function promptText({ kind, on, text, was }: EditRow, { title }: EditProm
 
 /** 小卡的题目：为什么改的；没说为什么的写照什么改的、动了什么 */
 export function cardTitle({ kind, state, why, quote, known }: EditRow): string {
+  if (isWaiting({ state })) return why?.replace(/。$/, '') ?? (kind === 'removed' ? '原文没有提到' : '和原文不一致');
   if (state === 'undone') return kind === 'worded' ? '已撤销，恢复为原来的写法' : '已撤销';
   if (why) return why.replace(/。$/, '');
   if (kind === 'worded') return quote ? '已按原文修改' : '已按你的说法修改';

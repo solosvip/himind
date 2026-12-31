@@ -12,7 +12,7 @@ export interface WirePlace {
 export interface WireRow {
   id: number;
   kind: 'filed' | 'starred' | 'read' | 'trashed' | 'reason' | 'made' | 'renamed' | 'noted' | 'moved' | 'merged' | 'removed' | 'worded' | 'marked';
-  state: 'done' | 'undone' | 'unsure';
+  state: 'done' | 'undone' | 'unsure' | 'asked' | 'declined';
   item?: number;
   place?: WirePlace;
   from: WirePlace[];
@@ -32,7 +32,7 @@ export interface WireRow {
 
 export interface WireBatch {
   id: number;
-  kind: 'sort' | 'change';
+  kind: 'sort' | 'change' | 'check';
   title: string;
   state: 'running' | 'done' | 'stopped' | 'failed';
   problem?: string;
@@ -41,6 +41,8 @@ export interface WireBatch {
   seen: number;
   unsorted: number;
   counts: { category: number; count: number }[];
+  /** 每日检查的：看了什么（fakeCheck.ts） */
+  looked?: { items: number; prompts: number; claims: number; more: boolean };
   rows: WireRow[];
 }
 

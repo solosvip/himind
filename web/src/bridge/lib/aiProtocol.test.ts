@@ -21,6 +21,8 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
     ],
     uses: { translate: 'm1a2b3c4d', tidyTranscript: 'codex', quickDecide: 'm9c8d7e6f' },
     toAgree: ['m1a2b3c4d', 'claude'],
+    // 助手第 09 张：选给每日检查的另外问一回
+    toAgreeChecks: ['m1a2b3c4d'],
     // 第 07 张：模型跟着功能走，校对分给了 Codex（找不到了），选的模型照样记着
     toolModels: { tidyTranscript: 'gpt-5.5' },
     // 第 12 张：翻译选了思考深度

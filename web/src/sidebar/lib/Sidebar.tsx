@@ -5,6 +5,7 @@
 // 知识库自己的知识树、最近更新、待归类和主干（KnowledgeScope）；⌘1 是它。底部正在进行的任务由外壳放进来（tasks）。
 // 提示词（提示词第 02 张）：知识库下面一行，进去以后下面那一栏是四类和各组（PromptScope）；⌘2 是它。
 // 助手（助手第 06 张）：再下面一行，进去是写过的报告（ReportScope）；⌘3 是它，来源接着往后数。
+// 每日检查有几处等着点的，「助手」后面写着几处，点了先去看那张单子（助手第 09 张）。
 // 底部是设置（第 21 张）：齿轮，点了到设置（⌘, 也是）。设置是专门的一页（2026-11-18 用户定）：进了设置，整个侧栏换成设置自己的——
 // 顶上一行「‹ 返回」（回到进设置之前那一页，⌘[、Esc 也是），下面是搜索设置和分好组的各页（SettingsNav）；来源、底部的齿轮都不出现。
 // 侧栏是最上一层：从这里切过去不出「‹」返回按钮。点正在看的来源，回到它的全部；已经在它的全部了，什么都不变。
@@ -14,9 +15,11 @@ import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import type { Authors } from '../../authors';
 import type { Categories } from '../../categories';
 import {
-  ASSISTANT, assistantPage, categoryOf, inAssistant, inKb, inPrompts, inSettings, kbPage, navGo, navLeaveSettings, PROMPTS, promptsPage, sourcePage, type Page,
+  ASSISTANT, assistantPage, categoryOf, checkPage, inAssistant, inKb, inPrompts, inSettings, kbPage, navGo, navLeaveSettings,
+  PROMPTS, promptsPage, sourcePage, type Page,
 } from '../../nav';
 import { NavRow, RowButton } from '../../parts';
+import { useCheck } from '../../edits';
 import { InboxButton } from '../../inbox';
 import { settingsHome, SettingsNav, tabByName } from '../../settings';
 import { useKeyText } from '../../shortcuts';
@@ -83,7 +86,8 @@ export function Sidebar(props: SidebarProps) {
   // 知识库底下自成一行的（GitHub），和放进格子里的
   const [rows, tiles] = [shown.filter((s) => s.row), shown.filter((s) => !s.row)];
   // ⌘1–9 从上到下：知识库、提示词、助手，再往下是来源
-  const apart = [kbPage(), promptsPage(), assistantPage()], firstSlot = apart.length + 1;
+  const waiting = useCheck(shell)?.left ?? 0, assistant = waiting ? checkPage() : assistantPage();
+  const apart = [kbPage(), promptsPage(), assistant], firstSlot = apart.length + 1;
   useSlotKeys([...apart.map((to) => () => navGo(to, { root: true })), ...[...rows, ...tiles].map((s) => () => open(s.id))]);
   const source = !inside && shown.some((s) => s.id === page.source) ? sourceById(page.source) : undefined;
   const top = (
@@ -110,8 +114,8 @@ export function Sidebar(props: SidebarProps) {
           onClick={() => navGo(kbPage(), { root: true })} />
         <NavRow icon="prompt" label={PROMPTS} tone="accent" data-prompts="" selected={inPrompts(page) ? 'quiet' : false}
           onClick={() => navGo(promptsPage(), { root: true })} />
-        <NavRow icon="reply" label={ASSISTANT} tone="accent" data-assistant="" selected={inAssistant(page) ? 'quiet' : false}
-          onClick={() => navGo(assistantPage(), { root: true })} />
+        <NavRow icon="reply" label={ASSISTANT} tone="accent" data-assistant="" selected={inAssistant(page) ? 'quiet' : false} count={waiting}
+          onClick={() => navGo(assistant, { root: true })} />
         {rows.map((s, k) => (
           <NavRow
             key={s.id}

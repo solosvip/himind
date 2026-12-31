@@ -6,6 +6,7 @@ import { DETAIL_PATH } from './detailProtocol';
 import { INTROS_PATHS } from './introsProtocol';
 import { PROMPTS_PATHS, TRANSLATE_PROMPT_PATH } from './promptsProtocol';
 import { errorText, ITEMS_PATH } from './protocol';
+import { CHECK_PATHS } from './checkProtocol';
 import { EDIT_PATHS } from './editProtocol';
 import { REPORT_PATHS } from './reportProtocol';
 import { REWORK_PATHS } from './reworkProtocol';
@@ -21,6 +22,7 @@ const UNSET: readonly [paths: readonly string[], message: string][] = [
   [COVERS_PATHS, '未选择图片生成模型'],
   [PROMPTS_PATHS, '未选择整理提示词的模型'],
   [ASSISTANT_PATHS, '未选择助手使用的模型'],
+  [CHECK_PATHS, '未选择每日检查使用的模型'],
 ];
 /** 404 是「这一样没有了」，不是出错 */
 const GONE: readonly string[] = [ITEMS_PATH, DETAIL_PATH, ...PROMPTS_PATHS, ...REPORT_PATHS, ...EDIT_PATHS];

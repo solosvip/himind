@@ -28,7 +28,7 @@ const ai = (over: Partial<AIModels>): AIModels => ({
   local: [claude, agy],
   searching: false,
   looked: [],
-  toAgree: [],
+  toAgree: [], toAgreeChecks: [],
   ...over,
 });
 const labels = (over: Partial<AIModels>) => effortPick(ai(over), 'translate')?.options.map((one) => one.label);

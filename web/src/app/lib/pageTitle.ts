@@ -3,8 +3,8 @@
 // 搜索结果页把条件都写出来：搜索「词」 · 分类 · 作者 · 本周收藏的（第 18 张，「‹ 返回 …」也照它写）；全部来源一起搜的最后写「全部来源」（侧栏哪个来源都不亮，搜索第 08 张）。
 // 助手写的一份报告是它的题目，列在一起的那一页叫「写过的报告」，改过的一批是那一批的名字；知识库的几页写分类、条目类型的名字；在知识库里找到的那一页和搜索结果页一个写法。
 import {
-  ARCHIVE, authorOf, categoryOf, editOf, INBOX, inArchive, inAssistant, inDirectory, inInbox, inKb, inPrompts, inTrash, inUnsorted, ORIGINAL, PROMPTS, reportOf,
-  searchText, UNSORTED, type Page,
+  ARCHIVE, authorOf, categoryOf, CHECK, editOf, INBOX, inArchive, inAssistant, inCheck, inDirectory, inInbox, inKb, inPrompts, inTrash,
+  inUnsorted, ORIGINAL, PROMPTS, reportOf, searchText, UNSORTED, type Page,
 } from '../../nav';
 import { NO_QUERY, readQuery, searchTitle } from '../../search';
 import { ALL_SOURCES, allTitle, directoryTitle, sourceById } from '../../sources';
@@ -31,6 +31,7 @@ export function pageTitle(page: Page, names: TitleNames = NO_NAMES): string {
   if (inKb(page)) return (part !== undefined && names.kb?.(part)) || unnamed;
   if (inPrompts(page)) return PROMPTS;
   const report = reportOf(page), edit = editOf(page);
+  if (inCheck(page)) return CHECK;
   if (edit !== null) return names.edit?.(edit) ?? '改动';
   if (inAssistant(page)) return report === null ? '写过的报告' : (names.report?.(report) ?? '报告');
   if (inInbox(page)) return INBOX;

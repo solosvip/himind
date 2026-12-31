@@ -98,14 +98,19 @@ export const PROMPTS = '提示词';
 export const inPrompts = (page: Page) => page.source === PROMPTS;
 export const promptsPage = (): Page => ({ source: PROMPTS, path: [] });
 
-/** 助手也自己算一页：{ source: ASSISTANT, path: [] } 是写过的报告，[REPORT, 编号] 是其中一份，[EDIT, 编号] 是改过的一批 */
+/** 助手也自己算一页：{ source: ASSISTANT, path: [] } 是写过的报告，[REPORT, 编号] 是其中一份，[EDIT, 编号] 是改过的一批，[CHECK] 是每日检查 */
 export const ASSISTANT = '助手';
 const REPORT = '报告', EDIT = '改动';
+/** 每天把新存的看一遍，像是不对的列成的那张单子 */
+export const CHECK = '每日检查';
 
 export const inAssistant = (page: Page) => page.source === ASSISTANT;
 export const assistantPage = (): Page => ({ source: ASSISTANT, path: [] });
 export const reportPage = (id: number): Page => ({ source: ASSISTANT, path: [REPORT, String(id)] });
 export const editPage = (id: number): Page => ({ source: ASSISTANT, path: [EDIT, String(id)] });
+
+export const checkPage = (): Page => ({ source: ASSISTANT, path: [CHECK] });
+export const inCheck = (page: Page) => inAssistant(page) && page.path[0] === CHECK;
 
 const partOf = (page: Page, kind: string): number | null => {
   if (!inAssistant(page) || page.path[0] !== kind) return null;

@@ -59,6 +59,7 @@ import { projectHomeApi, type ProjectHomeApi } from './projectHomeProtocol';
 import { projectTagsApi, type ProjectTagsApi } from './projectTagsProtocol';
 import { assistantApi, type AssistantApi } from './assistantProtocol';
 import { reportsApi, type ReportsApi } from './reportProtocol';
+import { checkApi, type CheckApi } from './checkProtocol';
 import { editsApi, type EditsApi } from './editProtocol';
 import { promptsApi, type PromptsApi } from './promptsProtocol';
 import { readReply as read } from './readReply';
@@ -256,6 +257,7 @@ export interface WindowShell extends Shell, KnowledgeShell {
   /** 助手写的报告（助手第 06 张） */
   reports: ReportsApi;
   edits: EditsApi;
+  check: CheckApi;
   backup: BackupApi;
   oldTweets: ImportApi;
   /** 补下载、删掉已下载的（媒体下载第 02 张） */
@@ -479,7 +481,7 @@ export function createShell(transport: Transport): WindowShell {
     settings, ai, chatgpt, phone, stars, higithub, intros, rework, projectHome, projectTags, covers, prompts, backup, oldTweets, backfill, mediaFiles,
     exports, setup, start, stats, autoTranslate: autoTranslateApi({ get, send }), assistant: assistantApi({ get, send }),
     reports: reportsApi({ get, send, ask, read }),
-    edits: editsApi({ get, send }),
+    edits: editsApi({ get, send }), check: checkApi({ get, send }),
     ...knowledge,
   };
 }

@@ -54,7 +54,7 @@ check "写过的几份，新的在前：题目、开头那段答、哪天用了�
   return rows.length === 3 && words[0].includes('把录音交给 AI 整理') && words[0].includes('先看录音拿来做什么') && /用了 9 条/.test(words[0])
     && words[2].includes('写到一半停下了') && !words.join().includes('[[') || JSON.stringify(words); })()"
 check "侧栏「助手」亮着，下面写着一共几份、列着这几份（防：找不到以前写的）" "$S.\$('.sb-nav [data-assistant]').hasAttribute('aria-current') \
-  && $S.\$('.sb-scope [data-scope=\"\"]').textContent === '写过的报告3' && $R.recent().length === 3"
+  && $S.\$('.sb-scope [data-scope=\"\"]:not([data-check-row])').textContent === '写过的报告3' && $R.recent().length === 3"
 ab eval "$S.slotKey(4)" >/dev/null
 expect "（⌘4 到 GitHub）" "$S.title() === '全部项目'"
 ab eval "$S.slotKey(3)" >/dev/null

@@ -424,7 +424,7 @@ export function App({ shell }: { shell: WindowShell }) {
         >
           <PaneBody {...{ shell, nav, at, settings, online, inbox, authors, source, openTab, resizing }} reach={browse.reach} width={laneWidth}
             onPeek={peek.hold} items={SOURCES.find((one) => collected.has(one.id))?.id ?? sourceId}
-            paper={paper && <PaperPage {...{ paper, side, beside }} opened={opened?.id ?? null} categories={shelves} actions={rowActions}
+            paper={paper && <PaperPage {...{ shell, openTab, paper, side, beside }} opened={opened?.id ?? null} categories={shelves} actions={rowActions}
               width={laneWidth} place={here} onMenu={(item, at, ring) => showMenu([item], at, ring)} />}>
             <ListBody
               {...{ shell, items, source, categories, browse, picking, showMenu, authors, findNote, profile, onViewing, openTab, list, inbox }}

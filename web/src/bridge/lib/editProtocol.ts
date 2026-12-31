@@ -12,8 +12,8 @@ export const EDIT_REDO_PATH = '/v1/assistant/edit/redo';
 export const EDIT_PICK_PATH = '/v1/assistant/edit/pick';
 export const EDIT_PATHS = [EDITS_PATH, EDIT_PATH, EDIT_UNDO_PATH, EDIT_REDO_PATH, EDIT_PICK_PATH];
 
-/** sort 是把一片收藏归一遍类；change 是点名改的 */
-const KINDS = ['sort', 'change'] as const;
+/** sort 是把一片收藏归一遍类；change 是点名改的；check 是每日检查列的（checkProtocol.ts） */
+const KINDS = ['sort', 'change', 'check'] as const;
 /** running 正在做；stopped 用户停下的，或者做到一半 himind 关了；failed 中途没问通。后两样已经改了的照样算数 */
 const STATES = ['running', 'done', 'stopped', 'failed'] as const;
 export type EditState = (typeof STATES)[number];
@@ -66,8 +66,8 @@ export interface EditQuote {
  * 知识库的（known）、提示词的（prompt）也用这几种，原来的在 was、现在的在 text：worded 改了一句或几个字，marked 改标记，noted 改简介
  */
 const ROWS = ['filed', 'starred', 'read', 'trashed', 'reason', 'made', 'renamed', 'noted', 'moved', 'merged', 'removed', 'worded', 'marked'] as const;
-/** unsure 拿不准，没动，等用户点放哪 */
-const ROW_STATES = ['done', 'undone', 'unsure'] as const;
+/** unsure 拿不准，没动，等用户点放哪。每日检查列的：asked 还没改，等用户点；declined 用户点了不改 */
+const ROW_STATES = ['done', 'undone', 'unsure', 'asked', 'declined'] as const;
 
 export interface EditRow {
   id: number;
@@ -109,7 +109,17 @@ export interface EditBatch {
   /** 归类的：开始的时候里面有几条没分类；每一类直接放着几条，没写的是 0 */
   unsorted: number;
   counts: ReadonlyMap<number, number>;
+  /** 每日检查的：这一回看了什么 */
+  looked: EditLooked | null;
   rows: EditRow[];
+}
+
+/** 看了几条新收藏、几条新提示词、知识库里新写的几句；more 是一回看不完，剩下的下回接着 */
+export interface EditLooked {
+  items: number;
+  prompts: number;
+  claims: number;
+  more: boolean;
 }
 
 /** kept 是没动的几处：后来又被改过，或者那一类没有了 */
@@ -164,11 +174,14 @@ export function parseEditSummary(raw: unknown): EditSummary | null {
 export function parseBatch(raw: unknown): EditBatch | null {
   const head = parseHead(raw);
   if (!head) return null;
-  const { problem, total, seen, unsorted, counts, rows } = raw as Record<string, unknown>;
+  const { problem, total, seen, unsorted, counts, looked, rows } = raw as Record<string, unknown>;
   const had = every(counts, (one) => (isFields(one) && isInteger(one.category) && isInteger(one.count) ? ([one.category, one.count] as const) : null));
   const all = every(rows, parseRow);
   if (!had || !all) return null;
-  return { ...head, problem: words(problem), total: count(total), seen: count(seen), unsorted: count(unsorted), counts: new Map(had), rows: all };
+  return {
+    ...{ ...head, problem: words(problem), total: count(total), seen: count(seen), unsorted: count(unsorted), counts: new Map(had), rows: all },
+    looked: isFields(looked) ? { items: count(looked.items), prompts: count(looked.prompts), claims: count(looked.claims), more: looked.more === true } : null,
+  };
 }
 
 const parsePlace = (raw: unknown): EditPlace | null =>

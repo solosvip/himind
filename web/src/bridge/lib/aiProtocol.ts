@@ -22,7 +22,7 @@ export const AI_PATHS: readonly string[] = [
 
 /** 用得到模型的功能 */
 export const AI_FEATURES = [
-  'assistant', 'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'promptGather', 'projectIntro', 'projectCover',
+  'assistant', 'dailyCheck', 'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'promptGather', 'projectIntro', 'projectCover',
 ] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
 
@@ -111,6 +111,8 @@ export interface AIModels {
   looked: string[];
   /** 选给快速决策以前还要用户点一回同意的那几个的编号：新收藏的文字会发给它，发给的这一家还没同意过 */
   toAgree: string[];
+  /** 选给每日检查以前要同意的：知识库里的句子也会发过去，另外问（助手第 09 张） */
+  toAgreeChecks: string[];
 }
 
 /** 给功能选用哪个时另选的几样 */
@@ -119,7 +121,7 @@ export interface AIUseOptions {
   toolModel?: string;
   /** 思考深度；不写是用默认 */
   effort?: AIEffort;
-  /** 选给快速决策、编号在 toAgree 里的，用户点了同意才写，不写后台不收 */
+  /** 选给快速决策、每日检查，编号在 toAgree、toAgreeChecks 里的，用户点了同意才写，不写后台不收 */
   agree?: boolean;
 }
 
@@ -186,7 +188,8 @@ export function parseChoices(raw: unknown): AIModelChoice[] | null {
 export function parseAIModels(body: unknown): AIModels | null {
   if (!isFields(body) || !Array.isArray(body.models) || !isFields(body.uses)) return null;
   if (!Array.isArray(body.local) || typeof body.searching !== 'boolean' || !Array.isArray(body.looked) || !body.looked.every(isText)) return null;
-  if (!Array.isArray(body.to_agree) || !body.to_agree.every(isText)) return null;
+  const [toAgree, toAgreeChecks] = [body.to_agree, body.to_agree_checks].map((one) => (Array.isArray(one) && one.every(isText) ? one : null));
+  if (!toAgree || !toAgreeChecks) return null;
   const local: AILocalTool[] = [];
   for (const raw of body.local) {
     const state = isFields(raw) ? AI_LOCAL_STATES.find((one) => one === raw.state) : undefined;
@@ -217,7 +220,7 @@ export function parseAIModels(body: unknown): AIModels | null {
   if (!toolModels) return null;
   const efforts = parseEfforts(body.efforts, uses);
   if (!efforts) return null;
-  return { models, uses, toolModels, efforts, local, searching: body.searching, looked: body.looked, toAgree: body.to_agree };
+  return { models, uses, toolModels, efforts, local, searching: body.searching, looked: body.looked, toAgree, toAgreeChecks };
 }
 
 function parseDrawing(raw: unknown): AIDrawing | null {

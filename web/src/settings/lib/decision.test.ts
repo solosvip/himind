@@ -1,7 +1,7 @@
 // 决策模型的添加窗口和同意那一句（快速决策和技能第 10 张）
 import { describe, expect, it } from 'vitest';
 import type { AIModels } from '../../bridge';
-import { agreement, fillFor, formatOf, reasonAgreement, SERVICE_OPTIONS, serviceOf, urlHint } from './decision';
+import { agreement, checkAgreement, fillFor, formatOf, reasonAgreement, SERVICE_OPTIONS, serviceOf, urlHint } from './decision';
 import { featureOptions } from './localTools';
 
 const ai: AIModels = {
@@ -15,7 +15,7 @@ const ai: AIModels = {
   local: [{ id: 'claude', name: 'Claude Code', state: 'ready', note: '', version: null, path: '/x', models: [] }],
   searching: false,
   looked: [],
-  toAgree: ['m1', 'm2', 'claude', 'chatgpt'],
+  toAgree: ['m1', 'm2', 'claude', 'chatgpt'], toAgreeChecks: [],
 };
 const values = SERVICE_OPTIONS.flatMap((one) => ('value' in one ? [one.value] : []));
 
@@ -53,6 +53,14 @@ describe('决策模型', () => {
     expect(said.title).toBe('允许将收藏发送给「OpenRouter」？');
     expect(said.detail).toContain('点「存到知识库」时，用这条收藏的开头（最多 4000 字）');
     expect(reasonAgreement(ai, 'm1').facts!.at(-1)).toEqual(['不发送', '图片、视频']);
+  });
+
+  it('每日检查另有一份：多发知识库里的句子，写得出来（防：照自动归类那句同意的，多发了没说）', () => {
+    const said = checkAgreement(ai, 'm1');
+    expect(said.title).toBe('允许将新存的内容发送给「OpenRouter」？');
+    expect(said.facts![0]![1]).toContain('知识库新写的句子和对应的原文片段');
+    expect(said.detail).toContain('选择后先检查最近 24 小时新增的内容');
+    expect(said.detail).toContain('没有新增时不发送');
   });
 
   it('那句里写着也会识别提示词（防：拿去多做一件事，同意时没说）', () => {

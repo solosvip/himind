@@ -18,7 +18,8 @@ const row = (id: number, item: number, change: Partial<EditRow> = {}): EditRow =
   ...{ known: null, prompt: null, quote: null, mine: false, why: null, note: null, ...change },
 });
 const batch = (rows: EditRow[], change: Partial<EditBatch> = {}): EditBatch => ({
-  id: 3, kind: 'sort', title: '整理尚未归类的', state: 'done', problem: null, beganAt: new Date(0), total: 9, seen: 9, unsorted: 9, counts: new Map(), rows, ...change,
+  id: 3, kind: 'sort', title: '整理尚未归类的', state: 'done', problem: null, beganAt: new Date(0), total: 9, seen: 9, unsorted: 9,
+  counts: new Map(), looked: null, rows, ...change,
 });
 
 function desk(first: EditBatch | null) {
@@ -30,7 +31,7 @@ function desk(first: EditBatch | null) {
     store.now = { ...store.now!, rows: store.now!.rows.map((one) => (hit(one) ? { ...one, state } : one)) };
     return { ok: true, value: { batch: store.now, kept: store.kept } };
   };
-  const feed = createEditFeed({
+  const shell = {
     subscribe: (listener: (event: ShellEvent) => void) => { listeners.add(listener); return () => void listeners.delete(listener); },
     lookup: async (ids: readonly number[]) => {
       store.looked.push([...ids]);
@@ -41,7 +42,7 @@ function desk(first: EditBatch | null) {
       undo: (_: number, rows?: readonly number[]) => turn('undone', rows),
       redo: (_: number, rows?: readonly number[]) => turn('done', rows),
     },
-  } as unknown as Parameters<typeof createEditFeed>[0], 3);
+  } as unknown as Parameters<typeof createEditFeed>[0], feed = createEditFeed(shell, 3);
   const settle = async () => { for (let at = 0; at < 50; at++) await Promise.resolve(); };
   const push = async (event: ShellEvent) => { listeners.forEach((tell) => tell(event)); await settle(); };
   return { store, feed, push, settle };

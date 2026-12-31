@@ -4,9 +4,9 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AskBar, foldOpen, type BarGo } from '../../assistant';
 import type { AssistantPlace, AssistantRef, WindowShell } from '../../bridge';
-import { leaveWalked, useNotes, useWalked, walkTo } from '../../edits';
+import { leaveWalked, useCheck, useNotes, useWalked, walkTo } from '../../edits';
 import { goFind } from '../../knowledge-find';
-import { editOf, inPrompts, inUnsorted, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
+import { editOf, inCheck, inPrompts, inUnsorted, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
 import { tokenPx } from '../../parts';
 import { promptView } from '../../prompts';
 import { resultSource, writeQuery, type Conditions, type PickData, type PickNames } from '../../search';
@@ -47,7 +47,8 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   const view = promptView(shell), openPrompt = useSyncExternalStore(view.subscribe, () => view.get().open);
   const prompt = inPrompts(page) ? openPrompt : null, [kind, id] = page.path, spot = `${pageKey(page)}|${detail ?? ''}|${prompt ?? ''}`;
   const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1;
-  const report = reportOf(page), edit = editOf(page), onTopic = kind === 'topic' ? id : undefined, picks = usePicked(onTopic);
+  const sheet = useCheck(shell, inCheck(page)), edit = inCheck(page) ? (sheet?.batch ?? null) : editOf(page);
+  const report = reportOf(page), onTopic = kind === 'topic' ? id : undefined, picks = usePicked(onTopic);
   // 走来看的那一处改动也能标注：写在主题页上的，说话时一起交过去
   const walked = useWalked(), walk = walked?.topic === onTopic ? walked : null, notes = useNotes(edit ?? walk?.batch ?? null);
   useEffect(() => leaveWalked(onTopic), [page]);
@@ -96,7 +97,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   return (
     <AskBar
       {...{ shell, data, names, fallbackSource, showing, notes, spot, here }}
-      unsorted={inUnsorted(page)}
+      where={inUnsorted(page) ? 'unsorted' : inCheck(page) && sheet?.left ? 'check' : null}
       lane={{ left: width - stage, width: whole ? width : (layout.list ?? stage) }}
       window={{ width, height: window.innerHeight }}
       lift={whole ? tokenPx('--h-foot') : 0}

@@ -8,7 +8,10 @@ export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList,
 export type { Field, Media as KnowledgeMedia, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';
 export type { AssistantApi, AssistantClosed, AssistantDoing, AssistantLine, AssistantNote, AssistantPlace } from './lib/assistantProtocol';
 export type { AssistantRef } from './lib/assistantRead';
-export type { EditBatch, EditDone, EditKnown, EditPlace, EditPrompt, EditQuote, EditRow, EditsApi, EditSpot, EditState, EditSummary } from './lib/editProtocol';
+export type { CheckApi, CheckSheet } from './lib/checkProtocol';
+export type {
+  EditBatch, EditDone, EditKnown, EditLooked, EditPlace, EditPrompt, EditQuote, EditRow, EditsApi, EditSpot, EditState, EditSummary,
+} from './lib/editProtocol';
 export type { Report, ReportBlock, ReportFigure, ReportPoint, ReportsApi, ReportSource, ReportState, ReportSummary } from './lib/reportProtocol';
 export type { FindAsk, FoundClaim, FoundEntry, FoundTopic, KnowledgeFound } from './lib/knowledge/find';
 export type { ExtractApi } from './lib/knowledge/extractApi';

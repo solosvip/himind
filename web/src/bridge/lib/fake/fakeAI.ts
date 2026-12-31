@@ -49,6 +49,8 @@ export interface FakeAIControls {
   efforts: Partial<Record<AIFeature, AIEffort>>;
   /** 同意过发给谁（域名，或者本机 AI 工具、ChatGPT 的编号） */
   agreed: string[];
+  /** 每日检查另记一份：发的比自动归类多 */
+  agreedChecks: string[];
   /** 加、改、删、分配时后台回这句错（null 是照常） */
   reject: string | null;
   /** 收到的正文（路和正文） */
@@ -77,8 +79,8 @@ const isURL = (url: string) => {
 };
 const isLocal = (url: string) => /\/\/(127\.0\.0\.1|localhost)([:/]|$)/.test(url);
 
-/** onPrompts：换了提示词那一页要写明的模型（整理提示词、自动归类），和后台一样说一声 */
-export function fakeAI(onPrompts: () => void): {
+/** onUse：换了别的页上要写明的模型（整理提示词、自动归类、每日检查），和后台一样说一声 */
+export function fakeAI(onUse: (feature: AIFeature) => void): {
   controls: FakeAIControls;
   /** 这里回的几条路：AI 模型的，加上 ChatGPT 订阅的 */
   paths: readonly string[];
@@ -98,10 +100,11 @@ export function fakeAI(onPrompts: () => void): {
       { id: 'm00000003', name: 'Freetoken 免费', url: 'http://127.0.0.1:8317/v1', model: 'auto' },
     ],
     keys: { m00000001: 'sk-or-fake-1', m00000002: 'sk-ant-fake-2' },
-    uses: { translate: onChatGPT ? CHATGPT_ID : 'm00000001' },
+    uses: { translate: onChatGPT ? CHATGPT_ID : 'm00000001', ...(new URLSearchParams(location.search).has('check') && { dailyCheck: 'm00000002' }) },
     toolModels: onChatGPT ? { translate: 'gpt-5.5-mini' } : {},
     efforts: {},
     agreed: [],
+    agreedChecks: [],
     reject: null,
     asked: [],
     drawing: { width: 1536, height: 768, problem: null },
@@ -116,10 +119,10 @@ export function fakeAI(onPrompts: () => void): {
   };
   let next = 4;
   /** 选给快速决策以前还要同意的（和后台一样：开在这台电脑上的不用） */
-  const needsAgreement = (id: string) => {
+  const needsAgreement = (id: string, agreed = controls.agreed) => {
     const model = controls.models.find((one) => one.id === id);
     const to = !model ? id : isLocal(model.url) ? null : new URL(model.url).hostname;
-    return to !== null && !controls.agreed.includes(to);
+    return to !== null && !agreed.includes(to);
   };
 
   const present = (): Reply => {
@@ -133,6 +136,7 @@ export function fakeAI(onPrompts: () => void): {
       efforts: Object.fromEntries(Object.entries(controls.efforts).filter(([feature]) => controls.uses[feature as AIFeature])),
       ...found,
       to_agree: everyone.filter((id) => !controls.models.find((one) => one.id === id)?.image && needsAgreement(id)),
+      to_agree_checks: everyone.filter((id) => !controls.models.find((one) => one.id === id)?.image && needsAgreement(id, controls.agreedChecks)),
     };
     return { status: 200, body };
   };
@@ -243,16 +247,18 @@ export function fakeAI(onPrompts: () => void): {
         const draws = !!controls.models.find((one) => one.id === id)?.image;
         if (draws !== (feature === 'projectCover')) return bad(draws ? '图片生成模型不能用于这项功能' : '重做封面只能使用图片生成模型');
         if (feature !== 'quickDecide' && controls.models.find((one) => one.id === id)?.format) return bad('决策模型只能用于自动归类');
-        if (feature === 'quickDecide' && needsAgreement(id)) {
-          if (fields.agree !== true) return { status: 409, body: { error: '自动归类和挑拆解方向会把收藏的文字发给它，需要你先同意' } };
+        const book = feature === 'quickDecide' ? 'agreed' : feature === 'dailyCheck' ? 'agreedChecks' : null;
+        if (book && needsAgreement(id, controls[book])) {
+          const what = book === 'agreed' ? '自动归类和挑拆解方向会把收藏的文字发给它' : '每日检查会把新存的收藏、提示词和知识库新写的句子发给它';
+          if (fields.agree !== true) return { status: 409, body: { error: `${what}，需要你先同意` } };
           const to = controls.models.find((one) => one.id === id);
-          controls.agreed = [...controls.agreed, to ? new URL(to.url).hostname : id];
+          controls[book] = [...controls[book], to ? new URL(to.url).hostname : id];
         }
         controls.uses = { ...controls.uses, [feature]: id };
         if (effort) controls.efforts = { ...controls.efforts, [feature]: effort };
         if (toolModel && onTool(feature)) controls.toolModels = { ...controls.toolModels, [feature]: toolModel };
       }
-      if (feature === 'promptGather' || feature === 'quickDecide') onPrompts();
+      if (feature === 'promptGather' || feature === 'quickDecide' || feature === 'dailyCheck') onUse(feature);
       return present();
     }
     return { status: 404, body: { error: `没有这个接口：${path}` } };

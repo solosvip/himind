@@ -333,6 +333,7 @@ shot_scenes=(
   "窗口-归类新建的|1440x900|$report_url|$wechat_ready|$(to_edit_tab 2)|$(edit_there .ed-shot 9)"
   "窗口-归类拿不准的|1440x900|$report_url|$wechat_ready|$(to_edit_tab 4)|$(edit_there .ed-ask 7)"
   "窗口-点名改的一批|1440x900|$report_url|$wechat_ready|$(open_edit 1)|$(edit_there .ed-did 3)"
+  "窗口-每日检查|1440x900|index.html?sources=all&prompts=12&check|$wechat_ready|$open_reports|document.querySelectorAll('.ck-row, .rp-row').length > 2"
   "窗口-助手改过的一句|1440x900|index.html?sources=all|$kb_ready|$(<$here/compareTopicEdit.js)|$told_wrong"
   "窗口-知识库还空着|1440x900|index.html?sources=all&kbtree=none|$kb_ready|$open_kb|$first_ready"
   "窗口-存到知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$save_ready"
