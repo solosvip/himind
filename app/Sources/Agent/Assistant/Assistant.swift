@@ -274,12 +274,13 @@ actor Assistant {
     /// 头一遍先找好的。他写了网址的，那一页也先打开：弱的模型常常不去开，转去搜别的
     private func looked(for line: AssistantRecords.Line, _ by: Library.EditBy, _ draft: Draft) async -> (text: String, did: [AssistantHands.Did]) {
         let found = await hands.look(for: line, most: limits.first), pages = AssistantWeb.addresses(in: line.said)
-        guard !pages.isEmpty, !Task.isCancelled else { return found }
+        let near = by.only ? nil : Deeds.hint(line.said)
+        guard !pages.isEmpty, !Task.isCancelled else { return ([found.text, near].compactMap(\.self).joined(separator: "\n\n"), found.did) }
         await hands.web.hear(line.said)
         let opened = await hands.run(pages.map { .read($0, from: 0) }, by: by) { draft.begin($0) }
         // 只在规矩里写了怎么存，弱的模型想不起来，读完就去总结
         let saving = AssistantOrder.asksSaving(line.said) ? #"他叫你把网址存下来的，写 {"do":[{"act":"\#(Deeds.saveLink)","url":"\#(pages[0])"}]}。"# : nil
-        return ([found.text, opened.text, saving].compactMap(\.self).joined(separator: "\n\n"), found.did + opened.did)
+        return ([found.text, opened.text, near, saving].compactMap(\.self).joined(separator: "\n\n"), found.did + opened.did)
     }
 
     /// 照标注改到哪了：都改好了的回聊天里答的那句，还有没改的说是哪几处

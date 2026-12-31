@@ -15,7 +15,7 @@ extension AssistantHands {
             let calls = try await deed.calls?(filled, door) ?? filled.calls(deed)
             if deed.weight == .look { return try await look(deed, calls, has: AssistantOrder.text(one["has"])) }
             guard let by, !by.only else { throw Rejection.badRequest("他标注了几处，只改那几处") }
-            guard !calls.isEmpty else { return ("已经是这样了，不用再做", did) }
+            guard !calls.isEmpty else { return ("现在就是这样，不用再动", did) }
             var new = DeedRecords.New(name: deed.name, title: filled.title(deed.name), state: .doing, said: one, calls: calls)
             if let why = try await deed.why(filled, door) {
                 (new.state, new.detail) = (.waiting, why)
@@ -49,7 +49,8 @@ extension AssistantHands {
         var texts: [String] = [], keys: [String] = []
         for call in calls {
             let (reply, listed) = try await shown(try await door.ask(call))
-            texts.append(DeedDigest.text(reply, deed, has: has, library.timeZone))
+            let text = DeedDigest.text(reply, deed, has: has, library.timeZone)
+            texts.append(text == "{}" ? "空的：\(deed.about)，都还没有过" : text)
             keys += listed
         }
         return (texts.joined(separator: "\n"), .init(kind: .act, what: deed.name, seen: await seen(keys)))
@@ -79,12 +80,27 @@ extension AssistantHands {
         let did = Did(kind: .act, what: place)
         do {
             guard let by else { throw Rejection.badRequest("这时候不能换页") }
-            let (title, going) = try await library.going(to: place, how)
+            var (title, going) = try await library.going(to: place, how), told = "带他去了：\(title)"
+            if how == .here, going.ref != nil {
+                told = "在 himind 里打开了：\(title)"
+                // 他说了在哪儿打开，单子上却没写：照他说的
+                if going.ref?.kind == .item, let asked = AssistantAPI.Going.How(said: by.said) {
+                    (title, going) = try await library.going(to: place, asked)
+                    told = "做好了：\(title)"
+                }
+            } else if how != .here { told = "做好了：\(title)" }
             _ = try await library.addDeed(.init(name: "前往", title: title, state: .done, said: .object(["go": .string(place)]), going: going), line: by.line)
-            return ("带他去了：\(title)。用一句话说到哪了；要他自己填的，说清填哪一格。", did)
+            return (told + "。用一句话说到哪了；要他自己填的，说清填哪一格。你看不到那一页上写着什么，没把握有的那一项别说有。", did)
         } catch let rejection as Rejection { return ("没有去：\(rejection.message)", did) } catch {
             AgentLog.write("助手：带他去「\(place)」的时候出错：\(error)")
             return ("没有去成：himind 出错了，详细信息已记录在后台日志中", did)
         }
+    }
+}
+
+extension AssistantAPI.Going.How {
+    /// 他话里说了在浏览器里打开、在访达里显示
+    init?(said: String) {
+        if said.contains(/浏览器|原网页|原来的网页/) { self = .browser } else if said.contains(/访达|[Ff]inder/) { self = .finder } else { return nil }
     }
 }

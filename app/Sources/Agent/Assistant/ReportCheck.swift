@@ -67,10 +67,26 @@ struct ReportCheck: Sendable {
         return (report, faults)
     }
 
-    /// 重写过的换上去：nil 是它自己说去掉
+    /// 重写过的换上去：nil 是它自己说去掉。叫弱的模型改一句，它常把整段又写一遍：这一段里已经有的那几句不要，全是有过的就当去掉
     static func redone(_ report: ReportText, _ new: [Int: String?]) -> ReportText {
-        change(report) { at, _, unit in new[at] ?? unit }
+        var new = new, from = 0, whole = report
+        whole.rewrite { text, _ in
+            let units = sentences(text), here = from..<(from + units.count)
+            from = here.upperBound
+            var had = Set(here.filter { new[$0] == nil }.map { said(units[$0 - here.lowerBound]) })
+            for at in here {
+                guard case .some(.some(let one)) = new[at] else { continue }
+                let left = sentences(one).filter { had.insert(said($0)).inserted }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+                // 加粗的星号只剩一半的，露给用户看就是两个星号
+                new[at] = .some(left.isEmpty ? nil : left.ranges(of: "**").count.isMultiple(of: 2) ? left : left.replacing("**", with: ""))
+            }
+            return text
+        }
+        return change(report) { at, _, unit in new[at] ?? unit }
     }
+
+    /// 一句说的字：标点、空格、出处不算
+    private static func said(_ unit: String) -> String { AssistantCites.bare(unit).filter { $0.isLetter || $0.isNumber } }
 
     /// 还对不上的几句去掉；只是读不通的，把原话写出来
     static func settled(_ report: ReportText, without faults: [Fault]) -> ReportText {

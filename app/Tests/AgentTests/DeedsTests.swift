@@ -132,7 +132,7 @@ import Testing
         func binned() throws -> Int { try desk.agent.rows("SELECT id FROM items WHERE trashed_at IS NOT NULL").count }
         model.plays(#"{"do":[{"act":"清空废纸篓","source":"X"}]}"#, "备好了，点「执行」就清空。")
         let line = try await desk.say("清空 X 的废纸篓"), deed = try #require(line.deeds?.first)
-        #expect(deed.state == .waiting && deed.title == "清空废纸篓：X" && deed.detail == "彻底删除后找不回来")
+        #expect(deed.state == .waiting && deed.title == "清空废纸篓：X" && deed.detail == "1 条，彻底删除后找不回来")
         #expect(try binned() == 1)
         // 嘴上说好不算：再备一回，旧的那颗按钮收起来
         let again = try await desk.say("好，清空吧")

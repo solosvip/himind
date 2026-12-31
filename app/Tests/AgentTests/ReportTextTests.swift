@@ -114,6 +114,13 @@ import Testing
         #expect(check.run(settled).faults.isEmpty, "\(check.run(settled).faults)")
     }
 
+    @Test("叫它改一句，它把整段又写了一遍：有过的那几句不再要，只换上改的；剩一半的加粗星号去掉") func redoesOnce() {
+        let first = ReportText("土要十五厘米深[[x/1|土要十五厘米深]]。每天浇很多水[[x/1|很多水]]。侧芽要掰[[x/1|掰掉]]。\n\n别的一段。")
+        let whole = Check.redone(first, [1: "土要十五厘米深[[x/1|土要十五厘米深]]。三天浇一回[[x/1|浇水三天一回]]。侧芽要掰。"])
+        #expect(whole.blocks == [.text("土要十五厘米深[[x/1|土要十五厘米深]]。三天浇一回[[x/1|浇水三天一回]]。侧芽要掰[[x/1|掰掉]]。"), .text("别的一段。")], "\(whole.blocks)")
+        #expect(Check.redone(first, [1: "土要十五厘米深。", 2: "**侧芽要早掰。"]).blocks[0] == .text("土要十五厘米深[[x/1|土要十五厘米深]]。侧芽要早掰。"))
+    }
+
     @Test("写着「算下来」的数，程序照原文里的几个数再算一遍：算错的、没来处的都挑出来，汉字写的也算") func reckons() {
         let bill = "种一季番茄的账：六个盆九十，土一百二，苗三十，架子四十五，肥二十。收了十一斤。浇水三天一回。"
         let check = Check(sources: ["x/1": .init(full: bill, given: bill, asked: "")])

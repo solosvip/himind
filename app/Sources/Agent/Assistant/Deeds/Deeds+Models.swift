@@ -68,7 +68,7 @@ extension Deeds {
                  default: nil
                  }
              }),
-        Deed(name: "改处理时间", about: "本地模型什么时候处理：夜里、一直、电脑空闲时；几点到几点、只在插电时、慢一点", road: .post(LocalModelAPI.queue),
+        Deed(name: "改处理时间", about: "本地的语义搜索、语音识别什么时候处理：夜里、一直、电脑空闲时；几点到几点、只在插电时、慢一点。只管这两样", road: .post(LocalModelAPI.queue),
              needs: [Deed.Need.one("mode", "什么时候", [.init("夜里", "night"), .init("一直", "now"), .init("电脑空闲时", "idle")]).maybe,
                      .text("from", "夜里从几点，像 23:00").maybe, .text("to", "到几点，像 08:00").maybe, .flag("plug", "只在插电时", on: "只在插电时", off: "用电池也行").maybe,
                      .flag("slow", "慢一点、少占电脑", on: "慢一点", off: "不放慢").maybe],

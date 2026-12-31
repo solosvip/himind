@@ -9,13 +9,15 @@ extension Library {
     /// 谁叫它改的：聊天里的哪一句、哪个模型
     struct EditBy: Sendable {
         let line: Int64, model: String
+        /// 他这一句怎么说的
+        let said: String
         /// 他指着的几处；only 是没有另外写话：只动这几处
         var notes: [EditNote] = [], only = false
         /// 他正开着知识库的哪一页
         var topic: String?
 
         init(_ line: AssistantRecords.Line, _ model: String) {
-            (self.line, self.model, notes, only) = (line.id, model, line.notes, !line.notes.isEmpty && line.said.isEmpty)
+            (self.line, self.model, said, notes, only) = (line.id, model, line.said, line.notes, !line.notes.isEmpty && line.said.isEmpty)
             topic = KnownSpot(line.place)?.topic
         }
     }

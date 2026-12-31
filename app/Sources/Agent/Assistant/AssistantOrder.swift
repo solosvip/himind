@@ -131,7 +131,7 @@ enum AssistantOrder: Equatable {
     /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON（{"prompt" 开头的尤其多），别的都算是答用户的话
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
-        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|web|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|claim)"\s*:)/
+        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|web|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|claim|go)"\s*:)/
         if let found = text.prefixMatch(of: first) { return found.range.upperBound }
         // 提示词也有 {"act":"Linux Terminal" 这样开头的：写着登记过的名字才是单子
         let deed = text.prefixMatch(of: /(?:```[a-z]*\s*)?\{\s*"(?:act|how)"\s*:\s*"(?<name>[^"]+)"/)
@@ -171,6 +171,11 @@ enum AssistantOrder: Equatable {
     }
 
     private static func step(_ one: JSONValue) throws(Unfit) -> Step {
+        // 替他点的格子里也有 category、read 这些：先认它
+        if one["act"] != .null {
+            guard AssistantOrder.text(one["act"]) != nil else { throw Unfit(why: "act 要写做哪一样") }
+            return .act(one)
+        }
         // 改收藏也写 read（标成读过没有）：先认是不是要改东西
         if let step = try editing(one) { return step }
         func text(_ name: String) -> String? {
@@ -188,10 +193,6 @@ enum AssistantOrder: Equatable {
         if one["read"] != .null {
             guard let id = text("read") else { throw Unfit(why: "read 要写一个编号") }
             return .read(id, from: max(Int(one["from"].int ?? 0), 0))
-        }
-        if one["act"] != .null {
-            guard text("act") != nil else { throw Unfit(why: "act 要写做哪一样") }
-            return .act(one)
         }
         if one["how"] != .null {
             guard let name = text("how") else { throw Unfit(why: "how 要写问哪一类") }

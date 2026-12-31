@@ -11,7 +11,11 @@ struct DeedReader: Sendable {
     func fill(_ deed: Deed, _ one: JSONValue) async throws -> DeedFilled {
         guard case .object(let fields) = one else { throw Rejection.badRequest("要写成一个 JSON") }
         let known = Set(deed.needs.map(\.word)).union(Self.own)
-        if let odd = fields.keys.filter({ !known.contains($0) }).min() { throw Rejection.badRequest("「\(deed.name)」没有 \(odd) 这一格") }
+        if let odd = fields.keys.filter({ !known.contains($0) }).min() {
+            // 多半是挑错了一样：写「收藏原因」要加一个，该用的是「新建收藏原因」
+            let beside = Deeds.beside(deed, taking: odd)
+            throw Rejection.badRequest("「\(deed.name)」没有 \(odd) 这一格" + (beside.isEmpty ? "" : "。有这一格的是：\n\(beside.joined(separator: "\n"))\n别的格子都不收"))
+        }
         var filled = DeedFilled()
         for need in deed.needs {
             let value = fields[need.word] ?? .null

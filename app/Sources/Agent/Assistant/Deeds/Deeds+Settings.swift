@@ -10,7 +10,7 @@ extension Deeds {
 
     static let settings = Group(name: "设置", deeds: [
         .look("看设置", "现在的设置：纸、图片质量、自动保存、自动做的几样、导出放哪", SettingsAPI.settings, keeps: ["export_folder"]),
-        change("改外观", "窗口用哪种纸、多透，公众号列表怎么排",
+        change("改外观", "窗口用哪种纸、多透，公众号列表怎么排；字的大小改不了",
                [Deed.Need.one("paper", "哪种纸", [.init("白", "white"), .init("米灰", "mi"), .init("淡蓝", "blue")]).maybe,
                 Deed.Need.number("alpha", 75...100, "纸有多不透，100 是不透").maybe,
                 Deed.Need.one("wechat_look", "公众号列表怎么排", [.init("一行一篇", "rows"), .init("大图卡片", "cards")]).maybe]) { filled, now in
