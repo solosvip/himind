@@ -15,6 +15,8 @@ struct PlaceAnswer: Sendable, Equatable {
     }
 
     struct Line: Sendable, Equatable {
+        /// 写的是第几句
+        var number = 0
         /// 照抄的开头几个字
         var head: String
         var spot = ""
@@ -45,8 +47,8 @@ struct PlaceAnswer: Sendable, Equatable {
                 let code = String(match.output.1)
                 block = code
                 read.blocks[code] = read.blocks[code] ?? [:]
-            } else if let match = line.wholeMatch(of: /\d{1,3}\s*[.、．)）]\s*(.*)/) {
-                read.lines.append(.init(head: SettleText.stripped(String(match.output.1))))
+            } else if let match = line.wholeMatch(of: /(\d{1,3})\s*[.、．)）]\s*(.*)/) {
+                read.lines.append(.init(number: Int(match.output.1) ?? 0, head: SettleText.stripped(String(match.output.2))))
                 block = nil
             } else if let (name, value) = SettleText.labelled(line, ["归到", "为什么", "名字", "挂在", "带上", "有关", "先叫", "还差", "靠近", "添主干"]) {
                 if let block {
@@ -59,6 +61,40 @@ struct PlaceAnswer: Sendable, Equatable {
         }
         return read
     }
+
+    /// 照交回来的样子写回去：再问时带上
+    var written: String {
+        let said = lines.enumerated().map { "\($0 + 1). \($1.head)\n归到：\($1.spot)\n为什么：\($1.why)" }
+        let more = blocks.keys.sorted(by: WriteAnswer.before).map { code in
+            ([code] + (blocks[code] ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key)：\($0.value)" }).joined(separator: "\n")
+        }
+        return said.joined(separator: "\n") + more.map { "\n\n" + $0 }.joined()
+    }
+
+    /// 归到这几个号的，各是第几句
+    func numbers(on codes: Set<String>) -> Set<Int> {
+        Set(lines.indices.filter { index in
+            switch Self.spot(lines[index].spot) {
+            case .facet(let code, _, _), .cell(let code): codes.contains(code)
+            default: false
+            }
+        }.map { $0 + 1 })
+    }
+
+    /// 重写的几句、几段换上去：numbers 是要改的第几句，codes 是要改的 N、P、W。没点名的，它又交了一遍也不要；新编的号照收
+    func replacing(_ numbers: Set<Int>, _ codes: Set<String>, with other: PlaceAnswer) -> PlaceAnswer {
+        var merged = self
+        for line in other.lines {
+            // 只交几句时它可能从 1 重新编：抄的开头对得上哪一句，就是哪一句
+            func alike(_ number: Int) -> Bool { lines.indices.contains(number - 1) && Self.start(lines[number - 1].head) == Self.start(line.head) }
+            let number = alike(line.number) ? line.number : numbers.sorted().first(where: alike) ?? line.number
+            if numbers.contains(number), lines.indices.contains(number - 1) { merged.lines[number - 1] = line }
+        }
+        for (code, block) in other.blocks where codes.contains(code) || blocks[code] == nil { merged.blocks[code] = block }
+        return merged
+    }
+
+    private static func start(_ head: String) -> String { String(SettleText.letters(head).prefix(6)) }
 
     static func spot(_ value: String) -> Spot? {
         let value = value.replacing(/\s*[›>＞»→]\s*/, with: "›")

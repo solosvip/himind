@@ -203,9 +203,12 @@ import Testing
 
         let asked = ScriptedAsk(["整句：要 94 度，92 度不够", good])
         let result = try await Rewording(ask: { question, _ in await asked.next(question) }).write(row)
-        #expect(result?.shorts.count == 1 && result?.whole == read.whole)
+        #expect(result?.shorts.count == 1 && result?.whole == "要 94 度，92 度不够", "头一回对的那一行照头一回的")
         let again = await asked.questions.last
-        #expect(again?.contains("这几处不对：\n- P1没写") == true, "\(again ?? "")")
+        #expect(again?.contains("\n<上一回>\nP1：（没写）\n</上一回>\n\n哪里不对：\n- P1没写") == true && again?.contains("只交这几行：P1。") == true, "\(again ?? "")")
+        let few = ScriptedAsk(["整句：要 94 度，92 度不够", "整句：94 度，92 度，收下过的又换了\nP1：用 94 度冲"])
+        let kept = try await Rewording(ask: { question, _ in await few.next(question) }).write(row)
+        #expect(kept?.whole == "要 94 度，92 度不够" && kept?.shorts == ["nB": "用 94 度冲"], "收下过的照原来的：\(String(describing: kept))")
         let blank = ScriptedAsk(["不会", "还是不会"])
         #expect(try await Rewording(ask: { question, _ in await blank.next(question) }).write(row) == nil)
     }

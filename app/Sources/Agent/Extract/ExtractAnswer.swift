@@ -6,10 +6,14 @@ import Foundation
 struct ExtractAnswer: Equatable {
     /// 一栏里「从」「到」有一头在原文里找不到、或者不止一处：不猜，那一栏空着；再问一次时把这几句告诉 AI
     struct Lost: Equatable {
-        /// 「从」或者「到」后面抄的那几个字
+        /// 「从」还是「到」
+        var mark = "从"
+        /// 后面抄的那几个字；有「从」、后面没写「到」的是空的
         var words: String
         /// 原文里有几处
         var times: Int
+        /// 「到」接在哪个「从」后面
+        var after = ""
     }
 
     var entries: [Knowledge.Split.Entry] = []
@@ -58,6 +62,33 @@ struct ExtractAnswer: Equatable {
         let edges = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "*"))
         let why = ([first] + lines[(at + 1)...]).joined(separator: "\n").trimmingCharacters(in: edges)
         return why.isEmpty ? nil : KnowledgeWording.ended(why)
+    }
+
+    // MARK: - 只重抄对不上的几处
+
+    /// 上一回对不上的几处，它重抄的：「1：……」是头一处。一处都没认出来是空的
+    static func recopied(_ text: String) -> [Int: String] {
+        text.components(separatedBy: "\n").reduce(into: [:]) { found, line in
+            guard let match = line.wholeMatch(of: /\s*(?:[-*•]\s+)?(\d{1,3})\s*[：:.、．)）]\s*(.*)/), let number = Int(match.output.1) else { return }
+            let said = after("从", in: String(match.output.2)) ?? after("到", in: String(match.output.2)) ?? String(match.output.2)
+            let words = SettleText.stripped(said.trimmingCharacters(in: .whitespaces))
+            if !words.isEmpty { found[number] = words }
+        }
+    }
+
+    /// 重抄的换进上一回交的那一份，别的一个字不动
+    static func patched(_ answer: String, _ lost: [Lost], with words: [Int: String]) -> String {
+        var lines = answer.components(separatedBy: "\n")
+        for (index, one) in lost.enumerated() {
+            guard let new = words[index + 1] else { continue }
+            func at(_ mark: String, _ words: String) -> Int? {
+                lines.firstIndex { after(mark, in: $0)?.trimmingCharacters(in: .whitespaces) == words }
+            }
+            if one.words.isEmpty {
+                if let start = at("从", one.after) { lines.insert("到：" + new, at: start + 1) }
+            } else if let line = at(one.mark, one.words) { lines[line] = "\(one.mark)：\(new)" }
+        }
+        return lines.joined(separator: "\n")
     }
 
     // MARK: - 切成一份份、一栏栏
@@ -200,7 +231,7 @@ struct ExtractAnswer: Equatable {
             }
         }
         // 有「从」没「到」的也算没取到
-        if let from = start { lost.append(.init(words: from, times: source.ranges(of: from).count)) }
+        if let from = start { lost.append(.init(mark: "到", words: "", times: 0, after: from)) }
         // 没收尾的代码块照样收上
         if let open = code { parts.append((open + ["```"]).joined(separator: "\n")) }
         return parts.joined(separator: "\n\n")
@@ -232,7 +263,7 @@ struct ExtractAnswer: Equatable {
             }
         }
         guard tails.count == 1, tails[0].upperBound >= heads[0].upperBound else {
-            lost.append(.init(words: to, times: tails.isEmpty ? ends.count : tails.count))
+            lost.append(.init(mark: "到", words: to, times: tails.isEmpty ? ends.count : tails.count, after: from))
             return nil
         }
         return String(source[heads[0].lowerBound..<tails[0].upperBound])

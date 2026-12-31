@@ -72,39 +72,42 @@ struct Student: Sendable {
         }
         let first = try await ask(SettleText.question(StudyGuide.read, material(pages)), false)
         read.model = first.model
-        var kept: StudyCheck?, wrong = ["没有交成上面写的那个 JSON"], wider = pages
-        if let answer = StudyAnswer(first.text) {
-            let check = StudyCheck(answer, draft: read.draft, finder: quotes, names: names, round: .read, title: source.title)
-            kept = check
-            wrong = check.troubles
-            // 重名的那一页，没给它看过就拿来看看，再认一回
-            var seen: Set<String> = []
-            for clash in check.clashes where seen.insert(clash.name).inserted {
-                var at = clash.code.flatMap { read.draft.page($0) }
-                if at == nil, let page = clash.page { at = read.draft.show(try await library.knowledgePast(pages: [page], best: [])).first }
-                guard let at else { continue }
-                wrong.append(Self.same(clash.name, at, read.draft))
-                if !wider.contains(at) { wider.append(at) }
-            }
-            guard !wrong.isEmpty else { return take(check, quotes, source, &read) }
+        func checked(_ answer: StudyAnswer) -> StudyCheck {
+            StudyCheck(answer, draft: read.draft, finder: quotes, names: names, round: .read, title: source.title)
         }
-        let second = try await ask(SettleText.question(StudyGuide.read, material(wider), again: .wrong(first.text, wrong)), false)
-        if let answer = StudyAnswer(second.text) {
-            kept = StudyCheck(answer, draft: read.draft, finder: quotes, names: names, round: .read, title: source.title)
+        guard let answer = StudyAnswer(first.text) else {
+            // 一条都读不出来，只能整份重交
+            let second = try await ask(SettleText.question(StudyGuide.read, material(pages), again: .wrong(first.text, [Self.unread])), false)
+            guard let answer = StudyAnswer(second.text) else { throw Failure(answer: second.text) }
+            return take(checked(answer), quotes, source, &read)
         }
-        guard let kept else { throw Failure(answer: second.text) }
-        take(kept, quotes, source, &read)
+        let check = checked(answer)
+        // 重名的那一页，没给它看过就拿来看看，再认一回
+        var wrong = check.troubles, wider = pages, seen: Set<String> = [], clashes: Set<String> = []
+        for clash in check.clashes where seen.insert(clash.name).inserted {
+            var at = clash.code.flatMap { read.draft.page($0) }
+            if at == nil, let page = clash.page { at = read.draft.show(try await library.knowledgePast(pages: [page], best: [])).first }
+            guard let at else { continue }
+            wrong.append(Self.same(clash, at, read.draft))
+            clashes.insert(clash.thing)
+            if !wider.contains(at) { wider.append(at) }
+        }
+        guard !wrong.isEmpty else { return take(check, quotes, source, &read) }
+        let patch = StudyPatch(answer: answer, rows: check.rows.union(clashes.map(StudyAnswer.Row.thing)), clashes: clashes)
+        let second = try await ask(SettleText.question(StudyGuide.read, material(wider), again: patch.again(wrong)), false)
+        take(StudyAnswer(second.text).map { checked(patch.merged($0)) } ?? check, quotes, source, &read)
     }
+
+    private static let unread = "没有交成上面写的那个 JSON"
 
     private func take(_ check: StudyCheck, _ quotes: QuoteFinder, _ source: Library.StudySource, _ read: inout Read) {
         read.draft.take(check.kept, quotes, saved: source.saved)
         read.dropped += check.dropped
     }
 
-    private static func same(_ name: String, _ at: Int, _ draft: StudyDraft) -> String {
+    private static func same(_ clash: StudyCheck.Clash, _ at: Int, _ draft: StudyDraft) -> String {
         let page = draft.pages[at], code = StudyDraft.pageCode(at), what = page.what.isEmpty ? "" : "（\(SettleText.line(page.what))）"
-        return "「\(SettleText.line(name))」已经是 \(code)「\(SettleText.line(page.name))」\(what)的名字或者别名。新开的要是和它是同一样，就用 \(code)；"
-            + "不是同一样，名字后面用括号写清是哪一个，别名里也不写它"
+        return "\(clash.thing) 用的「\(SettleText.line(clash.name))」已经是 \(code)「\(SettleText.line(page.name))」\(what)的名字或者别名：和它是不是同一样？"
     }
 
     // MARK: - 再看一眼
@@ -142,14 +145,20 @@ struct Student: Sendable {
     func look(_ round: StudyCheck.Round, _ material: String, _ source: Library.StudySource, _ draft: StudyDraft,
               _ quotes: QuoteFinder) async throws -> StudyCheck? {
         let (guide, what) = round == .glance ? (StudyGuide.glance, "再看一眼") : (StudyGuide.follow, "跟着改")
-        func checked(_ text: String) -> StudyCheck? { StudyAnswer(text).map { StudyCheck($0, draft: draft, finder: quotes, names: [:], round: round) } }
+        func checked(_ answer: StudyAnswer) -> StudyCheck { StudyCheck(answer, draft: draft, finder: quotes, names: [:], round: round) }
         do {
-            let first = try await ask(SettleText.question(guide, material), false), check = checked(first.text)
-            if let check, check.troubles.isEmpty { return check }
-            let wrong = check?.troubles ?? ["没有交成上面写的那个 JSON"]
-            let second = try await ask(SettleText.question(guide, material, again: .wrong(first.text, wrong)), false)
-            if let kept = checked(second.text) ?? check { return kept }
-            AgentLog.write("读收藏：「\(source.key)」\(what)的回答认不得，照已经读出来的写")
+            let first = try await ask(SettleText.question(guide, material), false)
+            guard let answer = StudyAnswer(first.text) else {
+                let second = try await ask(SettleText.question(guide, material, again: .wrong(first.text, [Self.unread])), false)
+                if let answer = StudyAnswer(second.text) { return checked(answer) }
+                AgentLog.write("读收藏：「\(source.key)」\(what)的回答认不得，照已经读出来的写")
+                return nil
+            }
+            let check = checked(answer)
+            guard !check.troubles.isEmpty else { return check }
+            let patch = StudyPatch(answer: answer, rows: check.rows)
+            let second = try await ask(SettleText.question(guide, material, again: patch.again(check.troubles)), false)
+            return StudyAnswer(second.text).map { checked(patch.merged($0)) } ?? check
         } catch let failure as AIClient.Failure where failure.spares {
             AgentLog.write("读收藏：「\(source.key)」\(what)没问成，照已经读出来的写：\(failure.message)")
         }
