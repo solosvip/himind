@@ -51,6 +51,8 @@ struct StudyDraft: Sendable {
         var follows = false
 
         var isNew: Bool { said.id.isEmpty }
+        /// 旧的，这一份又说了一遍（或者写明照旧）：后面那几问没有原文，不许再动它
+        var isKept: Bool { !isNew && cited && how == nil }
         /// 还算数的、说不准的
         var isLive: Bool { how == nil || how == .unsure }
     }
@@ -279,6 +281,7 @@ struct StudyDraft: Sendable {
             // 旧的那句是谁说的，和改过以后的不相干：凭这次哪一条改的，就是那一条的人；它自己写了的照它；都没写的就是这一份的作者
             let who = by.map { claims[$0].said.who } ?? [one.who].filter { !$0.isEmpty }
             var said = Past(id: "", text: one.text, holds: one.holds.orNil, since: one.from.orNil, who: who, saved: saved)
+            if one.sameDays { (said.since, said.until, said.dated) = (claims[at].said.since, claims[at].said.until, claims[at].said.dated) }
             guard !claims[at].isNew else {
                 if said.since == nil { said.since = claims[at].said.since }
                 if said.who.isEmpty { said.who = claims[at].said.who }

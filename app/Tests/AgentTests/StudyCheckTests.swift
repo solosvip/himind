@@ -82,7 +82,7 @@ import Testing
     @Test("跟着改：只认列给它的几条、几页；没有「说错了」；页头和原来一样的不算") func follows() throws {
         let round = StudyCheck.Round.follow(claims: [0], pages: [0])
         let check = try Self.check("""
-            {"动旧的":[{"id":"c1","怎样":"改成","内容":"水温看豆子","凭":"c1","为什么":"壶换了"}],"页头":[{"id":"t1","是什么":"一种咖啡"},{"id":"t2","是什么":"别的"}],
+            {"动旧的":[{"id":"c1","靠着":"水温 90 度","怎样":"改成","内容":"水温看豆子","凭":"c1","为什么":"壶换了"}],"页头":[{"id":"t1","是什么":"一种咖啡"},{"id":"t2","是什么":"别的"}],
              "合并":[{"留":"t1","并进来":"t2"}]}
             """, round)
         #expect(check.kept.turned.map(\.text) == ["水温看豆子"] && check.kept.heads.isEmpty && check.kept.joins.isEmpty)

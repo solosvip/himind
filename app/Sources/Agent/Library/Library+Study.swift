@@ -240,14 +240,15 @@ extension Library {
         }
     }
 
-    /// 写进树时要的几样：是谁写的、哪天发的
+    /// 写进树时要的几样：是谁写的、哪天发的、哪天存的
     func studied(from item: Int64, byline: String, text: String) throws -> KnowledgeStore.Studied {
         let row = try knowledge.database.rows("""
             SELECT COALESCE(NULLIF(p.author_name, ''), i.author_handle), i.published_at, i.saved_at
             FROM items i LEFT JOIN item_previews p ON p.item_id = i.id WHERE i.id = ?
             """, [.integer(item)]).first
+        let saved = row.map { KnowledgeStore.date($0[2]) }
         let day = row.flatMap { KnowledgeStore.published($0[1], saved: KnowledgeStore.date($0[2])) }.map { LocalTime.day($0, timeZone) }
-        return .init(item: item, author: row?[0].text ?? "", byline: byline, day: day, text: text)
+        return .init(item: item, author: row?[0].text ?? "", byline: byline, day: day, saved: saved.map { LocalTime.day($0, timeZone) }, text: text)
     }
 
     /// 没有字可读的

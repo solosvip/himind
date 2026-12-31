@@ -7,10 +7,11 @@ extension KnowledgeStore {
     struct Studied {
         /// 资料库里的号
         var item: Int64
-        /// 作者、给 AI 看的开头那行怎么写他、哪天发的
+        /// 作者、给 AI 看的开头那行怎么写他、哪天发的（没写的空着）、哪天存的
         var author: String
         var byline = ""
         var day: String?
+        var saved: String?
         /// 全文：看别的叫法在不在里头
         var text: String
         /// 不是自己读的，是别的 AI 补的一句：哪个工具（知识库第 37 张）
@@ -354,10 +355,22 @@ private final class KnowledgeStudying {
         let state = how == .changed ? "changed" : how == .wrong ? "wrong" : "ended"
         var values: Row = ["state": .text(state), "because": .text(one.why), "updated_at": .text(turn.stamp),
                            "became": one.became.flatMap(draft.claim).flatMap { claims[$0] }.map(SQLite.Value.text) ?? .null, "turned_by": .integer(kept)]
-        if how != .wrong, let day = one.from.orNil { values["until"] = .text(day) }
+        if how != .wrong { try close(id, on: one.from.orNil, &values) }
         try turn.update(.claims, id, values)
         // 不算数了，就不等着写进正文了
         for place in try turn.places(of: id) where place.row["unused"] ?? .null == .null { try turn.update(.places, place.id, ["unused": .text("")]) }
+    }
+
+    /// 到哪天为止。就是开始那天的不写；还没到日子就作废了的打算，原定的那天不要了：它从来没有开始过
+    private func close(_ id: String, on day: String?, _ values: inout Row) throws {
+        let since = try turn.claim(id).row["since"]?.text
+        guard StudyWords.order(since, day ?? source.day ?? source.saved) != .orderedDescending else {
+            (values["since"], values["until"]) = (.null, day.map(SQLite.Value.text) ?? .null)
+            return
+        }
+        guard let day else { return }
+        let isSame = StudyWords.order(since, day) == .orderedSame && day.count <= (since?.count ?? 0)
+        values["until"] = isSame ? .null : .text(day)
     }
 
     // MARK: - 出处

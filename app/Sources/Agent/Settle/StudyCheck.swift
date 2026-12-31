@@ -38,12 +38,14 @@ struct StudyCheck {
     /// 库里的名字和别的叫法（PageNames.key）→ 哪几页
     private let names: [String: [String]]
     private let round: Round
+    /// 这一份叫什么：说话的人写成它的，就是没写
+    private let title: String
     /// 这一份里它自己编的号：新开的几样、新写的几条
     private var things: Set<String> = []
     private var fresh: Set<String> = []
 
-    init(_ answer: StudyAnswer, draft: StudyDraft, finder: QuoteFinder, names: [String: [String]], round: Round) {
-        (self.draft, self.finder, self.names, self.round) = (draft, finder, names, round)
+    init(_ answer: StudyAnswer, draft: StudyDraft, finder: QuoteFinder, names: [String: [String]], round: Round, title: String = "") {
+        (self.draft, self.finder, self.names, self.round, self.title) = (draft, finder, names, round, title)
         if round == .read {
             things = Set(answer.things.map(\.id).filter { !$0.isEmpty })
             for one in answer.things { if let one = thing(one) { kept.things.append(one) } }
@@ -169,6 +171,11 @@ struct StudyCheck {
             return nil
         }
         (one.since, one.until) = (Self.day(one.since), Self.day(one.until))
+        if StudyWords.order(one.since, one.until) == .orderedDescending {
+            troubles.append("\(what)的「到」\(one.until) 早于「从」\(one.since)")
+            one.until = ""
+        }
+        (one.holds, one.who) = (StudyWords.condition(one.holds), speaker(one.who))
         callNames(what, [one.text] + one.spots.map(\.short))
         return one
     }
@@ -192,8 +199,17 @@ struct StudyCheck {
             if one.how != .same { troubles.append("动 \(one.id) 的「怎样」只能是：\(round.hows.map(\.rawValue).joined(separator: "、"))") }
             return nil
         }
+        guard round == .read || !draft.claims[at].isKept else {
+            dropped.append(Self.lost(draft.claims[at].said.text, "这一份刚说过它照旧，后面又要动"))
+            return nil
+        }
+        if case .follow = round, let why = loose(one, how, draft.claims[at]) {
+            dropped.append(Self.lost(draft.claims[at].said.text, why))
+            return nil
+        }
         var one = one
         one.id = StudyDraft.bare(one.id)
+        (one.holds, one.who) = (StudyWords.condition(one.holds), speaker(one.who))
         if !fresh.contains(one.by), draft.claim(one.by) == nil { one.by = "" }
         if how == .changed, one.text.isEmpty {
             troubles.append("\(one.id) 写了改成，没写改好以后的整句")
@@ -211,6 +227,24 @@ struct StudyCheck {
         if how == .changed { callNames("\(one.id) 改成的那句", [one.text] + one.spots.map(\.short)) }
         return one
     }
+
+    /// 跟着改的，得抄得出旧句里哪几个字写着它靠什么；抄来的就是页名、那样东西叫什么，不算。已经标了说不准的，不再标一遍。收不下的回为什么
+    private func loose(_ one: StudyAnswer.Turned, _ how: StudyAnswer.How, _ old: StudyDraft.Claim) -> String? {
+        if how == .unsure, old.how == .unsure || old.said.unsure { return "已经标了说不准" }
+        func bare(_ text: String) -> String { String(PageNames.key(text).filter { $0.isLetter || $0.isNumber }) }
+        let leans = bare(one.leans)
+        guard !leans.isEmpty, bare(old.said.text + (old.said.holds ?? "")).contains(leans) else { return "要跟着改，旧句里没有写它靠着什么" }
+        let names = old.spots.compactMap { draft.page($0.page) }.flatMap { [draft.pages[$0].name] + draft.pages[$0].aliases }.map(bare)
+        return leans.count < 2 || names.contains(leans) ? "要跟着改，抄来的只是它的名字" : nil
+    }
+
+    /// 说话的人写成了这一份材料自己的，就是没写
+    private func speaker(_ who: String) -> String {
+        let own = Speaker.key(title.trimmingCharacters(in: Self.marks))
+        return !own.isEmpty && Speaker.key(who.trimmingCharacters(in: Self.marks)) == own ? "" : who
+    }
+
+    private static let marks = CharacterSet(charactersIn: "《》「」“”\" ")
 
     /// 跟着改的那一问，没列给它的不许动
     private func isListed(_ at: Int) -> Bool {
@@ -234,6 +268,7 @@ struct StudyCheck {
         if (KnowledgePage.sections + [KnowledgePage.old]).contains(spot.section) || SettleText.width(spot.section) > Self.longest.section { spot.section = "" }
         if basics, spot.section.isEmpty { spot.section = StudyDraft.basics }
         if SettleText.width(spot.label) > Self.longest.label { spot.label = "" }
+        spot.short = StudyWords.short(spot.short)
         if SettleText.width(spot.short) > Self.longest.short { spot.short = "" }
         if SettleText.width(spot.event) > Self.longest.short { spot.event = "" }
         return spot

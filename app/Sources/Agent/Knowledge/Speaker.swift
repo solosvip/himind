@@ -38,16 +38,24 @@ enum Speaker {
         return name.isEmpty || nobody.contains(PageNames.key(name))
     }
 
-    /// 一句话里拿「作者」「我」当说话的人，离开那一份就看不出是谁：回写着的那几个字。前面写了是哪一份的（《某某》的作者）不算
+    /// 一句话里拿「作者」「我」当说话的人，离开那一份就看不出是谁：回写着的那几个字。前面写了是哪一份的（《某某》的作者）不算。
+    /// 「和作者一起长大」「作者的父亲」也一样
     static func faceless(in text: String) -> String? {
         let calls = text.matches(of: #/
             (作者|博主|楼主|推主|号主|笔者|发帖人|(?i:up)主|本人|我) (?:本人|自己)?
             (?:认为|觉得|说(?!明|法)|表示|建议|提到|指出|估计|推测|猜|发现|试过|实测)
             /#)
-        return calls.first { call in
+        let said = calls.first { call in
             guard call.range.lowerBound > text.startIndex else { return true }
             let before = text[text.index(before: call.range.lowerBound)]
             return ["本人", "我"].contains(call.output.1) ? before.isPunctuation || before.isWhitespace : !"的》」）".contains(before)
+        }.map { String($0.output.0) }
+        return said ?? text.matches(of: #/
+            ([和与跟同陪替给向]) (?:作者|博主|楼主|笔者) (?!们|权|署名)
+            | (作者|博主|楼主|笔者) (?: 自己 | 小时候 | 童年 | 的 (?:父|母|爸|妈|妻|丈夫|孩子|儿子|女儿|哥|姐|弟|妹|朋友|同事|同学|老师|家|老家) )
+            /#).first { call in
+            guard call.output.1 == nil, call.range.lowerBound > text.startIndex else { return true }
+            return !"的》」）".contains(text[text.index(before: call.range.lowerBound)])
         }.map { String($0.output.0) }
     }
 

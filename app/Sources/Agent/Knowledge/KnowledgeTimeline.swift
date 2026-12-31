@@ -2,16 +2,21 @@ import Foundation
 
 /// 主题页下面那条时间线（知识库第 19 张）：不另写一份，照这一页放着的说法排。
 /// 写着「时间线上那一句」的上，日子用事情发生的那天；不知道的用那一份发布的日子，写明是发布；都没有的不上。同一天、同一份带来的合成一条。
-/// 那天不算数了的旧句挂在下面；有旧句、却没写那一句的，用换上来的那条的小名字和短句，没有换上来的写为什么。当时就说错了的不上。
+/// 那天不算数了的旧句挂在下面；有旧句、却没写那一句的，用换上来的那条的小名字和短句，没有换上来的写「某某」不再算数，为什么写在那一句自己下面。
+/// 当时就说错了的不上。
 struct KnowledgeTimeline {
     private struct Entry {
         var on: String
         var published: Bool
         var texts: [String] = []
+        /// 没有哪句接替的几句，各叫什么
+        var ended: [String] = []
         /// 照它写的几句（换过的还是原来那一句）
         var said: [String] = []
         var olds: [String] = []
         var item: String?
+
+        var text: String { (texts + (ended.isEmpty ? [] : [ended.joined() + "不再算数"])).joined(separator: "；") }
     }
 
     private let placed: [KnowledgeStore.Placed]
@@ -30,7 +35,7 @@ struct KnowledgeTimeline {
     var moments: [Knowledge.Moment] {
         entries.enumerated().sorted { ($0.element.on, $1.offset) > ($1.element.on, $0.offset) }.map { _, one in
             let claims = one.said.compactMap(now).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            return .init(on: one.on, published: one.published ? true : nil, text: one.texts.joined(separator: "；"), claims: claims, olds: one.olds,
+            return .init(on: one.on, published: one.published ? true : nil, text: one.text, claims: claims, olds: one.olds,
                          who: who(one.said), item: one.item)
         }
     }
@@ -54,14 +59,17 @@ struct KnowledgeTimeline {
         let next = old.row["became"].flatMap { byId[$0] }
         if let next, let at = entries.firstIndex(where: { $0.said.contains(next.id) }) { return entries[at].olds.append(old.id) }
         // 同一天同一份划掉的，已经有一条了
+        let name = "「\(old.label ?? KnowledgeWording.head(of: old.short ?? old.row["text"] ?? ""))」"
         if let until = old.row["until"], let at = entries.firstIndex(where: { $0.on == until && !$0.published && ($0.item == old.over || old.over == nil) }) {
-            return entries[at].olds.append(old.id)
+            entries[at].olds.append(old.id)
+            // 那一条说的只是别的几句不再算数了，这一句也写上
+            if !entries[at].ended.isEmpty, !entries[at].ended.contains(name) { entries[at].ended.append(name) }
+            return
         }
-        let replaced = next.flatMap { old.turned(into: $0) ? $0 : nil }
-        let short = replaced.map { [$0.label, $0.short ?? KnowledgeWording.head(of: $0.row["text"] ?? "")].compactMap { $0 }.joined(separator: "：") }
-        guard let text = short ?? old.row["because"].flatMap({ $0.isEmpty ? nil : $0 }) else { return }
+        let short = next.map { [$0.label, $0.short ?? KnowledgeWording.head(of: $0.row["text"] ?? "")].compactMap { $0 }.joined(separator: "：") }
         guard let when = old.row["until"].map({ ($0, false) }) ?? next.flatMap(Self.day) else { return }
-        entries.append(.init(on: when.0, published: when.1, texts: [text], said: next.map { [$0.id] } ?? [], olds: [old.id], item: old.over))
+        entries.append(.init(on: when.0, published: when.1, texts: short.map { [$0] } ?? [], ended: short == nil ? [name] : [],
+                             said: next.map { [$0.id] } ?? [], olds: [old.id], item: old.over))
     }
 
     /// 换过的一句，现在是页上哪一句

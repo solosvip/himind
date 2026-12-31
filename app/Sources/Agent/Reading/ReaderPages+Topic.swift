@@ -91,7 +91,9 @@ extension ReaderPages {
         let newer = claim.newer.map { one in
             "用户自己定的，后来有收藏说得不一样" + (one.why.isEmpty ? "" : "：" + one.why) + (one.claim.flatMap { numbers[$0] }.map { "，见说法 \($0)" } ?? "")
         }
-        let notes = [claim.holds.map { "只在：" + $0 }, claim.since.map { $0 + " 起" }, claim.until.map { "到 " + $0 }, claim.doubt.map { reason("说不准", $0) }, newer]
+        let isOneDay = claim.since != nil && claim.since == claim.until
+        let notes = [claim.holds.map { "只在：" + $0 }, claim.since.map { isOneDay ? $0 : $0 + " 起" }, claim.until.flatMap { isOneDay ? nil : "到 " + $0 },
+                     claim.doubt.map { reason("说不准", $0) }, newer]
             .compactMap { $0 }
         return notes.isEmpty ? "" : "（" + notes.joined(separator: "；") + "）"
     }

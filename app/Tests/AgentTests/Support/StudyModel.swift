@@ -23,6 +23,8 @@ final class StudyModel: AIAsker, @unchecked Sendable {
         /// 碰到这条旧的，怎样；改成的写 text
         var old = ""
         var how = StudyAnswer.How.same
+        /// 从哪天起；动旧的没写的，照 11 月 9 日
+        var since = ""
     }
 
     /// 靠着别的一条才成立的：那一条在「刚变的」里，这一条就跟着动；head 是那一页的「是什么」改成
@@ -36,6 +38,8 @@ final class StudyModel: AIAsker, @unchecked Sendable {
         var short = ""
         var why = ""
         var head = ""
+        /// 旧句里写着靠什么的那几个字；空的抄整句
+        var leans = ""
     }
 
     /// 要新开一页时怎么写
@@ -204,7 +208,8 @@ final class StudyModel: AIAsker, @unchecked Sendable {
             let spots = on.components(separatedBy: "、").compactMap { $0.components(separatedBy: " ").last }.map { page in
                 JSONValue.object(["页": .string(page), "短句": .string(tied.short)])
             }
-            reply.turned.append(.object(["id": .string(old), "怎样": .string(tied.how.rawValue), "内容": .string(tied.text), "从": .string("2026-11"),
+            reply.turned.append(.object(["id": .string(old), "靠着": .string(tied.leans.isEmpty ? tied.old : tied.leans),
+                                         "怎样": .string(tied.how.rawValue), "内容": .string(tied.text), "从": .string("2026-11"),
                                          "凭": .string(to), "放在": .array(tied.short.isEmpty ? [] : spots), "为什么": .string(tied.why)]))
         }
         return reply
@@ -225,11 +230,13 @@ final class StudyModel: AIAsker, @unchecked Sendable {
 
     static func said(_ id: String, _ fact: Fact, _ spots: [JSONValue]) -> JSONValue {
         .object(["id": .string(id), "内容": .string(fact.text.isEmpty ? fact.says : fact.text), "谁说的": .string(fact.who), "看法": .bool(fact.opinion),
+                 "从": .string(fact.since),
                  "原话": .string(fact.says), "放在": .array(spots)])
     }
 
     static func turned(_ code: String, _ fact: Fact, by: String = "", quote: String = "", spots: [JSONValue] = []) -> JSONValue {
-        .object(["id": .string(code), "怎样": .string(fact.how.rawValue), "内容": .string(fact.how == .changed ? fact.text : ""), "从": .string("2026-11-09"),
+        .object(["id": .string(code), "怎样": .string(fact.how.rawValue), "内容": .string(fact.how == .changed ? fact.text : ""),
+                 "从": .string(fact.since.isEmpty ? "2026-11-09" : fact.since),
                  "凭": .string(by), "谁说的": .string(fact.who), "原话": .string(quote), "放在": .array(spots), "为什么": .string("新的这份说了")])
     }
 }

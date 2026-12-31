@@ -74,7 +74,7 @@ struct Student: Sendable {
         read.model = first.model
         var kept: StudyCheck?, wrong = ["没有交成上面写的那个 JSON"], wider = pages
         if let answer = StudyAnswer(first.text) {
-            let check = StudyCheck(answer, draft: read.draft, finder: quotes, names: names, round: .read)
+            let check = StudyCheck(answer, draft: read.draft, finder: quotes, names: names, round: .read, title: source.title)
             kept = check
             wrong = check.troubles
             // 重名的那一页，没给它看过就拿来看看，再认一回
@@ -89,7 +89,9 @@ struct Student: Sendable {
             guard !wrong.isEmpty else { return take(check, quotes, source, &read) }
         }
         let second = try await ask(SettleText.question(StudyGuide.read, material(wider), again: .wrong(first.text, wrong)), false)
-        if let answer = StudyAnswer(second.text) { kept = StudyCheck(answer, draft: read.draft, finder: quotes, names: names, round: .read) }
+        if let answer = StudyAnswer(second.text) {
+            kept = StudyCheck(answer, draft: read.draft, finder: quotes, names: names, round: .read, title: source.title)
+        }
         guard let kept else { throw Failure(answer: second.text) }
         take(kept, quotes, source, &read)
     }

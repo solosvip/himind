@@ -55,6 +55,10 @@ struct StudyAnswer: Sendable, Equatable {
         var how: How?
         var text = "", holds = "", from = "", by = "", who = "", quote = "", why = ""
         var spots: [Spot] = []
+        /// 「从」写的是「照旧」：一直就是这样，只是话说得更准了，日子跟旧的那句
+        var sameDays = false
+        /// 跟着改的：旧句里写着它靠什么的那几个字
+        var leans = ""
     }
 
     /// 一页开头那句「是什么」改成
@@ -102,7 +106,8 @@ struct StudyAnswer: Sendable, Equatable {
         }
         turned = rows("动旧的").map {
             .init(id: text($0["id"]), how: How(rawValue: text($0["怎样"])), text: text($0["内容"]), holds: text($0["条件"]), from: text($0["从"]),
-                  by: text($0["凭"]), who: text($0["谁说的"]), quote: text($0["原话"]), why: text($0["为什么"]), spots: spots($0["放在"]))
+                  by: text($0["凭"]), who: text($0["谁说的"]), quote: text($0["原话"]), why: text($0["为什么"]), spots: spots($0["放在"]),
+                  sameDays: text($0["从"]).contains("照旧"), leans: text($0["靠着"]))
         }
         heads = rows("页头").map { .init(id: text($0["id"]), what: text($0["是什么"])) }.filter { !$0.id.isEmpty && !$0.what.isEmpty }
     }

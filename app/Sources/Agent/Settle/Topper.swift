@@ -51,12 +51,12 @@ struct TopSteps {
         // 「结论」在「常见误解」上面：都是放到最前头，后开的在上，所以倒着来
         for (code, name, now) in page.sections.reversed() where read.must[code] == nil {
             let isVerdict = code == WriteQuestion.verdict.code
-            if let text = answer.bodies[code] {
+            if let text = read.body(code) {
                 let facet = now.id ?? "$" + code
                 if now.id == nil { steps.append(Step(op: .facet, topic: page.id, name: name, ref: facet, first: true)) }
                 steps.append(Step(op: .write, facet: facet, text: real(text)))
                 if isVerdict { hasVerdict = true }
-            } else if answer.emptied.contains(code), let id = now.id, !now.text.isEmpty {
+            } else if read.isEmptied(code), let id = now.id, !now.text.isEmpty {
                 steps.append(Step(op: .clear, facet: id))
                 if isVerdict { hasVerdict = false }
             }
