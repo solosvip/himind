@@ -112,7 +112,7 @@ enum ReaderPages {
         var lines = ["### \(title)", facts([source(item.source), item.authorName, sent, "存于 " + LocalTime.day(item.savedAt, timeZone)])]
         if !passage.isEmpty, passage != title { lines.append(passage) }
         if let review = kept.review, let text = review.verdict { lines.append("能信多少：" + verdict(text, review.why)) }
-        lines.append(item.url)
+        lines.append(origin(item.url, title))
         lines.append(item.sourceId.map { "编号 \(item.source)/\($0)" } ?? "（只存了链接，还没有内容）")
         return lines.joined(separator: "\n")
     }
@@ -124,12 +124,17 @@ enum ReaderPages {
 
     static func facts(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
 
+    /// 出自哪里。自己存的文件没有网址，写它叫什么（不知道叫什么的不写），不写内部的编号
+    static func origin(_ url: String, _ title: String? = nil) -> String {
+        url.hasPrefix(LocalFileRecord.scheme) ? "自己存的文件" + (title.map { "《\(flat($0, 80))》" } ?? "") : url
+    }
+
     // MARK: - 一个条目
 
     static func entry(_ entry: Knowledge.Entry, _ review: Knowledge.Original.One?, timeZone: TimeZone) -> String {
         let item = entry.item
         var parts = ["# \(entry.title)", entry.summary,
-                     "拆自 \(facts([item.author, "存于 " + LocalTime.day(item.savedAt, timeZone), item.url]))　编号 \(item.key)"]
+                     "拆自 \(facts([item.author, "存于 " + LocalTime.day(item.savedAt, timeZone), origin(item.url, item.title)]))　编号 \(item.key)"]
         if let review, let text = review.verdict { parts.append("能信多少：" + verdict(text, review.why)) }
         if let stake = entry.stake { parts.append("利害关系：\(stake)") }
         if let idea = entry.idea { parts.append("状态：" + state(idea, timeZone)) }

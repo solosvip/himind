@@ -157,6 +157,9 @@ import Testing
         _ = try await G.post(open.agent, TrashAPI.trash, #"{"ids": [\#(item)], "trashed": true}"#)
         let left = try await open.use("read", ["id": .string("p\(one.id)")])
         #expect(!left.failed && left.text.contains(text) && !left.text.contains("编号 x/100"), "收藏放进废纸篓，提示词自己一份还在；读不到的收藏不给编号")
+        try open.agent.sql("UPDATE prompts SET url = 'himind-local:ab12'")
+        let own = try await open.use("read", ["id": .string("p\(one.id)")])
+        #expect(own.text.contains(" · 自己存的文件\n") && !own.text.contains("himind-local"), "自己存的图没有网址，不写内部的编号：\(own.text)")
         for wrong in ["p99", "p", "p1x"] { #expect(try await open.use("read", ["id": .string(wrong)]).failed, "\(wrong)") }
     }
 

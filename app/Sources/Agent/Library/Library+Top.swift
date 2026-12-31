@@ -71,7 +71,7 @@ extension Library {
         let direct = claim.supports.filter { $0.relation == .same }, supports = direct.isEmpty ? claim.supports : direct
         func some(_ all: [String?]) -> [String] { all.compactMap { $0 }.reduce(into: []) { if !$1.isEmpty, !$0.contains($1), $0.count < 3 { $0.append($1) } } }
         return .init(id: claim.id, label: claim.label, short: claim.short, text: claim.text, holds: claim.holds, since: claim.since, doubt: claim.doubt,
-                     mark: claim.mark, why: claim.why, 
+                     mark: claim.mark, why: claim.why, spots: KnowledgeWording.isHazy(claim.why) ? Set(direct.map(\.item)).count : nil,
                      who: some(supports.map { Speaker.name(($0.from == .relayed ? $0.who : nil) ?? items[$0.item]?.author ?? "") }),
                      day: supports.first.flatMap { items[$0.item]?.publishedAt }.map { LocalTime.day($0, zone) }, stakes: some(claim.supports.map(\.stake)),
                      needsName: (claim.label == nil || claim.short == nil) && !claim.editedFields.contains("text"))

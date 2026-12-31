@@ -18,6 +18,8 @@ struct TopQuestion: Sendable {
         var doubt: String?
         var mark: Knowledge.Mark
         var why = ""
+        /// 不止一处这么写，有的没写是谁：一共几处。别的情况空着
+        var spots: Int?
         /// 谁说的、哪天
         var who: [String] = []
         var day: String?
@@ -155,9 +157,10 @@ private extension TopQuestion.Row {
         let notes = [holds.map { "只在：" + $0 }, since.map { $0 + " 起" }, doubt.map { "说不准：" + $0 }].compactMap { $0 }.map { SettleText.line($0, limit: limit) }
         let by = [who.joined(separator: "、"), day ?? ""].filter { !$0.isEmpty }.joined(separator: "，")
         // 只写谁说的那几种「凭什么」，后面已经写着是谁了
-        let because = why.hasPrefix("仅") || why.hasSuffix("都这么说") || why.hasPrefix("个人观点") || why.hasSuffix("的个人观点") ? "" : why
+        let because = spots != nil || why.hasPrefix("仅") || why.hasSuffix("都这么说") || why.hasPrefix("个人观点") || why.hasSuffix("的个人观点") ? "" : why
         return code + "［" + (needsName ? "没有名字" : SettleText.line(label ?? "")) + "］" + SettleText.line(text, limit: limit)
-            + (notes.isEmpty ? "" : "（" + notes.joined(separator: "；") + "）") + "［\(mark.name)］" + SettleText.line(by)
+            + (notes.isEmpty ? "" : "（" + notes.joined(separator: "；") + "）")
+            + "［" + (spots.map { "\($0) 处这么写，没写全是谁，也许是同一个人" } ?? mark.name) + "］" + SettleText.line(by)
             + (stakes.isEmpty ? "" : "。利害关系：" + SettleText.line(stakes.joined(separator: "；"), limit: limit))
             + (because.isEmpty ? "" : "。" + SettleText.line(because, limit: limit))
     }

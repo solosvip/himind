@@ -159,7 +159,7 @@ extension ReaderPages {
             case .against: "相反的说法"
             }
             let item = sources[support.item]
-            let who = facts([item?.author ?? "", item.map { "存于 " + LocalTime.day($0.savedAt, timeZone) } ?? "", item?.url ?? ""])
+            let who = facts([item?.author ?? "", item.map { "存于 " + LocalTime.day($0.savedAt, timeZone) } ?? "", item.map { origin($0.url, $0.title) } ?? ""])
             let stake = support.stake.map { "（利害关系：\($0)）" } ?? "", quote = support.quotes.first.map { "原话「\($0.now ?? $0.text)」" } ?? support.text
             lines.append("   - \(relation)：\(quote)\(fault(support))\(stake)　\(who)　编号 \(support.item)")
         }

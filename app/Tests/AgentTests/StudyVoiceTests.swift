@@ -41,11 +41,14 @@ import Testing
         let told = Fact(says: StudyTests.warm.says, who: "网友"), second = Self.again("有人试过，手冲 92 度好", "有人"), third = Self.again("手冲我用 92 度")
         let run = try await StudyTests.start(StudyModel([told, second, third], pages: StudyTests.pages))
         defer { run.agent.stop() }
-        for (id, fact, by, why) in [("101", told, StudyTests.Walk.lin, "仅一处来源"), ("102", second, StudyTests.Walk.mu, "几处都没写是谁说的"),
-                                    ("103", third, Self.zhou, "仅老周一处写明是谁说的")] {
+        for (id, fact, by, why, spots) in [("101", told, StudyTests.Walk.lin, "仅一处来源", nil), ("102", second, StudyTests.Walk.mu, "几处都没写是谁说的", 2),
+                                           ("103", third, Self.zhou, "仅老周一处写明是谁说的", 3)] as [(String, Fact, (handle: String, name: String), String, Int?)] {
             try await StudyTests.keep(run, id, [fact.says], by: by)
             let claim = try await Self.claim(run)
             #expect(claim.mark == .single && claim.why == why && claim.supports.last?.item == "x/" + id, "\(claim)")
+            let page = try run.agent.rows("SELECT f.parent FROM kb_places p JOIN kb_nodes f ON f.id = p.facet WHERE p.claim = '\(claim.id)'")[0][0].text ?? ""
+            let rows = try await run.library.pageForTop(page).rows
+            #expect(rows.first { $0.id == claim.id }?.spots == spots, "写最上面那几样时，给它看的是几处")
         }
     }
 
