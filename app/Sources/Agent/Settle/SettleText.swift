@@ -6,8 +6,12 @@ enum SettleText {
     struct Again: Sendable, Equatable {
         var answer: String
         var ask: String
+        /// 带上的是上一回的哪些
+        var lead = "你上一回交的是："
+        /// 只带不对的那几处时这么说
+        static let onlyWrong = "你上一回交的，别的都收下了，只有这几处不对："
 
-        /// 有几处不对：说清错在哪，整份重交
+        /// 读不出样子的、总共就几行的：说清错在哪，整份重交。能分出是哪几条不对的，只要那几条（StudyPatch、Writer、Verifier）
         static func wrong(_ answer: String, _ troubles: [String]) -> Again {
             .init(answer: answer, ask: "这几处不对：\n" + troubles.map { "- " + $0 }.joined(separator: "\n") + "\n\n照上面的说明改好，整份重新交一遍，别的话不写。")
         }
@@ -17,7 +21,7 @@ enum SettleText {
     static func question(_ guide: String, _ material: String, again: Again? = nil) -> String {
         let text = guide + "\n\n=====\n<材料>\n" + material + "\n</材料>"
         guard let again else { return text }
-        return text + "\n\n=====\n你上一回交的是：\n<上一回>\n" + sealed(again.answer) + "\n</上一回>\n\n" + again.ask
+        return text + "\n\n=====\n\(again.lead)\n<上一回>\n" + sealed(again.answer) + "\n</上一回>\n\n" + again.ask
     }
 
     /// 收藏里的字放进材料：压成一行，也写不出 </材料> 来。它跳不出材料那一块，也装不成材料里的另一段

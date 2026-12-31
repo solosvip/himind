@@ -43,13 +43,26 @@ struct TopAnswer: Sendable, Equatable {
         return KnowledgeWording.ended(SettleText.stripped(bare))
     }
 
-    /// 重交的那几样换上去，别的照旧
+    /// 其中几样，照交回来的样子写回去：再问时带上
+    func written(_ parts: Set<String>) -> String {
+        parts.sorted(by: WriteAnswer.before).map { code in
+            switch code.first {
+            case "F": "\(code)：" + (briefs[code] ?? "（没写）")
+            case "S": "补 \(code)｜" + (labels[code].map { "\($0.label)｜\($0.short)" } ?? "（没写）")
+            default: "\(code)\n" + (bodies[code] ?? (emptied.contains(code) ? "没有" : "（没写）"))
+            }
+        }.joined(separator: "\n")
+    }
+
+    /// 重写的那几样换上去，别的照旧
     func taking(_ parts: Set<String>, from other: TopAnswer) -> TopAnswer {
         var merged = self
         for code in parts {
             switch code.first {
             case "F": merged.briefs[code] = other.briefs[code] ?? briefs[code]
             case "S": merged.labels[code] = other.labels[code] ?? labels[code]
+            // 没交的，留着原来那份
+            case _ where other.bodies[code] == nil && !other.emptied.contains(code): continue
             default:
                 merged.bodies[code] = other.bodies[code]
                 if other.emptied.contains(code) { merged.emptied.insert(code) } else { merged.emptied.remove(code) }

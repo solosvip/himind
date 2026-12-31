@@ -1,7 +1,7 @@
 import Foundation
 
 /// 用户在一页上改了一行（知识库第 35 张）：把整句，和它在别的几页上的短句，改成和他写的一样的意思。
-/// 不对的退回去重交一回；整句还是不对就不收，照旧先用他写的那几个字；哪一页的短句不对，那一页照旧写整句。
+/// 不对的那几行退回去重写一回；整句还是不对就不收，照旧先用他写的那几个字；哪一页的短句不对，那一页照旧写整句。
 struct Rewording: Sendable {
     struct Row: Sendable, Equatable {
         /// 别的一页上的短句
@@ -29,6 +29,8 @@ struct Rewording: Sendable {
         /// 哪一页（主题）→ 短句
         var shorts: [String: String] = [:]
         var troubles: [String] = []
+        /// 不对的是哪几行：「整句」「P1」
+        var wrong: [String] = []
         var model = ""
     }
 
@@ -37,13 +39,18 @@ struct Rewording: Sendable {
     /// 整句没改成的是 nil
     func write(_ row: Row) async throws -> Result? {
         let material = Self.material(row)
-        var last = try await ask(SettleText.question(Self.guide, material), false), read = Self.read(last.text, row)
-        if !read.troubles.isEmpty {
-            last = try await ask(SettleText.question(Self.guide, material, again: .wrong(last.text, read.troubles)), false)
-            let next = Self.read(last.text, row)
+        let first = try await ask(SettleText.question(Self.guide, material), false), lines = Self.lines(first.text, row)
+        var read = Self.read(lines, row)
+        if !read.wrong.isEmpty {
+            let shown = read.wrong.map { "\($0)：" + (lines[$0] ?? "（没写）") }.joined(separator: "\n")
+            let asked = "哪里不对：\n" + read.troubles.map { "- " + $0 }.joined(separator: "\n")
+                + "\n\n照上面的说明改好，只交这几行：\(read.wrong.joined(separator: "、"))。别的收下了，不要再交；别的话也不写。"
+            let again = SettleText.Again(answer: shown, ask: asked, lead: SettleText.Again.onlyWrong)
+            let second = try await ask(SettleText.question(Self.guide, material, again: again), false)
+            let better = Self.lines(second.text, row).filter { read.wrong.contains($0.key) }, next = Self.read(lines.merging(better) { $1 }, row)
             if next.troubles.count <= read.troubles.count { read = next }
         }
-        read.model = last.model
+        read.model = first.model
         return read.whole.isEmpty ? nil : read
     }
 
@@ -54,13 +61,19 @@ struct Rewording: Sendable {
             + row.others.enumerated().map { "P\($0 + 1)「\(SettleText.line($1.name))」" + named($1.label, $1.short) }).joined(separator: "\n")
     }
 
-    /// 他写的数，整句里一个不能少；材料里没有的数不收
-    static func read(_ text: String, _ row: Row) -> Result {
-        var result = Result(), found: [String: String] = [:]
+    /// 交回来的几行：「整句」「P1」→ 写的什么
+    static func lines(_ text: String, _ row: Row) -> [String: String] {
         let names = ["整句"] + row.others.indices.map { "P\($0 + 1)" }
-        for line in SettleText.lines(text) {
+        return SettleText.lines(text).reduce(into: [:]) { found, line in
             if let (name, value) = SettleText.labelled(line, names), !value.isEmpty { found[name] = value }
         }
+    }
+
+    static func read(_ text: String, _ row: Row) -> Result { read(lines(text, row), row) }
+
+    /// 他写的数，整句里一个不能少；材料里没有的数不收
+    static func read(_ found: [String: String], _ row: Row) -> Result {
+        var result = Result()
         let proof = SettleProof(material(row))
         func wrong(_ name: String, _ text: String?, _ longest: Int) -> String? {
             guard let text else { return "\(name)没写" }
@@ -71,11 +84,13 @@ struct Rewording: Sendable {
         let whole = found["整句"], lost = whole.map { SettleProof($0).missing(in: row.after) } ?? []
         if let trouble = wrong("整句", whole, 200) ?? (lost.isEmpty ? nil : "整句里少了他写的：\(lost.joined(separator: "、"))") {
             result.troubles.append(trouble)
+            result.wrong.append("整句")
         } else { result.whole = whole ?? "" }
         for (index, spot) in row.others.enumerated() {
             let name = "P\(index + 1)"
             if let trouble = wrong(name, found[name], StudyCheck.longest.short) {
                 result.troubles.append(trouble)
+                result.wrong.append(name)
             } else { result.shorts[spot.topic] = found[name] }
         }
         return result

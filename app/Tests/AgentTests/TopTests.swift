@@ -215,13 +215,20 @@ import Testing
         let asked = ScriptedAsk([bad, good]), result = try await Topper(ask: { text, _ in await asked.next(text) }).write(question)
         let again = await asked.questions
         #expect(again.count == 2 && again[1].hasSuffix("""
-            这几处不对：
+            哪里不对：
             - F2：没写这一节的一句
             - J0：「磨细一格」没标出处：凭哪几句定的，标在「选择」那一格
 
-            照上面的说明改好，整份重新交一遍，别的话不写。
+            照上面的说明改好，只交这几样：F2、J0。别的收下了，不要再交；别的话也不写。
             """), "\(again.last?.suffix(300) ?? "")")
+        let shown = try #require(again[1].components(separatedBy: "\n<上一回>\n").last)
+        #expect(shown.hasPrefix("F2：（没写）\nJ0\n| 情况 |") && !shown.contains("F1：") && !shown.contains("M0"), "只带不对的那几样：\(shown)")
         #expect(result.failed.isEmpty && result.steps == TopSteps(TopReader(.read(good, names: question.names), for: question), for: question).steps)
+
+        // 只交那两样的，和整份交的一样；又把收下过的改了一遍的，照原来的
+        let table = try #require(good.components(separatedBy: "\n\n").first { $0.hasPrefix("J0") })
+        let few = ScriptedAsk([bad, "F1：收下过的换了个说法\nF2：滴得太快就磨细一格\n\n" + table])
+        #expect(try await Topper(ask: { text, _ in await few.next(text) }).write(question).steps == result.steps)
 
         let stubborn = ScriptedAsk([bad]), left = try await Topper(ask: { text, _ in await stubborn.next(text) }).write(question)
         #expect(await stubborn.questions.count == 3)

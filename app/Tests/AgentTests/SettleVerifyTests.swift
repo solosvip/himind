@@ -454,7 +454,11 @@ import Testing
         let once = try await place([good]), twice = try await place([bad, good])
         #expect(once.asked.count == 1 && !once.asked[0].online && once.plan == twice.plan)
         #expect(twice.asked.count == 2 && twice.asked[1].question.contains("- 第 1 句写的 S8，材料里没有这个号"))
-        #expect(try await place([poor, bad]).plan.rest.first { $0.op == .skip }?.why == "")
+        let last = "5. \(SettlePlaceTests.said[4].prefix(8))\n归到："
+        #expect(try await place([poor, last + "随便\n为什么：乱写"]).plan.rest.first { $0.op == .skip }?.why == "")
+        // 只交要改的那一句就行；没点名的又改了一遍，照原来的
+        let few = try await place([poor, bad.components(separatedBy: "\n").prefix(4).joined(separator: "\n") + "\n" + last + "不上树\n为什么：过了周末就没用了"])
+        #expect(few.plan == once.plan && few.asked[1].question.contains("只交这几处：第 5 句，"), "\(few.asked[1].question.suffix(200))")
         await #expect(throws: Placer.Failure.self) { try await place([bad, bad]) }
     }
 }

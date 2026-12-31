@@ -258,6 +258,8 @@ import Testing
         defer { run.agent.stop() }
         try await Self.keep(run, "101", [Self.warm.says])
         #expect(run.model.asked == "读读" && run.model.asked(.read).last?.contains("说法 a9 的原话在这份里找不到，要一字不差地抄这份里连着的一小段") == true)
+        let again = try #require(run.model.asked(.read).last?.components(separatedBy: "\n<上一回>\n").last)
+        #expect(again.contains("编出来的一句") && !again.contains(Self.warm.says), "只带不对的那一条：\(again)")
         #expect(try await Self.page(run, "手冲咖啡")?.claims.map(\.text) == [Self.warm.says])
         #expect(try Self.report(run).dropped == ["「编出来的一句」：原话在原文中找不到"])
     }
@@ -275,9 +277,45 @@ import Testing
         defer { run.agent.stop() }
         try await Self.keep(run, "101", [Self.warm.says])
         try await Self.keep(run, "102", [Self.paper.says, "手冲咖啡"], by: Walk.mu)
-        #expect(run.model.asked == "读读读" && run.model.asked(.read).last?.contains("「手冲咖啡」已经是 t1「手冲咖啡」") == true, "\(run.model.asked)")
+        #expect(run.model.asked == "读读读" && run.model.asked(.read).last?.contains("新1 用的「手冲咖啡」已经是 t1「手冲咖啡」") == true, "\(run.model.asked)")
         #expect(try Self.names(run) == (fixed ? ["手冲咖啡"] : ["手冲咖啡", "手冲咖啡（咖啡）"]))
         #expect(try await Self.page(run, "手冲咖啡")?.claims.count == (fixed ? 2 : 1))
+    }
+
+    @Test("一条不对：只换那一条；它把收下过的又写了一遍，照原来的") func onlyWrong() async throws {
+        let model = Model(Self.facts) { kind, nth in
+            guard kind == .read else { return .usual }
+            return .edits { reply, seen in
+                let page = reply.claims.first?["放在"].array?.first?["页"].string ?? ""
+                let warm = Fact(says: Self.warm.says, text: nth == 1 ? "收下过的那一句" : "又换了个说法", on: Self.warm.on)
+                let paper = Fact(says: nth == 1 ? "原文里没有的话" : Self.paper.says, text: "改好的那一句", on: Self.paper.on)
+                reply.claims = [Model.said("a1", warm, [Model.spot(page, warm)]), Model.said("a2", paper, [Model.spot(page, paper)])]
+            }
+        }
+        let run = try await Self.start(model)
+        defer { run.agent.stop() }
+        try await Self.keep(run, "101", [Self.warm.says, Self.paper.says])
+        #expect(run.model.asked == "读读", "\(run.model.asked)")
+        #expect(try await Set(Self.page(run, "手冲咖啡")?.claims.map(\.text) ?? []) == ["收下过的那一句", "改好的那一句"])
+        #expect(try Self.report(run).dropped == nil)
+    }
+
+    @Test("重名的说是同一样：只回一格「合并」，那几条都进了库里那一页，不另开一页") func joined() async throws {
+        let model = Model(Self.facts) { kind, nth in
+            guard kind == .read, nth > 1 else { return .usual }
+            return .edits { reply, _ in
+                reply.things = nth == 2 ? [Model.thing("新1", .init(name: "手冲咖啡", what: "一种冲法"))] : []
+                reply.claims = nth == 2 ? [Model.said("a1", Self.paper, [Model.spot("新1", Self.paper)])] : []
+                reply.joins = nth == 2 ? [] : [.object(["留": .string("t1"), "并进来": .string("新1"), "凭什么": .string("说的是一回事")])]
+            }
+        }
+        let run = try await Self.start(model)
+        defer { run.agent.stop() }
+        try await Self.keep(run, "101", [Self.warm.says])
+        try await Self.keep(run, "102", [Self.paper.says, "手冲咖啡"], by: Walk.mu)
+        let names = try Self.names(run)
+        #expect(run.model.asked == "读读读" && names == ["手冲咖啡"], "\(run.model.asked) \(names)")
+        #expect(try await Set(Self.page(run, "手冲咖啡")?.claims.map(\.text) ?? []) == [Self.warm.says, Self.paper.says])
     }
 
     @Test("原文是外文、头一遍没找着的旧说法：拿新写的几条再找一遍，给它看，该划的划") func glances() async throws {

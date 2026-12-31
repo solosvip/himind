@@ -1,6 +1,6 @@
 import Foundation
 
-/// 写一页最上面那几样（知识库第 35 张）：问、读、核对，不对的退回去重交，最多两回；还不对的那一样不要，别的照收。
+/// 写一页最上面那几样（知识库第 35 张）：问、读、核对，不对的那几样退回去重写，最多两回；还不对的那一样不要，别的照收。
 struct Topper: Sendable {
     struct Result: Sendable {
         var steps: [Knowledge.Settle.Step] = []
@@ -15,19 +15,29 @@ struct Topper: Sendable {
     let ask: SettleAsk
 
     func write(_ question: TopQuestion) async throws -> Result {
-        var last = try await ask(SettleText.question(SettleGuides.top, question.material), false)
-        let model = last.model
-        var read = TopReader(.read(last.text, names: question.names), for: question)
+        let first = try await ask(SettleText.question(SettleGuides.top, question.material), false)
+        var read = TopReader(.read(first.text, names: question.names), for: question)
         for round in 0..<Writer.rounds {
             let parts = read.troubled(only: round > 0)
             guard !parts.isEmpty else { break }
-            last = try await ask(SettleText.question(SettleGuides.top, question.material, again: .wrong(last.text, read.troubles(parts))), false)
-            // 重交反而写坏了的，照原来的
-            let next = TopReader(.read(last.text, names: question.names), for: question)
-            read = TopReader(read.answer.taking(parts.filter { next.weight($0) <= read.weight($0) }, from: next.answer), for: question)
+            let asked = SettleText.question(SettleGuides.top, question.material, again: Self.again(read, parts))
+            let better = try await ask(asked, false)
+            // 重写反而写坏了的，照原来的
+            let next = TopReader(.read(better.text, names: question.names), for: question)
+            let good = parts.filter { next.weight($0) <= read.weight($0) }
+            read = TopReader(read.answer.taking(good, from: next.answer), for: question)
         }
         let made = TopSteps(read, for: question)
-        return .init(steps: made.steps, hasVerdict: made.hasVerdict, failed: read.failed, troubles: read.troubles(read.troubled(only: true)), model: model)
+        return .init(steps: made.steps, hasVerdict: made.hasVerdict, failed: read.failed,
+                     troubles: read.troubles(read.troubled(only: true)), model: first.model)
+    }
+
+    /// 只带不对的那几样，也只要那几样
+    private static func again(_ read: TopReader, _ parts: Set<String>) -> SettleText.Again {
+        let names = parts.sorted(by: WriteAnswer.before).map { $0.first == "S" ? "补 " + $0 : $0 }
+        let ask = "哪里不对：\n" + read.troubles(parts).map { "- " + $0 }.joined(separator: "\n")
+            + "\n\n照上面的说明改好，只交这几样：\(names.joined(separator: "、"))。别的收下了，不要再交；别的话也不写。"
+        return .init(answer: read.answer.written(parts), ask: ask, lead: SettleText.Again.onlyWrong)
     }
 }
 

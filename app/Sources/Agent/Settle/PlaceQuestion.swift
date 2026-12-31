@@ -131,6 +131,6 @@ struct PlaceQuestion: Sendable {
                 + alike.flatMap { wider.show($0, Dictionary(grouping: near, by: \.facet)) }.joined(separator: "\n"))
         }
         guard !asks.isEmpty else { return nil }
-        return (wider, asks.joined(separator: "\n\n") + "\n\n有一个答的就是这件事，就照「归到已有的主题」那一节改，整份重交；都不是，只回两个字：新建。")
+        return (wider, asks.joined(separator: "\n\n") + "\n\n有一个答的就是这件事，就照「归到已有的主题」那一节改，只交改了的那几句，一句还是四行，号照原来的；都不是，只回两个字：新建。")
     }
 }

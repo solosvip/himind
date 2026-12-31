@@ -81,7 +81,7 @@ struct StudyAnswer: Sendable, Equatable {
     /// 读不成是 nil：不是 JSON，或者那几样一样都没有
     init?(_ answer: String) {
         guard let from = answer.firstIndex(of: "{"), let to = answer.lastIndex(of: "}"), from < to,
-              let json = try? JSONValue.parse(Data(answer[from...to].utf8)),
+              let json = MendedJSON.parse(String(answer[from...to])),
               ["东西", "补别名", "合并", "说法", "动旧的", "页头"].contains(where: { json[$0].array != nil }) else { return nil }
         func text(_ value: JSONValue) -> String { (value.string ?? value.int.map(String.init) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
         func texts(_ value: JSONValue) -> [String] { (value.array ?? []).map(text).filter { !$0.isEmpty } }
@@ -103,6 +103,14 @@ struct StudyAnswer: Sendable, Equatable {
         claims = rows("说法").map {
             .init(id: text($0["id"]), text: text($0["内容"]), holds: text($0["条件"]), since: text($0["从"]), until: text($0["到"]), who: text($0["谁说的"]),
                   opinion: yes($0["看法"]), whole: yes($0["整份"]), quote: text($0["原话"]), spots: spots($0["放在"]))
+        }
+        // 没编号的、两条编成一个号的，另编一个：退回去只要其中一条时，说得清是哪一条
+        var known: Set<String> = [], next = 0
+        let all = Set(claims.map(\.id))
+        for index in claims.indices where claims[index].id.isEmpty || !known.insert(claims[index].id).inserted {
+            repeat { next += 1 } while all.contains("a\(next)") || known.contains("a\(next)")
+            claims[index].id = "a\(next)"
+            known.insert(claims[index].id)
         }
         turned = rows("动旧的").map {
             .init(id: text($0["id"]), how: How(rawValue: text($0["怎样"])), text: text($0["内容"]), holds: text($0["条件"]), from: text($0["从"]),
