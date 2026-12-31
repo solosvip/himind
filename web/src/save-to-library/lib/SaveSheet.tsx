@@ -60,7 +60,9 @@ export function SaveSheet({ shell, openSettings }: {
   // 方向和默认勾哪几个都要到了才亮出来：打开以后窗口不自己长高
   if (items && !directions.loading && (plan !== null || error !== null)) opened.current = items;
   // 方向都没要到时只说这一句，别的原因先不提
-  const cannot = directions.lost ? null : none ? '没有开启的拆解方向' : (plan?.cannot ?? null);
+  const why = directions.lost ? null : none ? '没有开启的拆解方向' : (plan?.cannot ?? null);
+  /** 只读、不拆的，用不着拆解的模型：没选它也能开始 */
+  const cannot = why && reading && !chosen.length && needsSettings(why) ? null : why;
   const start = async () => {
     if (!items) return;
     setStarting(true);

@@ -23,7 +23,7 @@ export interface FirstFacts {
   failed: number;
 }
 
-/** 点了去哪：设置里选模型、设置里的拆解方向、收藏的列表、待归类、拆解进度 */
+/** 点了去哪：设置里选模型、设置「知识库」（拆解方向、自动读取）、收藏的列表、待归类、拆解进度 */
 export type FirstGo = 'models' | 'directions' | 'items' | 'waiting' | 'progress';
 
 export interface FirstStep {
@@ -48,7 +48,7 @@ export interface FirstWords {
   at: number;
   next: FirstNext;
   /** 会把什么发给谁：拆解一行、沉淀一行 */
-  sends: readonly [string, string];
+  sends: readonly string[];
 }
 
 const PROGRESS = { button: '查看进度', go: 'progress' } as const;
@@ -70,7 +70,7 @@ function nextOf({ saved, split, settle, direction, entries, fitting, waiting, sp
   return { text: saved ? '在任意一条收藏下方点「存到知识库」' : '保存收藏后，在它下方点「存到知识库」', ...ITEMS };
 }
 
-function sendsOf({ split, settle }: FirstFacts): [string, string] {
+function sendsOf({ split, settle }: FirstFacts): string[] {
   return [
     `拆解时将标题、正文、文字稿、图片中的文字发送给${spaced(split ?? '所选模型')}`,
     `沉淀时将拆出的内容和其他收藏中相近的段落发送给${spaced(settle ?? '所选模型')}`,

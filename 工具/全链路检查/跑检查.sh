@@ -37,19 +37,20 @@ typeset -A linux_chains=(
   备份到服务器 "备份 备份到服务器"
   备份文件  "备份准备 本机文件恢复 导出打得开"
   知识库    "AI模型 知识库 给其他AI用 项目介绍 提示词 重做封面 不开语义搜索"
+  自动读    "AI模型 自动读 不开语义搜索"
 )
 typeset -A chains
 if [[ $OSTYPE == darwin* ]]; then
   chains=("${(@kv)window_chains}") chain_order=(窗口 原版 收藏)
 else
-  chains=("${(@kv)linux_chains}") chain_order=(资料 AI和手机 备份恢复 备份网页 备份到服务器 备份文件 知识库)
+  chains=("${(@kv)linux_chains}") chain_order=(资料 AI和手机 备份恢复 备份网页 备份到服务器 备份文件 知识库 自动读)
 fi
 # 苹果机器上存钥匙的那一串：密钥、备份密码进真的钥匙串。检查版只有一个应用编号、一个默认钥匙串、一块剪贴板：
 # 要存钥匙的段都放进这一串，要用剪贴板的段都放进「窗口」那一串，几串才能同时在一台上跑（Linux 上各用各的文件，没有这两条）
 keyed=(收藏)
 
 # 这个文件夹里的每一段都得在上面哪一串里：新加的忘了写进去，就一直不跑、也没人发现
-e2e_listed=(跑检查 同时跑 准备 开场 小工具 挑端口 停在哪 等备份 CI钥匙串 Linux上 ${=${(v)window_chains}} ${=${(v)linux_chains}})
+e2e_listed=(跑检查 同时跑 准备 开场 小工具 知识库小工具 挑端口 停在哪 等备份 CI钥匙串 Linux上 ${=${(v)window_chains}} ${=${(v)linux_chains}})
 for e2e_file in $here/*.sh; do
   (( ${e2e_listed[(Ie)${e2e_file:t:r}]} )) || { print -r -- "✗ ${e2e_file:t} 不在 跑检查.sh 的哪一串里：新加的一段要写进合适的那一串"; exit 1; }
 done
