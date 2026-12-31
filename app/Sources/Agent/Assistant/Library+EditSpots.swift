@@ -44,13 +44,24 @@ extension Library {
         return (try page ?? knowledge.home(known.topic), page == nil ? nil : spot)
     }
 
-    /// 这一句一共只改了知识库里的一处：窗口直接去那儿。拿掉的、撤了的没地方可去
-    func onlySpot(_ batches: [EditRecords.Batch], _ redone: [Int64], of total: Int) throws -> EditAPI.Spot? {
-        guard total == 1, let row = try batches.flatMap({ try database.edits.rows(of: $0.id) }).first ?? redone.first.flatMap(database.edits.row),
-              row.state == .done, case .known(let known)? = row.edit, known.did != .dropped, known.did != .removed else { return nil }
-        let at = try standing(known)
-        return at.topic.map { .init(topic: $0, claim: at.claim) }
+    /// 改在知识库哪一页、哪一句，窗口去那儿看：一共只改了一处的；就改在他说话时开着的那一页（open）上、没几处的，不把他带走。
+    /// 说法拿掉了的没有哪一句，整页删了的、撤了的没地方可去
+    func onlySpot(_ batches: [EditRecords.Batch], _ redone: [Int64], of total: Int, open: String?) throws -> EditAPI.Spot? {
+        guard (1...Self.fewSpots).contains(total) else { return nil }
+        let rows = try batches.flatMap { try database.edits.rows(of: $0.id) } + redone.compactMap(database.edits.row)
+        var spots: [EditAPI.Spot] = []
+        for row in rows {
+            guard row.state == .done, case .known(let known)? = row.edit, known.did != .removed else { return nil }
+            let at = try standing(known)
+            guard let topic = at.topic else { return nil }
+            spots.append(.init(topic: topic, claim: at.claim))
+        }
+        guard let first = spots.first, Set(spots.map(\.topic)).count == 1 else { return nil }
+        if total > 1, try open.flatMap(knowledge.home) != first.topic { return nil }
+        return spots.first { $0.claim != nil } ?? first
     }
+
+    private static let fewSpots = 3
 
     // MARK: - 他指着的
 

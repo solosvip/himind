@@ -112,7 +112,7 @@ struct SettleNumerals: Sendable {
     private static func read(_ word: Substring) -> [Double] { Double(word).map { [$0] } ?? spoken(word) }
 
     /// 两百五十、三点五、二〇二六；「三五」这种读得出几个的，几个都给
-    private static func spoken(_ word: Substring) -> [Double] {
+    static func spoken(_ word: Substring) -> [Double] {
         let halves = word.split(separator: "点"), letters = Array(halves[0]), values = letters.compactMap { digits[$0] }
         let plain = values.count == letters.count, whole = plain ? values.reduce(0) { $0 * 10 + $1 } : counted(letters)
         let tail = halves.count > 1 ? halves[1].compactMap { digits[$0] } : []

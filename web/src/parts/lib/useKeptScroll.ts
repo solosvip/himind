@@ -12,6 +12,10 @@ export function useKeptScroll(box: RefObject<HTMLElement | null>, place: string 
     scroller.scrollTop = kept.get(place) ?? 0;
     const note = () => void kept.set(place, scroller.scrollTop);
     scroller.addEventListener('scroll', note, { passive: true });
-    return () => scroller.removeEventListener('scroll', note);
+    return () => {
+      // 滚完马上点走的，滚动的那一声还没到
+      note();
+      scroller.removeEventListener('scroll', note);
+    };
   }, [box, place]);
 }

@@ -224,10 +224,10 @@ import Testing
         let raw = FakeGitHub.project(name: "lamp", id: "5001", readme: FakeGitHub.readme("<p>A small lamp that knows when you sleep</p>"),
                                      extra: ["description": .string("A made-up lamp for your terminal")], without: ["cover", "avatar"])
         _ = try await old.post("/v1/collect", FakeGitHub.collect(id: "5001", raw: raw))
-        // 装回还没有这一样的那个版本
+        // 装回还没有这一样的那个版本。先关了再删：开着的时候删，它自己又把「看过一遍了」写回去
+        old.stop(keepLibrary: true)
         try old.sql("DELETE FROM translate_jobs")
         try old.sql("DELETE FROM settings WHERE key LIKE 'translates_%'")
-        old.stop(keepLibrary: true)
         clock.advance(seconds: 60)
         let agent = try await Self.start(speaker, on: old.library, clock: clock)
         defer { agent.stop() }

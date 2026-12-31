@@ -251,12 +251,31 @@ import Testing
         defer { desk.agent.stop() }
         checker.answer = Self.filing
         try await Self.choose(desk, "乙")
-        model.plays(#"{"do":[{"read":"b1"}]}"#, #"{"do":[{"redo":"b1","only":["1"]},{"undo":"b1","only":["2"]}]}"#, "好了。")
-        _ = try await desk.say("第一处改吧，第二处不用")
-        let read = model.asked[1].last?.content ?? "", done = model.asked[2].last?.content ?? ""
+        model.plays("好")
+        _ = try await desk.say("单子上有几处")
+        #expect(model.asked[0].last?.content.contains("每日检查的单子是 b1，单子上还有 2 处没有改") == true, "没开着单子，说到它也知道是哪张")
+        model.plays(#"{"do":[{"read":"b1"}]}"#, #"{"do":[{"redo":"b1","only":["1"]},{"undo":"b1","only":["2"]}]}"#, "照 b1 改好了。")
+        func homes() throws -> [[Int64?]] {
+            try desk.agent.rows("SELECT item_id, category_id FROM item_categories ORDER BY 1, 2").map { [$0[0].integer, $0[1].integer] }
+        }
+        let before = try homes()
+        let line = try await desk.say("第一处改吧，第二处不用", ["page": .string("每日检查"), "edit": .int(1)])
+        let read = model.asked[2].last?.content ?? "", done = model.asked[3].last?.content ?? ""
+        #expect(model.asked[1].last?.content.contains(#"单子上还有 2 处没有改，等他点头。他叫你都改的，写 {"do":[{"redo":"b1"}]}"#) == true, "防：改一条就说全改好了")
         #expect(read.contains("1. x/9902") && read.contains("（还没改）") && read.contains(#"{"redo":"b1","only":["第几处"]}"#), "\(read)")
-        #expect(done.contains("又照 b1 改了 1 处") && done.contains("这 1 处不改，以后也不再列"), "\(done)")
+        #expect(done.contains("单子上改好了 1 处") && done.contains("这 1 处不改，以后也不再列"), "\(done)")
         #expect(try await E.batch(desk).rows.map(\.state) == [.done, .declined])
+        #expect(line.answer == "照「每日检查」改好了。", "编号他不认得：\(line.answer)")
+        #expect(line.edit?.id == 1 && line.edit?.done == 1 && line.undo == .can, "照单子改的算这一句改的，撤得回去：\(line)")
+        #expect(try homes() != before)
+        #expect(try await desk.post(AssistantAPI.undo, ["id": .int(line.id)]).status == 200)
+        #expect(try await E.batch(desk).rows.map(\.state) == [.asked, .declined], "撤了就是还没改")
+        #expect(try homes() == before)
+        let first = try await E.batch(desk).rows[0].id
+        #expect(try await E.turn(desk, EditAPI.redo, 1, rows: [first]).kept.isEmpty, "撤了的在单子上还能点改")
+        model.plays("都处理过了")
+        _ = try await desk.say("还有吗", ["page": .string("每日检查"), "edit": .int(1)])
+        #expect(model.asked[4].last?.content.contains("单子上的都处理过了") == true)
     }
 
     @Test("每日检查发到外面的先要同意，和自动归类各记各的；决策模型不能用；改成另一家的先空出来") func agrees() async throws {

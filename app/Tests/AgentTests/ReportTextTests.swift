@@ -49,16 +49,20 @@ import Testing
         #expect(report.keys == ["x/2", "x/1", "p12"], "\(report.keys)")
         #expect(ReportText.drafted("# 番茄怎么种\n先说答案。\n## 怎么", whole: false).blocks == [.text("先说答案。")], "题目不重写一遍，没写完的那块不给看")
         #expect(ReportText.drafted("1. 装土\n2. 浇", whole: false).blocks == [.list([.init(text: "装土")], ordered: true)], "写好的几步先给看")
+        #expect(ReportText("1. 15 天浇一回\n\n2、3 天掰一回").blocks == [.list([.init(text: "15 天浇一回")], ordered: true), .text("2、3 天掰一回")],
+                "点后面空了一格的是第几步，挨着数字的不是")
         #expect(ReportText.drafted("| | 甲 |\n|---|---|\n| 浇水 | 三天 |\n| 掰", whole: false).blocks == [.table(head: ["", "甲"], rows: [["浇水", "三天"]])])
         #expect(ReportText.drafted("```markdown\n先说答案。\n```", whole: true).blocks == [.text("先说答案。")])
     }
 
     @Test("拆句：接起来一字不差，记号里的标点不算，句号后面的记号归前一句") func sentences() {
-        for text in ["一句。两句！[[x/1|他说。对！]]三句", "他说「好。」然后走了；又回来", "没有标点", "一[[x/1|甲。乙]]。 二", "", "价钱？！不知道\n下一行"] {
+        for text in ["一句。两句！[[x/1|他说。对！]]三句", "他说「好。」然后走了；又回来", "没有标点", "一[[x/1|甲。乙]]。 二", "", "价钱？！不知道\n下一行", "一（二。三", "（。）（", "一（二\n三）四", "一。[[x/1|甲]]，二。三"] {
             #expect(Check.sentences(text).joined() == text)
         }
         #expect(Check.sentences("一句。[[x/1|他说。对！]]二句。") == ["一句。[[x/1|他说。对！]]", "二句。"])
+        #expect(Check.sentences("一句。[[x/1|他说]]，接着说。二句。") == ["一句。[[x/1|他说]]，接着说。", "二句。"])
         #expect(Check.sentences("他说「好。」然后走了。") == ["他说「好。」", "然后走了。"])
+        #expect(Check.sentences("先浇水（一天一回；下雨不浇。）再施肥。") == ["先浇水（一天一回；下雨不浇。）", "再施肥。"], "括号里的不拆开")
     }
 
     @Test("对得上的留着、换成原文里的那一句；编的原话、没影的数、没出处的、没给过的编号都挑出来") func finds() {
@@ -93,11 +97,10 @@ import Testing
             ## 没弄清的
             多久结果，这几条都没有写清楚。
             """))
-        #expect(faults.count == 7, "\(faults)")
+        #expect(faults.count == 6, "\(faults)")
         let redone = Check.redone(first, ReportScript.redone("""
-            【1】去掉
-            【4】每天[[x/2|Water it every day]]
-            【7】去掉。
+            【3】每天[[x/2|Water it every day]]
+            【6】这句是我概括的，去掉这句。
             """, faults))
         #expect(redone.blocks[2] == first.blocks[2], "没提到的先不动")
         let (second, left) = check.run(redone)
@@ -108,7 +111,71 @@ import Testing
             .table(head: ["", "甲", "乙"], rows: [["浇水", "三天[[x/1|三天一回]]", "每天[[x/2|Water it every day]]"]]),
             .heading("没弄清的"), .text("多久结果，这几条都没有写清楚。"),
         ], "\(settled.markdown)")
-        #expect(check.run(settled).faults.allSatisfy { $0.bare }, "\(check.run(settled).faults)")
+        #expect(check.run(settled).faults.isEmpty, "\(check.run(settled).faults)")
+    }
+
+    @Test("写着「算下来」的数，程序照原文里的几个数再算一遍：算错的、没来处的都挑出来，汉字写的也算") func reckons() {
+        let bill = "种一季番茄的账：六个盆九十，土一百二，苗三十，架子四十五，肥二十。收了十一斤。浇水三天一回。"
+        let check = Check(sources: ["x/1": .init(full: bill, given: bill, asked: "")])
+        let faults = check.run(ReportText(["算下来一共一百二十七块", "算下来一共三百零五块", "算下来 305 块收 11 斤，一斤 27.7 块", "算下来一共 300 块左右", "一共三百零五块",
+                                           "算下来一个月浇 10 回", "算下来一共 315 块", "六个盆花了九十", "二十多斤没有，十一斤是有的",
+                                           "算下来共二百八十七，除以十一，约二十六块一斤", "算下来共三百零五，除以十一，约二十八块一斤"]
+            .map { "- \($0)[[x/1|浇水三天一回]]。" }.joined(separator: "\n"))).faults
+        #expect(faults.map(\.at) == [0, 4, 6, 9], "\(faults)")
+        #expect(faults.first?.why.first?.contains("算不出来") == true, "\(faults)")
+        let shares = ReportSums(["从 80 涨到 120", "一天写 300 字"])
+        for (said, number, isRight) in [("算下来涨了 50%", "50%", true), ("算下来涨了 60%", "60%", false), ("算下来一年 109500 字", "109500 字", true),
+                                        ("算下来一年大约 11 万字", "11 万字", true), ("算下来一年 13 万字", "13 万字", false)] {
+            #expect(shares.wrong([number], in: said).isEmpty == isRight, "\(said)")
+        }
+        for (written, digits) in ["一百零五斤": "105斤", "三万五": "35000", "十二点五": "12.5", "三四十天": "三四十天", "二十几个": "二十几个", "万一下雨": "万一下雨", "六个": "六个"] {
+            #expect(ReportSums.arabic(written) == digits, "\(written)")
+        }
+    }
+
+    @Test("记号当话用了的，把照抄的原话写出来；原话是外文的先让它用中文写，写不好再照抄。读得通的一个字不动") func speaks() {
+        let (checked, faults) = check().run(ReportText("""
+            先说答案。
+            - 甲（x/1）说[[x/1|浇水三天一回]]。
+            - 掰侧芽：[[x/1|侧芽长到五厘米就掰掉]]
+            - [[x/1|土要十五厘米深]]这条没说为什么。
+            - 乙说[[x/2|Water it every day]]（意思是天天浇；下雨也浇。）别的没说。
+            - 浇水三天一回[[x/1|浇水三天一回]]，[[x/1|侧芽长到五厘米就掰掉]]，看天。
+            """))
+        guard case .list(let items, _) = checked.blocks[1] else { return #expect(Bool(false), "\(checked.blocks)") }
+        #expect(items.map(\.text) == [
+            "甲说「浇水三天一回」[[x/1|浇水三天一回]]。", "掰侧芽：「侧芽长到五厘米就掰掉」[[x/1|侧芽长到五厘米就掰掉]]",
+            "「土要十五厘米深」[[x/1|土要十五厘米深]]这条没说为什么。", "乙说[[x/2|Water it every day]]（意思是天天浇；下雨也浇。）别的没说。",
+            "浇水三天一回[[x/1|浇水三天一回]][[x/1|侧芽长到五厘米就掰掉]]，看天。",
+        ])
+        #expect(faults.map(\.sentence) == ["乙说[[x/2|Water it every day]]（意思是天天浇；下雨也浇。）"], "\(faults)")
+        let settled = Check.settled(checked, without: faults).markdown
+        #expect(settled.contains("乙说「Water it every day」[[x/2|Water it every day]]（意思是天天浇；下雨也浇。）别的没说。"), "\(settled)")
+    }
+
+    @Test("话说到一半就写记号的：先让它说全，说不全再照抄原话，重了的几个字换掉；说全了的、格子里的不动") func halves() {
+        let text = "土要十五厘米深，浇水三天一回。矮生番茄占阳台种植的六成，1990年，南山镇首先在露台上试种。"
+        let check = Check(sources: ["x/1": .init(full: text, given: text, asked: "")])
+        let (checked, faults) = check.run(ReportText("""
+            先说答案。
+            - 半高的架子[[x/1|浇水三天一回]]。
+            - 番茄里，矮生番茄[[x/1|矮生番茄占阳台种植的六成]]。
+            - 南山镇[[x/1|1990年，南山镇首先在露台上试种]]和别处都种。
+            - 浇水有讲究。[[x/1|土要十五厘米深]]，别的不管。
+            - 浇水三天一回。[[x/1|浇水三天一回]]。
+            - 土要十五厘米深[[x/1|土要十五厘米深，浇水三天一回]]。
+            - 天天浇会烂根[[x/1|浇水三天一回]]。
+            - 土深点[[x/1|浇水三天一回]][[x/1|土要十五厘米深]]。
+            | 比什么 | 甲 |
+            | 架子 | 半高[[x/1|浇水三天一回]] |
+            """))
+        #expect(faults.map(\.at) == [1, 2, 3] && faults.allSatisfy(\.isRough), "\(faults)")
+        #expect(faults.first?.why.first?.contains("「半高的架子。」") == true, "说清他看到的是什么")
+        guard case .list(let items, _) = Check.settled(checked, without: faults).blocks[1] else { return #expect(Bool(false), "\(checked.blocks)") }
+        #expect(items.map { AssistantCites.bare($0.text) } == [
+            "半高的架子「浇水三天一回」。", "番茄里，「矮生番茄占阳台种植的六成」。", "「1990年，南山镇首先在露台上试种」和别处都种。",
+            "浇水有讲究。「土要十五厘米深」，别的不管。", "浇水三天一回。", "土要十五厘米深。", "天天浇会烂根。", "土深点。",
+        ])
     }
 
     @Test("原文页眉上的日子不当成别的数的来处：10 月不是 10 周；说日子的照旧认") func days() {
@@ -119,11 +186,11 @@ import Testing
     }
 
     @Test("小标题里编的数也不留；摆得了的图才留") func headings() {
-        let check = check(), report = ReportText("先说答案[[x/1|浇水三天一回]]。\n## 一共 75 元\n每天浇[[x/2|Water it every day]]。\n[图 x/1 图9] 没有这张")
+        let check = check(), report = ReportText("三天浇一回[[x/1|浇水三天一回]]。\n## 一共 75 元\n每天浇[[x/2|Water it every day]]。\n[图 x/1 图9] 没有这张")
         let (first, faults) = check.run(report)
         #expect(faults.map(\.sentence) == ["一共 75 元"], "\(faults)")
         let settled = Check.settled(first, without: faults).keeping { $0.n < 9 }
-        #expect(settled.blocks == [.text("先说答案[[x/1|浇水三天一回]]。"), .text("每天浇[[x/2|Water it every day]]。")], "\(settled.blocks)")
+        #expect(settled.blocks == [.text("三天浇一回[[x/1|浇水三天一回]]。"), .text("每天浇[[x/2|Water it every day]]。")], "\(settled.blocks)")
     }
 
     @Test("材料带不下：短的整条带，长的留开头和最像的几段，写明省略了多少字") func fits() {

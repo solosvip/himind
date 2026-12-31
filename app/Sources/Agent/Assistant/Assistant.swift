@@ -20,6 +20,8 @@ actor Assistant {
         var gist = 3_000
         /// 先拿用户的话找一遍，收藏最多列几条
         var first = 6
+        /// 写报告以前再找一遍，最多列几条
+        var wide = 20
         /// 答一句最多问几回
         var rounds = 12
         /// 归一遍类时一趟看几条；暂时不通的，等多久再来
@@ -165,7 +167,7 @@ actor Assistant {
         if line.state == .done, let edit = try await library.reportEdit(by: line.id), edit.undo == .done || revising?.report != edit.report {
             shown.undo = edit.undo
         }
-        if let edit = try await library.edits(by: line.id) {
+        if let edit = try await library.edits(by: line.id, open: KnownSpot(line.place)?.topic) {
             shown.edit = edit
             // 答到一半停下、没答成的，改了的照样撤得回去
             if edit.state != .running, line.state != .running { shown.undo = edit.done > 0 ? .can : .done }
@@ -181,7 +183,9 @@ actor Assistant {
         let result = await reply(to: line, asker, chosen, draft)
         do {
             switch result {
-            case .success(let text): try await library.endAssistantLine(line.id, .done, answer: try await library.checkedCites(in: text))
+            case .success(let text):
+                let seen = try await library.assistantSeen(for: [line.id])[line.id] ?? []
+                try await library.endAssistantLine(line.id, .done, answer: try await library.checkedCites(in: text, seen: seen))
             case .failure where Task.isCancelled: try await library.endAssistantLine(line.id, .stopped, answer: draft.shown)
             case .failure(let failure): try await library.endAssistantLine(line.id, .failed, answer: draft.shown, problem: failure.plain)
             }
@@ -213,8 +217,14 @@ actor Assistant {
             case .answer(let text):
                 answered(line.id)
                 return .success(text)
-            case .report(let title, let use):
-                if let written = await write(title, use, for: line, asker, draft) { return written }
+            case .report(let title, var use):
+                // 只看了头一遍的几条就要写：多半不全，说法相反的那条常常漏在外面
+                draft.begin(.init(kind: .search, what: title))
+                if !turn.hasSearched, let more = await hands.missed(title, use, most: limits.wide) {
+                    turn.next(said, more.text, did: more.did)
+                    if case .success(let named) = await ask(turn, asker, Draft()) { use += AssistantHands.named(more.left, in: named) }
+                }
+                if let written = await write(title, Array(use.prefix(AssistantOrder.mostUsed)), for: line, asker, draft) { return written }
                 turn.next(said, "这几条都读不到了：\(use.joined(separator: "、"))。再找一遍，或者直接答用户。" + Self.left(left))
             case .revise(let one):
                 switch await revise(one, for: line, asker, draft) {

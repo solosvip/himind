@@ -52,6 +52,10 @@ struct ReportPen: Sendable {
         let said = ReportScript.revised(reply, under: heading)
         guard case .text(let whole) = said else { return .success(said) }
         var new = whole.without(report, except: part)
+        // 要改的是一整节，回来的常常不带小标题
+        if let name = part.blocks.first, case .heading = name, !new.blocks.isEmpty {
+            if case .heading = new.blocks[0] {} else { new.blocks.insert(name, at: 0) }
+        }
         // 核对的时候带着它上面的小标题：开头那一段、「没弄清的」那一节，没有出处也留着，别处不行
         let above = ReportText.Block.heading(heading ?? row.title), alone = place.blocks.lowerBound > 0
         if alone { new.blocks.insert(above, at: 0) }

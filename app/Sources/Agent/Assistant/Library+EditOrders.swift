@@ -328,7 +328,7 @@ extension Library {
 
     func edit(_ one: AssistantOrder.Undo, by: EditBy? = nil) throws -> String {
         let name = "b\(one.batch)"
-        guard try database.edits.batch(one.batch) != nil else { throw Rejection.badRequest("没有 \(name) 这一批改动") }
+        guard let made = try database.edits.batch(one.batch) else { throw Rejection.badRequest("没有 \(name) 这一批改动") }
         let rows = try counted(in: one.batch)
         var picked: [Int64]?
         if !one.only.isEmpty {
@@ -352,10 +352,25 @@ extension Library {
         if others?.isEmpty != true {
             let asked = EditAPI.Asked(batch: one.batch, rows: others)
             kept.formUnion(try (one.redo ? redoEdits(asked) : undoEdits(asked)).kept)
+            if one.redo, let by, made.line != by.line { try credit(rows, to: by) }
         }
         let count = before.symmetricDifference(try database.edits.rows(of: one.batch).filter { $0.state == .done }.map(\.id)).count
-        let left = kept.isEmpty ? "" : "\n有 \(kept.count) 处后来又改过，没有动：\n" + (try told(rows.filter { kept.contains($0.id) }))
-        return (count == 0 ? "一处都没有变" : one.redo ? "又照 \(name) 改了 \(count) 处" : "\(name) 撤回了 \(count) 处") + left
+        var left = kept.isEmpty ? "" : "\n有 \(kept.count) 处后来又改过，没有动：\n" + (try told(rows.filter { kept.contains($0.id) }))
+        let onSheet = try one.batch == database.edits.sheet(), title = onSheet ? "单子上" : "《\(made.title)》"
+        if one.redo, onSheet, case let rest = try self.waiting(on: one.batch).count, rest > 0 { left += "\n单子上还有 \(rest) 处没有改" }
+        return (count == 0 ? "一处都没有变" : one.redo ? "\(title)改好了 \(count) 处" : "\(title)撤回了 \(count) 处") + left
+    }
+
+    /// 照单子又改好的几处记在这一句名下：聊天里撤得回去。was 是改以前的几处
+    private func credit(_ was: [EditRow], to by: EditBy) throws {
+        let was = Dictionary(uniqueKeysWithValues: was.map { ($0.id, $0) }), noted = Set(try database.edits.redos(by: by.line).map(\.change))
+        guard let batch = was.values.first?.batch else { return }
+        // 新建的分类在放进去的前面，撤的时候倒着来
+        for row in try database.edits.rows(of: batch) where row.state == .done && !noted.contains(row.id) {
+            guard let old = was[row.id], old.state != .done else { continue }
+            let before = EditRedo.Was(edit: old.edit, why: old.why, state: old.state)
+            try database.edits.add(EditRedo(id: 0, change: row.id, noted: nil, note: nil, was: before, became: .done), line: by.line, at: now())
+        }
     }
 
     /// 他标注的几处退回去，或者又改回来；回没退成的几处

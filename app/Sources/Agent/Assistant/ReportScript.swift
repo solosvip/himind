@@ -14,7 +14,9 @@ enum ReportScript {
         - 用中文，说大白话，句子短，不写总结和客套话。外文的意思用中文讲。
 
         每件事后面写它凭哪一条的哪句话，紧跟在那半句话后面：……要放在通风的地方[[x/123|原文里的那句话]]。
-        - 竖线后面一字不差地照抄原文，挑看得出这件事的那一小截，不超过 60 字；原文是外文就抄外文。用户看到的是一个小数字，看不到记号里的字，所以去掉记号，句子也要读得通。
+        - 竖线后面一字不差地照抄原文，挑看得出这件事的那一小截，不超过 60 字；原文是外文就抄外文。编号只写在记号里。
+        - 用户看到的是一个小数字，看不到记号里的字：先把话说全，再写记号。要写「矮生的不用掰侧芽[[…]]」，\
+        不能写「矮生的[[…]]」「绿屋说[[…]]」「[[…]]这条说」，去掉记号就不知道在说什么了。
         - 知识库的主题、条目（n、e 开头）和提示词（p 开头）只写编号：[[n12]]。知识库的一页里写着每句话出自哪条收藏的，直接引那条收藏，抄它的原话。
         - 数字、价钱、日子、人名都要有出处，照原文写。自己算出来的，写上「\(ReportCheck.reckoned)」，说清是拿哪几个数算的。
 
@@ -96,7 +98,7 @@ enum ReportScript {
         for match in reply.matches(of: /【([0-9]{1,3})】([^\n]*)/) {
             guard let number = Int(match.output.1), faults.indices.contains(number - 1) else { continue }
             let text = match.output.2.trimmingCharacters(in: .whitespaces)
-            new[faults[number - 1].at] = .some(text.isEmpty || text.wholeMatch(of: /去掉[。.]?/) != nil ? nil : text)
+            new[faults[number - 1].at] = .some(text.isEmpty || text.wholeMatch(of: /(?:.*[，。；])?(?:去掉|删去|删掉)(?:这句|这一句)?[。.]?/) != nil ? nil : text)
         }
         return new
     }

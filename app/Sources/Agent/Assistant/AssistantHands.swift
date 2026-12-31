@@ -33,6 +33,22 @@ struct AssistantHands: Sendable {
         return (Self.wrapped([proof, "# 先拿用户的话找了一遍\n" + text].compactMap(\.self)), [did])
     }
 
+    /// 写报告以前拿题目再找一遍，最多列 most 条，问它漏了哪几条。left 是还没挑的，都挑进来了是 nil
+    func missed(_ title: String, _ use: [String], most: Int) async -> (text: String, did: [Did], left: [String])? {
+        let (text, did) = await run(.search(title, source: nil, from: nil, to: nil), limit: most), left = Self.keys(in: text).filter { !use.contains($0) }
+        guard !left.isEmpty else { return nil }
+        return (Self.wrapped(["# 拿「\(title)」又找了一遍\n" + text]) + "\n\n" + """
+            写以前看看漏了哪几条。你还没挑的有：\(left.joined(separator: "、"))
+            把里面讲到这件事的编号写出来，一行一个，别的都不写；和已经挑的说法相反的更要写上，不相干的不写。\
+            一条都不讲这件事的，或者他点名只要哪几条的，写「没有」。
+            """, [did], left)
+    }
+
+    /// 这几个编号里，它的话里写到了哪几个
+    static func named(_ keys: [String], in text: String) -> [String] {
+        keys.filter { key in text.ranges(of: key).contains { text[$0.upperBound...].first.map { !($0.isASCII && ($0.isLetter || $0.isNumber)) } ?? true } }
+    }
+
     /// 照单子做，做一样说一声
     func run(_ steps: [Step], by: Library.EditBy, _ doing: @Sendable (AssistantAPI.Doing) -> Void) async -> (text: String, did: [Did]) {
         var parts: [String] = [], dids: [Did] = []

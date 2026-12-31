@@ -187,10 +187,13 @@ extension Library {
 
     func checkSheet() throws -> CheckAPI.Sheet {
         let batch = try database.edits.sheet()
-        let left = try standing(try batch.map(database.edits.rows)?.filter { $0.state == .undone && !$0.declined } ?? []).count
+        let left = try batch.map(waiting)?.count ?? 0
         return .init(on: try storedAIModels().uses[AIModelAPI.Feature.dailyCheck.rawValue] != nil, running: checkingNow != nil, batch: batch, left: left,
                      checkedAt: try checkMarks()?.last.flatMap(CoreDatabase.date))
     }
+
+    /// 单子上等他点的几处：没点过改，也没说不改
+    func waiting(on batch: Int64) throws -> [EditRow] { try standing(try database.edits.rows(of: batch).filter { $0.state == .undone && !$0.declined }) }
 
     /// 单子上的一处处，照窗口里的先后：收藏、提示词、知识库，各把新列的放前面。
     /// 眼下这张里不作数了的不算；以前的那几张只剩他点过改的，点过不改的不列

@@ -221,7 +221,10 @@ import Testing
         #expect(part("怎么种\n1\n土要 15 厘米深1。") == .init(blocks: 1..<3))
         #expect(part("怎么种") == .init(blocks: 1..<3) && part("没弄清的") == .init(blocks: 5..<7))
         #expect(part("侧芽长到五厘米") == .init(blocks: 2..<3, items: 1..<2) && part("厘米深1。\n2\n侧芽") == .init(blocks: 2..<3), "几步都选上了，算整串")
-        #expect(part("三天一回") == .init(blocks: 0..<1) && part("三天一回", "三天一回就够了1，土要") == .init(blocks: 4..<5))
+        #expect(part("三天一回", "浇水两种说法都有") == .init(blocks: 0..<1) && part("三天一回", "三天一回就够了1，土要") == .init(blocks: 4..<5))
+        // 模型抄的（没有 within）：先认小标题，再认一段的开头，别认到前面顺口提到的那几个字
+        #expect(part("三天一回") == .init(blocks: 4..<5) && part("## 怎么种") == .init(blocks: 1..<3) && part("没弄清的那一节") == .init(blocks: 5..<7))
+        #expect(part("没弄清") == .init(blocks: 5..<7) && part("怎么种", "没有这样开头的") == .init(blocks: 1..<3))
         let all = AssistantCites.bare(text.markdown), note = PickedWords.note(String(repeating: "中间很长。", count: 120))
         #expect(part(all.prefix(40) + "……" + all.suffix(20)) == .init(blocks: 0..<7))
         #expect(note.count < 520 && note.contains("……") && PickedWords.read(in: note)?.hasPrefix("中间很长。") == true)

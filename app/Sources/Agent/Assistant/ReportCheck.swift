@@ -11,17 +11,22 @@ struct ReportCheck: Sendable {
         private let numerals: SettleNumerals
         /// 连日子一起。只给「10 月 22 日」「2026 年」这种说日子的认
         private let days: SettleNumerals
+        /// 「算下来」的拿它里面的数再算一遍
+        fileprivate let body: String
 
         /// asked 是他问的那句：里面写着的数也算有来处
         init(full: String?, given: String, asked: String) {
             finder = full.map(QuoteFinder.init)
+            body = full ?? given
             days = SettleNumerals(given + "\n" + asked)
             numerals = SettleNumerals(given.replacing(/[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[ T][0-9]{1,2}:[0-9]{2})?/, with: " ") + "\n" + asked)
         }
 
-        /// 这一句里哪几个数没有来处
+        /// 这一句里哪几个数没有来处，汉字写的也算
         func unknown(in text: String) -> [String] {
-            numerals.unknown(in: text).filter { $0.prefixMatch(of: /[0-9]{4}\s?[-\/年]|[0-9]{1,2}\s?[月日号]/) == nil || !days.unknown(in: $0).isEmpty }
+            numerals.unknown(in: ReportSums.arabic(text)).filter { one in
+                one.prefixMatch(of: /[0-9]{4}\s?[-\/年]|[0-9]{1,2}\s?[月日号]/) == nil || !days.unknown(in: one).isEmpty
+            }
         }
     }
 
@@ -31,8 +36,8 @@ struct ReportCheck: Sendable {
         let at: Int
         let sentence: String
         let why: [String]
-        /// 只是没写出处：别的都对
-        var bare = false
+        /// 字都对，只是去掉记号就读不通：重写不好的，把原话写出来
+        var isRough = false
     }
 
     let sources: [String: Source]
@@ -42,38 +47,35 @@ struct ReportCheck: Sendable {
     /// 核对一遍：回换好原话的正文，和对不上的几句
     func run(_ report: ReportText) -> (report: ReportText, faults: [Fault]) {
         var report = report, faults: [Fault] = [], at = 0
-        let cited = report.blocks.map { block in ReportText.texts(in: block).flatMap { AssistantCites.all(in: $0).map(\.key) } }
+        let texts = report.blocks.map(ReportText.texts), cited = texts.map { $0.flatMap { AssistantCites.all(in: $0).map(\.key) } }
         report.rewrite { text, place in
-            let units = Self.sentences(text)
-            let bare = AssistantCites.all(in: text).isEmpty && Self.needsSource(text, place) && !(told && text.contains(Self.told))
+            // 小数字紧跟着前面的字，两个挨着，中间不空格、不夹逗号
+            let text = text.replacing(/\s+\[\[/, with: "[[").replacing(/\]\][，、,]?\s*\[\[/, with: "]][["), units = Self.sentences(text)
+            let bare = AssistantCites.all(in: text).isEmpty && needsSource(text, place) && !units.allSatisfy(Self.isLack)
             return units.enumerated().map { index, unit in
                 defer { at += 1 }
-                var (unit, why) = quoted(unit)
-                why += numbers(in: unit, cited[place.block])
-                let unsourced = bare && index == units.count - 1 && why.isEmpty
-                if unsourced { why = ["这一段没写凭哪一条的哪句话"] }
-                if !why.isEmpty { faults.append(.init(at: at, sentence: unit.trimmingCharacters(in: .whitespacesAndNewlines), why: why, bare: unsourced)) }
+                var (unit, why) = quoted(plainly(unit))
+                why += numbers(in: unit, cited[place.block], beside: texts[place.block])
+                if bare, index == units.count - 1, why.isEmpty { why = ["这一段没写凭哪一条的哪句话"] }
+                unit = ReportGap.filled(unit)
+                let isRough = why.isEmpty && ReportGap.isLeft(in: unit, inCell: place.kind == .cell)
+                if isRough { why = ["他看到的是「\(AssistantCites.bare(unit).trimmingCharacters(in: .whitespacesAndNewlines))」，话没说完：把原话的意思用中文写进句子里"] }
+                if !why.isEmpty { faults.append(.init(at: at, sentence: unit.trimmingCharacters(in: .whitespacesAndNewlines), why: why, isRough: isRough)) }
                 return unit
             }.joined()
         }
         return (report, faults)
     }
 
-    /// 重写过的换上去：nil 是它自己说去掉。开头那一段说去掉的先留着，再核对一回，去不去掉照 settled
+    /// 重写过的换上去：nil 是它自己说去掉
     static func redone(_ report: ReportText, _ new: [Int: String?]) -> ReportText {
-        change(report) { at, place, unit in
-            guard let said = new[at] else { return unit }
-            return said ?? (place.block == 0 ? unit : nil)
-        }
+        change(report) { at, _, unit in new[at] ?? unit }
     }
 
-    /// 还对不上的几句去掉。开头那一段没写出处的留着：没有它，这份报告就没有答话
+    /// 还对不上的几句去掉；只是读不通的，把原话写出来
     static func settled(_ report: ReportText, without faults: [Fault]) -> ReportText {
         let wrong = Dictionary(faults.map { ($0.at, $0) }, uniquingKeysWith: { a, _ in a })
-        return change(report) { at, place, unit in
-            guard let fault = wrong[at] else { return unit }
-            return fault.bare && place.block == 0 ? unit : nil
-        }
+        return change(report) { at, _, unit in wrong[at].map { $0.isRough ? ReportGap.spoken(unit) : nil } ?? unit }
     }
 
     /// 引了别的哪一条的那几句拿掉
@@ -105,10 +107,10 @@ struct ReportCheck: Sendable {
         return (checked, why)
     }
 
-    /// 写着的数，引的那几条里都没有；这一块一条都没引的，和全部材料比
-    private func numbers(in unit: String, _ cited: [String]) -> [String] {
+    /// 写着的数，引的那几条里都没有；这一块一条都没引的，和全部材料比。写了「算下来」的，照写着的数算得出来就行
+    private func numbers(in unit: String, _ cited: [String], beside texts: [String]) -> [String] {
         let plain = AssistantCites.bare(unit)
-        guard plain.contains(where: \.isNumber), !plain.contains(Self.reckoned) else { return [] }
+        guard plain.contains(where: \.isNumber) else { return [] }
         let near = Set(cited).compactMap { sources[$0] }, all = near.isEmpty ? Array(sources.values) : near
         guard let first = all.first else { return [] }
         let unknown = all.dropFirst().reduce(first.unknown(in: plain)) { left, one in
@@ -116,7 +118,22 @@ struct ReportCheck: Sendable {
             let more = Set(one.unknown(in: plain))
             return left.filter(more.contains)
         }
-        return unknown.map { "「\($0)」在引的那几条里没有" }
+        guard plain.contains(Self.reckoned), !unknown.isEmpty else { return unknown.map { "「\($0)」在引的那几条里没有" } }
+        // 旁边那一段里只拿有来处的几截：不拿编的数去算编的数
+        let sound = texts.flatMap { AssistantCites.bare($0).split(whereSeparator: "，。；,;".contains) }.filter { one in
+            all.contains { $0.unknown(in: String(one)).isEmpty }
+        }
+        return ReportSums(near.map(\.body) + [sound.joined(separator: "\n")]).wrong(unknown, in: plain)
+            .map { "「\($0)」照写着的几个数算不出来，写清是拿哪几个数算的，算对" }
+    }
+
+    /// 「两位都是自己的经验，原文没说哪个对」：说的是原文里没有什么，指不出哪一句
+    private static func isLack(_ unit: String) -> Bool { unit.contains(/(?:原文|收藏|这几条|两条|两位)(?:里|中)?(?:都|也)?(?:没|未)/) }
+
+    /// 编号只在记号里：「半亩阳台（x/123）说」括号里那截拿掉
+    private func plainly(_ unit: String) -> String {
+        guard unit.contains(/[（(]/) else { return unit }
+        return sources.keys.reduce(unit) { left, key in ["（\(key)）", "(\(key))"].reduce(left) { $0.replacing($1, with: "") } }
     }
 
     /// 自己算出来的数，它要写上这几个字
@@ -124,9 +141,9 @@ struct ReportCheck: Sendable {
     /// 用户自己补充的，写上这几个字
     static let told = "你说的"
 
-    /// 这一段要不要写出处：说没弄清的、引出下面几点的、表格里的、图下面的不用
-    private static func needsSource(_ text: String, _ place: ReportText.Place) -> Bool {
-        guard !place.unsettled, place.kind == .text || place.kind == .item else { return false }
+    /// 这一段要不要写出处：开头那段答话（底下一节节写着）、说没弄清的、引出下面几点的、表格里的、图下面的、他自己补充的不用
+    private func needsSource(_ text: String, _ place: ReportText.Place) -> Bool {
+        guard place.block > 0, !place.unsettled, place.kind == .text || place.kind == .item, !(told && text.contains(Self.told)) else { return false }
         return text.count >= 12 && !(text.last.map { "：:".contains($0) } ?? true)
     }
 
@@ -159,7 +176,15 @@ struct ReportCheck: Sendable {
                 at = close.upperBound
                 continue
             }
+            // 括号里的不拆开：「（意思是先浇水；再施肥。）」换掉半句，剩下半句就挂在外面
+            if let end = "（(".contains(text[at]) ? rest.prefix(while: { $0 != "\n" }).firstIndex(where: "）)".contains) : nil {
+                ended = "。！？!?；;".contains(text[text.index(before: end)])
+                at = text.index(after: end)
+                continue
+            }
             let letter = text[at], stop = "。！？!?；;\n".contains(letter)
+            // 「水温有讲究。[[…]]，还容易发酸」：句号后面的记号接着往下说，是一句
+            if ended, "，、,".contains(letter) { ended = false }
             if ended, !stop, !letter.isWhitespace, !"」』”’）)】".contains(letter) {
                 units.append(String(text[start..<at]))
                 (start, ended) = (at, false)

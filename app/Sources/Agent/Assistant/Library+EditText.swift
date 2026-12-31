@@ -47,7 +47,7 @@ extension Library {
     private func header(_ batch: EditRecords.Batch, _ rows: [EditRow]) throws -> String {
         let done = rows.filter { $0.state == .done }.count, time = LocalTime.minute(batch.beganAt, timeZone)
         // 每日检查：列着的还没动，等他点
-        let how = batch.kind == .check ? "，himind 看出来像是不对的，写着「还没改」的还没有动。他叫你改哪几处，写 {\"redo\":\"b\(batch.id)\",\"only\":[\"第几处\"]}；"
+        let how = batch.kind == .check ? "，himind 看出来像是不对的，写着「还没改」的还没有动。他叫你改哪几处，写 {\"redo\":\"b\(batch.id)\",\"only\":[\"第几处\"]}，都改的不写 only；"
             + "他说哪几处不用改，写 {\"undo\":\"b\(batch.id)\",\"only\":[\"第几处\"]}" : ""
         return "# \(batch.title)\n\(time)，一共 \(rows.count) 处，\(batch.kind == .check ? "改了" : "算数的") \(done) 处\(how)\n\n"
     }
