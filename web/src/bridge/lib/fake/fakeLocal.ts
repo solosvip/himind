@@ -11,6 +11,7 @@
 import { LOCAL_MODEL_PATH, LOCAL_PATH, LOCAL_PROCESS_PATH, LOCAL_QUEUE_PATH, MODEL_KEYS, QUEUE_MODES, type LocalModel, type LocalQueue, type ModelKey } from '../localProtocol';
 import type { WireItem } from '../protocol';
 import { SEMANTIC_MEDIA_PATH, SEMANTIC_PATH } from '../semanticProtocol';
+import type { fakeAI } from './fakeAI';
 import type { FakeReply } from './fakePages';
 import { fakeSemanticSearch, type FakeCounts, type FakeHits } from './fakeSemantic';
 import { fakeReading, type FakeReadingControls } from './fakeReading';
@@ -60,7 +61,8 @@ export interface FakeLocalControls {
 /** 语义搜索的模型共享出去叫什么（和后台一样是下的那个模型的名字） */
 const SHARED_NAME = 'Qwen3-VL-Embedding-2B';
 
-export function fakeLocal() {
+/** vectors 是语义搜索这会儿找谁算（fakeAI，待定第 303 张） */
+export function fakeLocal(vectors: ReturnType<typeof fakeAI>['vectors']) {
   const scene = sharingScene(location.search);
   const reading = fakeReading(location.search);
   const sharing = fakeSharing(scene, () => {
@@ -95,7 +97,13 @@ export function fakeLocal() {
     sharing: sharing.controls,
     reading: reading.controls,
   };
-  const semantic = fakeSemanticSearch(() => controls.models.semantic, () => controls.mediaCounts, () => controls.mediaHits, () => controls.searchPauses);
+  /** 按意思搜照谁的样子：找接口算的不用等它起来 */
+  const model = () => {
+    const meaning = vectors.meaning();
+    if (meaning?.online) return { state: 'ready' as const, on: true, running: true };
+    return meaning ? controls.models.semantic : { ...controls.models.semantic, on: false };
+  };
+  const semantic = fakeSemanticSearch(model, () => controls.mediaCounts, () => controls.mediaHits, () => controls.searchPauses);
   let downloading = false;
   /** 停掉排着的下一批 */
   let stopQueue = () => {};
@@ -108,6 +116,7 @@ export function fakeLocal() {
     }),
     // 照真后台写：字段名是下划线的（一条几秒 per_item、在等谁 waiting_for）
     queue: (({ perItem, waitingFor, ...rest }) => ({ ...rest, per_item: perItem, waiting_for: waitingFor }))(controls.queue),
+    meaning: vectors.meaning() ?? undefined,
   });
 
   /** 总的百分之几折成这一步的：几样平分总量 */
@@ -173,6 +182,7 @@ export function fakeLocal() {
       else if ((action === 'on' || action === 'off') && m.state === 'ready') Object.assign(m, { on: action === 'on', running: m.running && action === 'on' });
       else if (action === 'delete' && ['ready', 'paused', 'failed'].includes(m.state)) Object.assign(m, { state: 'none', progress: 0, on: false, error: null, running: false, bytes: 0 });
       else return { status: 409, body: { error: `现在不能${String(action)}` } };
+      if (key === 'semantic' && (action === 'on' || action === 'download')) vectors.turnedOn();
       if (m.state === 'downloading') {
         controls.failAt = controls.failAt !== null && m.progress >= controls.failAt ? null : controls.failAt;
         tickDownloads();
@@ -182,16 +192,17 @@ export function fakeLocal() {
     if (path === LOCAL_PROCESS_PATH) {
       const ids = Array.isArray(asked.ids) ? asked.ids.filter((one): one is number => Number.isInteger(one)) : [];
       if (!ids.length) return { status: 400, body: { error: '正文要写 {"ids": [收藏的编号]}' } };
-      const m = controls.models.semantic;
-      if (m.state !== 'ready' || !m.on) return { status: 409, body: { error: '语义搜索未开启' } };
+      if (!vectors.meaning()) return { status: 409, body: { error: '语义搜索未开启' } };
       controls.processed.push(...ids);
       return { status: 200, body: { queued: ids.length, ...(controls.wouldWait && { waiting_for: controls.wouldWait }) } };
     }
     const q = controls.queue;
     if (typeof asked.running === 'boolean') {
-      const finishing = !asked.running && q.running && controls.slowItem;
+      const finishing = !asked.running && q.running && controls.slowItem, online = vectors.meaning()?.online !== undefined;
       q.running = asked.running && q.done < q.total && !controls.refuseStart;
-      Object.assign(q, { finishing, awake: q.running });
+      Object.assign(q, { finishing, awake: q.running && !online });
+      // 找接口算的：暂停一直停着；点「立即开始」马上再试，歇着的那几样不写了
+      if (online) Object.assign(q, { paused: asked.running ? undefined : true, held: undefined, stopped: undefined, until: undefined });
     }
     const mode = QUEUE_MODES.find((one) => one === asked.mode);
     if (mode) q.mode = mode;

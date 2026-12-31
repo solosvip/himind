@@ -10,21 +10,21 @@ protocol PictureEyes: Sendable {
     func vectors(_ texts: [String], _ pictures: [URL]) async throws -> (texts: [[Float]], pictures: [[Float]?])
 }
 
-/// 就是语义搜索那个模型：按意思搜图用的也是它，问法照搜图的写
+/// 就是本机下载的语义搜索那个模型（语义搜索选了接口的也用它）：按意思搜图用的也是它，问法照搜图的写
 struct SemanticEyes: PictureEyes {
     let setup: SemanticSetup
 
     func ready() async -> Bool {
-        guard await setup.usable() else { return false }
-        return !(await setup.needsUpdate())
+        guard await setup.localUsable() else { return false }
+        return !(await setup.localNeedsUpdate())
     }
 
-    func busy() async -> Bool { await setup.wouldWait() != nil }
+    func busy() async -> Bool { await setup.localWait() != nil }
 
     func vectors(_ texts: [String], _ pictures: [URL]) async throws -> (texts: [[Float]], pictures: [[Float]?]) {
         // 一篇算一件活，算到一半不给别的本地模型让位
-        try await setup.session {
-            let read = try await setup.vectors(texts, instruction: SemanticSearch.imageInstruction)
+        try await setup.localSession {
+            let read = try await setup.localVectors(texts, instruction: SemanticSearch.imageInstruction)
             return (read, try await MediaVectors.inBatches(pictures) { try await setup.vectors(images: $0) })
         }
     }

@@ -21,14 +21,14 @@ const agy: AILocalTool = {
 const claude: AILocalTool = { ...agy, id: 'claude', name: 'Claude Code', models: [{ id: 'opus', name: 'opus' }] };
 const online = { id: 'm1', name: 'Gemini 轻量', url: 'https://openrouter.ai/api/v1', model: 'g', hasKey: true };
 const ai = (over: Partial<AIModels>): AIModels => ({
-  models: [online, { ...online, id: 'm2', format: 'google' }, { ...online, id: 'm3', image: {} }],
+  models: [online, { ...online, id: 'm2', format: 'google' }, { ...online, id: 'm3', image: {} }, { ...online, id: 'm4', embedding: true }],
   uses: {},
   toolModels: {},
   efforts: {},
   local: [claude, agy],
   searching: false,
   looked: [],
-  toAgree: [], toAgreeChecks: [],
+  toAgree: [], toAgreeChecks: [], toAgreeVectors: [], letters: null,
   ...over,
 });
 const labels = (over: Partial<AIModels>) => effortPick(ai(over), 'translate')?.options.map((one) => one.label);
@@ -37,7 +37,8 @@ describe('思考深度', () => {
   it('没分模型、决策模型、图片生成模型不出框；别的都有，默认排在最前', () => {
     // 防：用户选好了渠道和模型却找不到思考深度；没有这一项的也摆一个选了没用的框
     expect(labels({})).toBeUndefined();
-    expect([labels({ uses: { translate: 'm2' } }), labels({ uses: { translate: 'm3' } })]).toEqual([undefined, undefined]);
+    expect([labels({ uses: { translate: 'm2' } }), labels({ uses: { translate: 'm3' } }), labels({ uses: { semanticSearch: 'm4' } })])
+      .toEqual([undefined, undefined, undefined]);
     expect(labels({ uses: { translate: 'claude' } })).toEqual(['默认', '低', '中', '高', '超高', '最高']);
     expect(labels({ uses: { translate: 'chatgpt' } })).toEqual(['默认', '低', '中', '高', '超高', '最高']);
     expect(labels({ uses: { translate: 'm1' } })).toEqual(['默认', '极低', '低', '中', '高', '超高', '最高']);

@@ -13,6 +13,8 @@ const PROVIDERS: readonly [RegExp, string][] = [
   [/bigmodel|zhipu/i, '智谱'],
   [/volces|volcengine|ark\./i, '火山方舟'],
   [/siliconflow/i, '硅基流动'],
+  [/voyageai/i, 'Voyage AI'],
+  [/jina\.ai/i, 'Jina'],
   [/\/\/(127\.0\.0\.1|localhost|\[::1\])([:/]|$)/i, '本机服务'],
 ];
 

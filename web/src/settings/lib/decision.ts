@@ -129,3 +129,27 @@ export function checkAgreement(ai: AIModels, id: string): ConfirmOptions {
     initial: 'no',
   };
 }
+
+/** 一大段字约多少：「约 86 万字」，不到一万的写到千 */
+const lettersText = (count: number) => (count < 10_000 ? `约 ${Math.ceil(count / 1000) * 1000} 字` : `约 ${Math.round(count / 10_000)} 万字`);
+
+/** 算一百万个字大约多少元：阿里云百炼 0.5、OpenAI 大的那个约 0.9、谷歌约 1.4（2026-12-31 照各家官网），取中间 */
+const YUAN_PER_MILLION = 1;
+
+/** 选给语义搜索以前弹的那一句（待定第 303 张）：别的几样只发新存的，它要把以前的全部收藏和知识库都发过去 */
+export function vectorAgreement(ai: AIModels, id: string): ConfirmOptions {
+  const all = ai.letters === null ? '' : `（${lettersText(ai.letters)}）`;
+  const yuan = Math.round(((ai.letters ?? 0) / 1_000_000) * YUAN_PER_MILLION);
+  return {
+    title: `允许将全部收藏发送给「${recipientOf(ai, id)}」？`,
+    facts: [
+      ['发送', `全部收藏和知识库的文字${all}`],
+      ['一同发送', '以后新存的内容、搜索时输入的文字'],
+      ['不发送', '图片、视频，和设为不给其他 AI 看的内容'],
+    ],
+    detail: `允许后立即开始建立索引，接口费用${yuan < 1 ? '不到 1 元' : `约 ${yuan} 元`}，按每百万字 ${YUAN_PER_MILLION} 元估算，以实际账单为准。可随时停用。`,
+    confirmLabel: '允许并使用',
+    tone: 'choice',
+    initial: 'no',
+  };
+}

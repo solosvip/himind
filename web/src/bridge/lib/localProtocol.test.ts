@@ -64,12 +64,29 @@ test('后台的几种样子读得懂（搜索第 04 张）：没下、在下、�
   expect(parseLocal(samples.localModels)).toEqual({
     models: [expect.objectContaining({ key: 'semantic', state: 'ready' }), expect.objectContaining({ key: 'asr', state: 'downloading', progress: 40 })],
     queue: { done: 18240, total: 52000, running: true, finishing: false, awake: true, mode: 'night', from: '23:00', to: '08:00', plug: true, slow: false, perItem: 1.5, waitingFor: '转写' },
+    // 待定第 303 张：语义搜索用着本机那个
+    meaning: {},
   });
   expect(parseLocal(samples.localModels)!.models.map((one) => one.memory)).toEqual([6000000000, 4500000000]);
   // 本地模型统一管理第 03 张：内存不够两个本地模型一起跑时写着在等谁（不用等的没有这一项）
   expect(parseProcessed(samples.processed)).toEqual({ queued: 2, waitingFor: '转写' });
   expect(parseProcessed({ queued: 2 })).toEqual({ queued: 2 });
   expect(parseProcessed({ queued: -1 })).toBeNull();
+});
+
+test('语义搜索用着接口的向量模型（待定第 303 张）：写着是谁、停在哪、几点再来；写得不对的不认', () => {
+  const online = samples.onlineVectors;
+  expect(parseLocal(online)).toMatchObject({
+    meaning: { online: '按意思找' },
+    queue: { done: 240, total: 520, paused: true, held: '网络连接失败，稍后自动继续', stopped: '余额不足', until: new Date('2026-11-19T03:20:00Z') },
+  });
+  // 用不了的没有这一项（防：没选模型，搜到的那一页却多出「搜什么」）
+  expect(parseLocal(ok)?.meaning).toBeUndefined();
+  for (const wrong of [{ paused: 1 }, { held: 3 }, { stopped: '' }, { until: '明天' }]) {
+    expect(parseLocal({ ...online, queue: { ...online.queue, ...wrong } })).toBeNull();
+  }
+  expect(parseLocal({ ...online, meaning: { online: '' } })).toBeNull();
+  expect(parseLocal({ ...online, meaning: '按意思找' })).toBeNull();
 });
 
 test('网页发的读本地模型、点「下载」、关掉、本地处理「现在开始」、一条「现在处理」和样例一样', () => {

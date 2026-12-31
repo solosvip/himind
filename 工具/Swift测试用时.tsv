@@ -164,7 +164,7 @@ AgentTests.SearchScaleTests	2	0.00	2/7
 AgentTests.SearchYieldTests	3	2.84	6/7
 AgentTests.SemanticLeftoversTests	3	1.24	6/7
 AgentTests.SemanticSearchTests	5	2.80	4/7
-AgentTests.ServerReleaseTests	1	0.00	1/7
+AgentTests.ServerReleaseTests	2	2.00	1/7
 AgentTests.SettingsRoutesTests	13	1.34	2/7
 AgentTests.SettlePlaceTests	15	0.27	3/7
 AgentTests.SettleVerifyTests	23	0.59	7/7
@@ -393,3 +393,4 @@ AgentTests.DownloadAgainTests	2	1.00	3/7
 AgentTests.TranscribeWaitsTests	5	2.00	5/7
 AgentTests.AutomaticTests	6	3.00	6/7
 AgentTests.StudyWordsTests	12	0.40	6/7
+AgentTests.OnlineVectorsTests	10	10.00	4/7

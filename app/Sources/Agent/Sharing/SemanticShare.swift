@@ -27,7 +27,7 @@ struct SemanticShare: SharedEmbedder {
     func card() async -> SharedCard {
         let folder = setup.modelFolder
         return SharedCard(version: ModelFingerprint.version(of: folder, revision: SemanticSources.revision), created: ModelFingerprint.created(folder),
-                          loaded: await setup.loaded, memory: SemanticSetup.memory, dimensions: dimensions, maxInputTokens: SemanticSources.maxTokens)
+                          loaded: await setup.localLoaded, memory: SemanticSetup.memory, dimensions: dimensions, maxInputTokens: SemanticSources.maxTokens)
     }
 
     /// 没算成时再看一眼：是用户在 himind 里关掉、删掉了（排着时关掉的，排着的那些一起作废），照「用不了」说，不当成出错

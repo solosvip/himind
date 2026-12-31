@@ -18,11 +18,16 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
         format: 'google',
       },
       { id: 'm0d1e2f3a', name: '画封面', url: 'https://api.openai.com/v1', model: 'gpt-image-2.6-flare', hasKey: true, image: { price: 0.24, parallel: 6 } },
+      { id: 'm4b5c6d7e', name: '按意思找', url: 'https://api.openai.com/v1', model: 'text-embedding-3-small', hasKey: true, embedding: true },
     ],
-    uses: { translate: 'm1a2b3c4d', tidyTranscript: 'codex', quickDecide: 'm9c8d7e6f' },
+    // 待定第 303 张：语义搜索用着本机那个，它不在名单里
+    uses: { translate: 'm1a2b3c4d', tidyTranscript: 'codex', quickDecide: 'm9c8d7e6f', semanticSearch: 'semantic' },
     toAgree: ['m1a2b3c4d', 'claude'],
     // 助手第 09 张：选给每日检查的另外问一回
     toAgreeChecks: ['m1a2b3c4d'],
+    // 待定第 303 张：选给语义搜索的又另外问一回，写明大约多少字
+    toAgreeVectors: ['m4b5c6d7e'],
+    letters: 862000,
     // 第 07 张：模型跟着功能走，校对分给了 Codex（找不到了），选的模型照样记着
     toolModels: { tidyTranscript: 'gpt-5.5' },
     // 第 12 张：翻译选了思考深度
@@ -116,6 +121,14 @@ test('名单写得不对整个算读不懂；后台多了这一版不认的功�
   }
   const { to_agree: _, ...noAgreements } = samples.aiModels;
   expect(parseAIModels(noAgreements)).toBeNull();
+  const { to_agree_vectors: __, letters: ___, ...noVectors } = samples.aiModels;
+  expect(parseAIModels(noVectors)).toBeNull();
+  // 没有要同意的，后台不数字
+  expect(parseAIModels({ ...noVectors, to_agree_vectors: [] })?.letters).toBeNull();
+  expect(parseAIModels({ ...samples.aiModels, letters: '86 万' })).toBeNull();
+  expect(parseAIModels({ ...samples.aiModels, uses: {}, models: [{ ...first, embedding: 'yes' }] })).toBeNull();
+  // 本机那个只能给语义搜索用
+  expect(parseAIModels({ ...samples.aiModels, uses: { translate: 'semantic' } })).toBeNull();
   // 防：分给了名单里没有的模型，下拉框里选着一个看不见的
   expect(parseAIModels({ ...samples.aiModels, uses: { translate: 'm99999999' } })).toBeNull();
   expect(parseAIModels({ ...samples.aiModels, uses: { translate: 'm1a2b3c4d', summarize: 'm5e6f7a8b' } })?.uses).toEqual({ translate: 'm1a2b3c4d' });
@@ -155,6 +168,10 @@ test('网页发给外框的那几条和样例一样（正文照字段比，不�
   const drawer = { url: 'https://api.openai.com/v1', model: 'gpt-image-2.6-flare' };
   void shell.ai.add({ ...drawer, name: '画封面', key: 'sk-0000', image: { price: 0.24 } });
   void shell.ai.draw({ ...drawer, id: 'm0d1e2f3a' });
+  const vectors = { url: 'https://api.openai.com/v1', model: 'text-embedding-3-small', embedding: true as const };
+  void shell.ai.add({ ...vectors, name: '按意思找', key: 'sk-0000' });
+  void shell.ai.use('semanticSearch', 'm4b5c6d7e', { agree: true });
+  void shell.ai.test({ ...vectors, id: 'm4b5c6d7e' });
   void shell.ai.remove('m1a2b3c4d');
   void shell.ai.findLocal(true);
   const plain = (message: { id: number; body?: string }) => ({ ...message, id: 0, ...(message.body !== undefined && { body: JSON.parse(message.body) as unknown }) });
@@ -162,7 +179,8 @@ test('网页发给外框的那几条和样例一样（正文照字段比，不�
   // 第一条是外框一接上就说的 ready
   expect(sent.slice(1).map(plain)).toEqual(
     [web.requestAIModels, web.addAIModel, web.copyAIModel, web.editAIModel, web.useAIModel, web.useLocalTool, web.addDecisionModel,
-      web.useQuickDecide, web.testDecisionModel, web.testAIModel, web.addImageModel, web.drawImage, web.removeAIModel,
+      web.useQuickDecide, web.testDecisionModel, web.testAIModel, web.addImageModel, web.drawImage, web.addVectorModel,
+      web.useVectors, web.testVectorModel, web.removeAIModel,
       web.findLocalAI].map(plain),
   );
 });

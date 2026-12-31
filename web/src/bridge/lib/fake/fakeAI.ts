@@ -3,6 +3,7 @@
 // 模型名里有 missing 是「模型名不对」；别的都通，0.8 秒。检查经 window.__fakeShell.ai 摆布：一上来有哪几个模型、外文翻译用哪个、改的时候回什么错。
 // 本机 AI 工具那一栏在 fakeLocalTools（ai.local），一上来一个都没有。用 ChatGPT 订阅在 fakeChatGPT（ai.chatgpt），一上来没登录；
 // 小样写 ?chatgpt=in、limit、expired 时翻译一上来就分给 ChatGPT、用 GPT-5.5 mini。
+// 语义搜索（待定第 303 张）和后台一样：没选过的，本机那个下好、开着就算用着它；选了「不使用」存成 off，名单里不列。本机那个的样子在 fakeLocal，借来看。
 import {
   AI_DRAW_PATH,
   AI_EDIT_PATH,
@@ -16,12 +17,14 @@ import {
   AI_TEST_PATH,
   AI_USE_PATH,
   DECISION_FORMATS,
+  LOCAL_VECTORS_ID,
   type AIDrawing,
   type AIEffort,
   type AIFeature,
   type DecisionFormat,
 } from '../aiProtocol';
 import { CHATGPT_ID } from '../chatgptProtocol';
+import type { LocalModel } from '../localProtocol';
 import { chatgptScene, fakeChatGPT, type FakeChatGPTControls } from './fakeChatGPT';
 import { fakeLocalTools, type FakeLocalControls } from './fakeLocalTools';
 import { pause } from './pace';
@@ -36,6 +39,8 @@ interface FakeModel {
   format?: DecisionFormat;
   /** 画图的模型才有 */
   image?: AIDrawing;
+  /** 向量模型才有 */
+  embedding?: true;
 }
 
 export interface FakeAIControls {
@@ -51,6 +56,10 @@ export interface FakeAIControls {
   agreed: string[];
   /** 每日检查另记一份：发的比自动归类多 */
   agreedChecks: string[];
+  /** 语义搜索又是一份：全部收藏和知识库的文字都发过去 */
+  agreedVectors: string[];
+  /** 选给语义搜索时试了不行，后台回这句（null 是试通了） */
+  vectorProblem: string | null;
   /** 加、改、删、分配时后台回这句错（null 是照常） */
   reject: string | null;
   /** 收到的正文（路和正文） */
@@ -79,13 +88,19 @@ const isURL = (url: string) => {
 };
 const isLocal = (url: string) => /\/\/(127\.0\.0\.1|localhost)([:/]|$)/.test(url);
 
-/** onUse：换了别的页上要写明的模型（整理提示词、自动归类、每日检查），和后台一样说一声 */
-export function fakeAI(onUse: (feature: AIFeature) => void): {
+/** 语义搜索这会儿找谁算：接口的向量模型写名字，本机那个是空的，用不了是 null */
+type Meaning = { online?: string } | null;
+const OFF = 'off';
+
+/** onUse：换了别的页上要写明的模型（整理提示词、自动归类、每日检查），和后台一样说一声；own 是本机那个语义搜索的模型 */
+export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<LocalModel, 'state' | 'on'>): {
   controls: FakeAIControls;
   /** 这里回的几条路：AI 模型的，加上 ChatGPT 订阅的 */
   paths: readonly string[];
   /** 翻译分给了谁、能不能问（分给 ChatGPT 的，没登录当成没分） */
   translator(): string | undefined;
+  /** 语义搜索找谁算；turnedOn 是在「本地模型」里打开了它，「不使用」不算了 */
+  vectors: { meaning(): Meaning; turnedOn(): void };
   answer(method: string, path: string, body: string | undefined): Promise<Reply> | null;
 } {
   const tools = fakeLocalTools();
@@ -105,6 +120,8 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
     efforts: {},
     agreed: [],
     agreedChecks: [],
+    agreedVectors: [],
+    vectorProblem: null,
     reject: null,
     asked: [],
     drawing: { width: 1536, height: 768, problem: null },
@@ -125,18 +142,36 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
     return to !== null && !agreed.includes(to);
   };
 
+  const vectors = {
+    meaning(): Meaning {
+      const id = controls.uses.semanticSearch, online = controls.models.find((one) => one.id === id);
+      if (online) return { online: online.name };
+      return id !== OFF && own().state === 'ready' && own().on ? {} : null;
+    },
+    turnedOn() {
+      if (controls.uses.semanticSearch === OFF) delete controls.uses.semanticSearch;
+    },
+  };
+
   const present = (): Reply => {
+    const kind = (id: string) => controls.models.find((one) => one.id === id);
+    const meaning = vectors.meaning(), asks = controls.models.filter((one) => one.embedding && needsAgreement(one.id, controls.agreedVectors));
     const found = tools.present(Object.values(controls.uses).filter((id) => id !== CHATGPT_ID && !controls.models.some((one) => one.id === id)) as string[]);
     const everyone = [...controls.models.map((one) => one.id), ...found.local.map((one) => one.id), CHATGPT_ID];
     const body = {
       models: controls.models.map((one) => ({ ...one, has_key: controls.keys[one.id] !== undefined })),
-      uses: Object.fromEntries(Object.entries(controls.uses).filter(([, id]) => known(id!))),
+      uses: {
+        ...Object.fromEntries(Object.entries(controls.uses).filter(([, id]) => known(id!))),
+        ...(meaning && !meaning.online && { semanticSearch: LOCAL_VECTORS_ID }),
+      },
       // 选的模型只给分给本机 AI 工具的功能写
       tool_models: Object.fromEntries(Object.entries(controls.toolModels).filter(([feature]) => onTool(feature))),
       efforts: Object.fromEntries(Object.entries(controls.efforts).filter(([feature]) => controls.uses[feature as AIFeature])),
       ...found,
-      to_agree: everyone.filter((id) => !controls.models.find((one) => one.id === id)?.image && needsAgreement(id)),
-      to_agree_checks: everyone.filter((id) => !controls.models.find((one) => one.id === id)?.image && needsAgreement(id, controls.agreedChecks)),
+      to_agree: everyone.filter((id) => !kind(id)?.image && !kind(id)?.embedding && needsAgreement(id)),
+      to_agree_checks: everyone.filter((id) => !kind(id)?.image && !kind(id)?.embedding && needsAgreement(id, controls.agreedChecks)),
+      to_agree_vectors: asks.map((one) => one.id),
+      ...(asks.length && { letters: 862_000 }),
     };
     return { status: 200, body };
   };
@@ -154,7 +189,11 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
     if (typed.length > AI_MAX_NAME) return refused(`名称最多 ${AI_MAX_NAME} 个字`);
     if (typeof fields.key === 'string' && /\n/.test(fields.key.trim())) return refused('密钥不能包含换行');
     const format = DECISION_FORMATS.find((one) => one === fields.format);
-    const kind = { ...(format && { format }), ...(fields.image ? { image: fields.image } : {}) };
+    const kind = {
+      ...(format && { format }),
+      ...(fields.image ? { image: fields.image } : {}),
+      ...(fields.embedding === true && { embedding: true as const }),
+    };
     return { model: { id: String(fields.id ?? ''), name: typed || model.slice(0, AI_MAX_NAME), url, model, ...kind } };
   }
 
@@ -180,6 +219,26 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
     if (!isLocal(url) && (!key || key.includes('wrong'))) return fail('密钥无效（401）。接口返回：Incorrect API key provided');
     if (model.includes('missing')) return fail(`接口地址或模型名有误（404）。接口返回：The model \`${model}\` does not exist`);
     return { status: 200, body: { ok: true, seconds: 0.8, message: '' } };
+  }
+
+  /** 给语义搜索选用哪个：本机那个没开的替他打开；接口的先要同意，再真试一回 */
+  function useVectors(id: string | null, agree: boolean): Reply {
+    if (id === LOCAL_VECTORS_ID) {
+      if (own().state !== 'ready') return { status: 409, body: { error: '本地模型尚未下载，请先在「模型」中下载语义搜索的模型' } };
+      Object.assign(own(), { on: true });
+      delete controls.uses.semanticSearch;
+      return present();
+    }
+    const model = controls.models.find((one) => one.id === id);
+    if (id !== null && !model) return GONE;
+    if (model && !model.embedding) return bad('语义搜索只能使用向量模型');
+    if (model && needsAgreement(model.id, controls.agreedVectors)) {
+      if (!agree) return { status: 409, body: { error: '语义搜索会把全部收藏和知识库的文字发给它，需要你先同意' } };
+      controls.agreedVectors = [...controls.agreedVectors, new URL(model.url).hostname];
+    }
+    if (model && controls.vectorProblem) return bad(controls.vectorProblem);
+    controls.uses = { ...controls.uses, semanticSearch: id ?? OFF };
+    return present();
   }
 
   function answerNow(method: string, path: string, fields: Record<string, unknown>): Reply {
@@ -208,9 +267,12 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
         if (key || copied) controls.keys = { ...controls.keys, [id]: (key || copied)! };
         return present();
       }
-      if (!controls.models.some((one) => one.id === model.id)) return GONE;
+      const before = controls.models.find((one) => one.id === model.id);
+      if (!before) return GONE;
       controls.models = controls.models.map((one) => (one.id === model.id ? model : one));
       if (controls.uses.quickDecide === model.id && needsAgreement(model.id)) delete controls.uses.quickDecide;
+      // 换了一家、换了模型：算出来的对不上了，语义搜索先空出来
+      if (controls.uses.semanticSearch === model.id && (before.url !== model.url || before.model !== model.model)) controls.uses.semanticSearch = OFF;
       if (key !== undefined) {
         const { [model.id]: _, ...rest } = controls.keys;
         controls.keys = key ? { ...rest, [model.id]: key } : rest;
@@ -223,6 +285,7 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
       controls.models = controls.models.filter((one) => one.id !== id);
       const { [id]: _, ...rest } = controls.keys;
       controls.keys = rest;
+      if (controls.uses.semanticSearch === id) controls.uses.semanticSearch = OFF;
       controls.uses = Object.fromEntries(Object.entries(controls.uses).filter(([, one]) => one !== id));
       return present();
     }
@@ -238,12 +301,14 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
       if (fields.effort !== undefined && !effort) return bad(`effort 要写 ${AI_EFFORTS.join('、')} 里的一个`);
       const { [feature]: ___, ...quiet } = controls.efforts;
       controls.efforts = quiet;
+      if (feature === 'semanticSearch') return useVectors(typeof model === 'string' ? model : null, fields.agree === true);
       if (model === null || model === undefined) {
         const { [feature]: __, ...rest } = controls.uses;
         controls.uses = rest;
       } else {
         const id = String(model);
         if (!known(id)) return GONE;
+        if (controls.models.find((one) => one.id === id)?.embedding) return bad('向量模型只能用于语义搜索');
         const draws = !!controls.models.find((one) => one.id === id)?.image;
         if (draws !== (feature === 'projectCover')) return bad(draws ? '图片生成模型不能用于这项功能' : '重做封面只能使用图片生成模型');
         if (feature !== 'quickDecide' && controls.models.find((one) => one.id === id)?.format) return bad('决策模型只能用于自动归类');
@@ -267,6 +332,7 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
   return {
     controls,
     paths: [...AI_PATHS, ...chatgpt.paths],
+    vectors,
     translator() {
       const id = controls.uses.translate;
       return id === CHATGPT_ID ? (chatgpt.ready() ? id : undefined) : controls.models.find((one) => one.id === id)?.id;

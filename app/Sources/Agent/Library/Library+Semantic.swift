@@ -45,7 +45,7 @@ extension Library {
     func queueSemantic(_ ids: [Int64], later: [Int64: String]? = nil) {
         guard !ids.isEmpty else { return }
         do {
-            guard try storedModel(.semantic).on else { return try semanticIndex.forget(ids) }
+            guard try vectorSource() != .none else { return try semanticIndex.forget(ids) }
             try semanticIndex.enqueue(ids, urgent: later == nil, saved: later ?? [:])
             if later == nil { semanticBell.ring() }
         } catch {
@@ -76,7 +76,7 @@ extension Library {
     /// 没算过也没排着的，排成不急的。回这一段看到的最后一条的编号，看完了是 nil。一小段一小段来，中间收件、取列表照常。
     /// 顺带清掉这一段编号里收藏已经没了、语义索引里还留着的（搜索第 09 张；废纸篓里的还在核心库里，不清）
     func topUpSemantic(after: Int64, limit: Int) throws -> Int64? {
-        let rows = try database.semanticCandidates(after: after, limit: limit)
+        let rows = try database.semanticCandidates(after: after, limit: limit, open: try vectorSource().online != nil)
         let end = rows.count < limit ? Int64.max : rows.last?.id ?? .max
         let gone = try semanticIndex.items(after: after, through: end).subtracting(database.existingItems(after: after, through: end))
         if !gone.isEmpty {
@@ -92,7 +92,7 @@ extension Library {
 
     /// 处理进度：一共几条要算（有内容、不在废纸篓里的），还剩几条（排着的）
     func semanticProgress() throws -> (total: Int, left: Int) {
-        let total = try database.semanticCandidateCount()
+        let total = try database.semanticCandidateCount(open: try vectorSource().online != nil)
         return (total, min(total, try semanticIndex.queued()))
     }
 
@@ -104,9 +104,11 @@ extension Library {
     /// 下一条要算的：urgent 是马上要算的，不然是不急的（本地处理队列，搜索第 06 张）。没了、只存了链接的从队伍里拿掉，接着看下一条；
     /// 原始数据读不出来的先放到夜里那一遍（排到最后）
     func nextSemantic(urgent: Bool = true) throws -> SemanticWork? {
+        let online = try vectorSource().online != nil
         while let job = try semanticIndex.next(urgent: urgent) {
+            // 送给接口算的：标了「不给 AI 看」的不送，图片、视频画面它看不了
             guard let item = try database.detailItem(job.item), !item.needsCompletion,
-                  let source = self.source(item.source) else {
+                  try !online || database.marks.states([job.item])[job.item]?.withheld == false, let source = self.source(item.source) else {
                 try semanticIndex.drop(job)
                 continue
             }
@@ -119,7 +121,9 @@ extension Library {
                 let cut = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder)).passages
                 var known: [String: Data] = [:]
                 for stored in try semanticIndex.passages(of: job.item) { if let vector = stored.vector { known[stored.text] = vector } }
-                return SemanticWork(job: job, passages: Self.downloaded(Passages.shortened(cut), in: folder), known: known, folder: folder)
+                let short = Passages.shortened(cut)
+                return SemanticWork(job: job, passages: online ? short.filter { $0.media == nil } : Self.downloaded(short, in: folder), known: known,
+                                    folder: folder)
             } catch {
                 AgentLog.write("语义搜索：第 \(job.item) 条没切成几段，放到夜里那一遍：\(error)")
                 try semanticIndex.postpone(job)
@@ -250,8 +254,14 @@ extension Library {
         try knowledgeIndex.dropVectors(otherThan: nil)
     }
 
-    /// 算好的向量占多少（删掉模型时连它一起腾出来）；一段都没算的空库（几 KB）不算，没下模型时说 0
+    /// 删掉了本机那个模型：它算好的一起删，接口算的留着
+    func localModelRemoved() throws {
+        if try vectorsAreLocal() { try removeSemanticIndex() }
+    }
+
+    /// 算好的向量占多少（删掉模型时连它一起腾出来）；一段都没算的空库（几 KB）不算，没下模型时说 0，接口算的不算在本机那个模型头上
     var semanticIndexBytes: Int64 {
+        guard (try? vectorsAreLocal()) != false else { return 0 }
         let computed = (try? semanticIndex.computed()) ?? 0
         return computed > 0 ? semanticIndex.bytes : 0
     }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { LocalQueue } from '../../bridge';
-import { percent, progressText, runButton, startedToast } from './queueState';
+import { isStuck, percent, progressText, runButton, startedToast } from './queueState';
 
 const queue = (some: Partial<LocalQueue>): LocalQueue => ({
   done: 0, total: 39, running: false, finishing: false, awake: false, mode: 'night', from: '23:00', to: '08:00', plug: true, slow: false, perItem: null, ...some,
@@ -32,6 +32,20 @@ test('正在处理（新存的也算）：按钮是「暂停」，拦着电脑�
   expect(runButton(finishing)).toEqual({ label: '立即开始', can: true });
   expect(progressText(finishing)).toBe('97% · 剩余 1 条 · 处理完当前一条后暂停');
   expect(progressText(queue({ done: 38, running: true, waitingFor: '转写' }))).toBe('97% · 剩余 1 条 · 正在等待转写完成（可用内存不足，无法同时运行）');
+});
+
+test('找接口算的（待定第 303 张）：暂停了写「已暂停」；一时不通、停住了写原因和几点再来，按钮是「重试」，停住的那行是红字', () => {
+  const at = new Date(2026, 11, 31, 11, 0), until = new Date(2026, 11, 31, 11, 20);
+  expect(progressText(queue({ done: 38, paused: true }), at)).toBe('97% · 剩余 1 条 · 已暂停');
+  expect(runButton(queue({ done: 38, paused: true }))).toEqual({ label: '立即开始', can: true });
+  const held = queue({ done: 38, held: '网络连接失败，稍后自动继续', until });
+  expect(progressText(held, at)).toBe('97% · 剩余 1 条 · 网络连接失败，11:20 自动继续');
+  expect([runButton(held).label, isStuck(held)]).toEqual(['重试', false]);
+  const stopped = queue({ done: 38, stopped: '余额不足', until });
+  expect(progressText(stopped, at)).toBe('97% · 剩余 1 条 · 余额不足（11:20 自动重试）');
+  expect([runButton(stopped).label, isStuck(stopped)]).toEqual(['重试', true]);
+  // 都算完了：原因不用管
+  expect([progressText(queue({ done: 39, stopped: '余额不足', until }), at), isStuck(queue({ done: 39, stopped: '余额不足' }))]).toEqual(['全部处理完成', false]);
 });
 
 test('点了以后照后台的回话说：真开始了才说开始（防：后台什么都没做，却弹「已开始处理，期间电脑不会睡眠」）', () => {

@@ -5,7 +5,7 @@
 // 后台的本地模型从搜索第 04 张接上（app/Sources/Shared/LocalModelAPI.swift，样例在 app/Tests/Samples/WindowMessages.json）：这一段只列语义搜索；
 // 处理队列从搜索第 06 张接上（后台一直写 queue）；一条收藏「现在处理」也在这里（LOCAL_PROCESS_PATH）。
 // 本地语音识别（视频转文字第 03 张）还没接，只有 ?sources=all 时检查里的假外框回。
-import { isCount, isFields } from './protocol';
+import { isCount, isFields, parseTime } from './protocol';
 
 export const LOCAL_PATH = '/v1/local';
 export const LOCAL_MODEL_PATH = '/v1/local/model';
@@ -62,6 +62,15 @@ export interface LocalQueue {
   perItem: number | null;
   /** 因为内存不够两个本地模型一起跑、排着在等谁做完（线上写 waiting_for：「转写」）；不用等时没有。点「现在开始」的回话里是「现在开始要等谁」 */
   waitingFor?: string;
+  // 下面几样只有找接口的向量模型算时才有（待定第 303 张），别的时候不写
+  /** 点了「暂停」：停到再点「立即开始」 */
+  paused?: true;
+  /** 一时没问通，写着在等什么（「网络连接失败，稍后自动继续」） */
+  held?: string;
+  /** 停住了，写着为什么（「余额不足」） */
+  stopped?: string;
+  /** 上面两样几点自己再来 */
+  until?: Date;
 }
 
 /** 「现在处理」的回话：排上了几条；因为内存不够要等谁做完（弹提示条），不用等时没有 */
@@ -74,6 +83,8 @@ export interface Local {
   models: LocalModel[];
   /** 后台没写处理队列时是 null（搜索第 06 张以前的后台） */
   queue: LocalQueue | null;
+  /** 语义搜索这会儿找谁算（待定第 303 张）：online 是接口的向量模型叫什么，本机那个不写；用不了的没有这一项（没选、本机那个没下好） */
+  meaning?: { online?: string };
 }
 
 /** 对一个模型做的事 */
@@ -112,8 +123,26 @@ function parseQueue(q: unknown): LocalQueue | null {
   // 后台的字段名一律是下划线的（WindowAPI.encoder 照 perItem 写成 per_item）
   if (q.per_item != null && !(typeof q.per_item === 'number' && Number.isFinite(q.per_item) && q.per_item >= 0)) return null;
   const waiting = waitingFor(q);
-  if (!waiting) return null;
-  return { done: q.done, total: q.total, running: q.running, finishing: q.finishing, awake: q.awake, mode, from: q.from, to: q.to, plug: q.plug, slow: q.slow, perItem: q.per_item ?? null, ...waiting };
+  const online = parseOnline(q);
+  if (!waiting || !online) return null;
+  return {
+    done: q.done, total: q.total, running: q.running, finishing: q.finishing, awake: q.awake,
+    mode, from: q.from, to: q.to, plug: q.plug, slow: q.slow,
+    perItem: q.per_item ?? null, ...waiting, ...online,
+  };
+}
+
+/** 找接口算的那几样：没写的没有，写错了是 null */
+function parseOnline({ paused, held, stopped, until }: Record<string, unknown>): Pick<LocalQueue, 'paused' | 'held' | 'stopped' | 'until'> | null {
+  const texts = [held, stopped].every((one) => one === undefined || (typeof one === 'string' && one !== ''));
+  const at = until === undefined ? undefined : parseTime(until);
+  if (!texts || at === null || (paused !== undefined && typeof paused !== 'boolean')) return null;
+  return {
+    ...(paused && { paused }),
+    ...(held ? { held: held as string } : {}),
+    ...(stopped ? { stopped: stopped as string } : {}),
+    ...(at && { until: at }),
+  };
 }
 
 /** 后台写的 waiting_for（在等谁做完）：没写是 {}，写错了是 null */
@@ -132,6 +161,9 @@ export function parseLocal(body: unknown): Local | null {
   if (!isFields(body) || !Array.isArray(body.models)) return null;
   const models = body.models.map(parseModel);
   const queue = body.queue === undefined ? null : parseQueue(body.queue);
+  const { meaning } = body;
   if (models.some((one) => one === null) || (body.queue !== undefined && !queue)) return null;
-  return { models: models as LocalModel[], queue };
+  if (meaning === undefined) return { models: models as LocalModel[], queue };
+  if (!isFields(meaning) || !(meaning.online === undefined || (typeof meaning.online === 'string' && meaning.online !== ''))) return null;
+  return { models: models as LocalModel[], queue, meaning: meaning.online === undefined ? {} : { online: meaning.online } };
 }

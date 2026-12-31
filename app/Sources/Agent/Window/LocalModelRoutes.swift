@@ -59,6 +59,7 @@ struct LocalModelRoutes: Sendable {
     private func state() async throws -> LocalModelAPI.State {
         var state = LocalModelAPI.State(models: [try await semantic.model(), try await speech.model()])
         state.queue = try await queue.state()
+        if await semantic.usable() { state.meaning = .init(online: await semantic.source().online?.name) }
         return state
     }
 }

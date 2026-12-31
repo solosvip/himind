@@ -37,6 +37,10 @@ public enum AIModelAPI {
     public static let drawingPatience = TimeInterval(drawingSeconds + 60)
     /// 一张图最贵写多少（元）
     public static let maxPrice = 1000.0
+    /// 语义搜索分给本机下载的那个模型时写的编号（和 LocalModelAPI.Key.semantic 一样）
+    public static let localVectors = "semantic"
+    /// 语义搜索选了「不使用」，后台存着的写法；回给窗口的名单里没有它
+    public static let unused = "off"
 
     /// 用得到模型的功能
     public enum Feature: String, Codable, Sendable, CaseIterable {
@@ -60,6 +64,8 @@ public enum AIModelAPI {
         case assistant
         /// 每日检查：每天把新存的看一遍，像是不对的列出来等用户点（助手第 09 张）。选用以前也要用户点一回同意
         case dailyCheck
+        /// 语义搜索：记不清原话，按意思找（待定第 303 张）。只能用本机下载的那个模型（localVectors）或者向量模型；向量模型也只给它用。选用向量模型以前要用户点一回同意
+        case semanticSearch
     }
 
     /// 思考深度：答以前想多少（本机 AI 工具第 12 张，2026-12-25 用户要的）。越深答得越仔细，也越慢、越费额度。
@@ -119,9 +125,12 @@ public enum AIModelAPI {
         public var hasKey: Bool
         /// 决策模型照哪一家的写法问；接口模型（问一句回一段话的）不写
         public var format: DecisionFormat?
-        /// 画图的才有；和 format 不会一起有
+        /// 画图的才有；format、image、embedding 最多有一样
         public var image: Drawing?
-        public init(id: String, name: String, url: String, model: String, hasKey: Bool, format: DecisionFormat? = nil, image: Drawing? = nil) {
+        /// 向量模型写 true：问的是 /embeddings，一段字换回一串数
+        public var embedding: Bool?
+        public init(id: String, name: String, url: String, model: String, hasKey: Bool, format: DecisionFormat? = nil, image: Drawing? = nil,
+                    embedding: Bool? = nil) {
             self.id = id
             self.name = name
             self.url = url
@@ -129,6 +138,7 @@ public enum AIModelAPI {
             self.hasKey = hasKey
             self.format = format
             self.image = image
+            self.embedding = embedding
         }
     }
 
@@ -152,8 +162,13 @@ public enum AIModelAPI {
         public var toAgree: [String]
         /// 用来每日检查以前还要同意的那几个：多发知识库里的句子，另外问一回
         public var toAgreeChecks: [String]
+        /// 用来语义搜索以前还要同意的那几个向量模型：全部收藏和知识库的文字都要发过去
+        public var toAgreeVectors: [String]
+        /// 那一回大约发多少个字；没有要同意的不数
+        public var letters: Int?
         public init(models: [Model], uses: [String: String], toolModels: [String: String] = [:], efforts: [String: Effort] = [:], local: [LocalTool] = [],
-                    searching: Bool = false, looked: [String] = [], toAgree: [String] = [], toAgreeChecks: [String] = []) {
+                    searching: Bool = false, looked: [String] = [], toAgree: [String] = [], toAgreeChecks: [String] = [], toAgreeVectors: [String] = [],
+                    letters: Int? = nil) {
             self.models = models
             self.uses = uses
             self.toolModels = toolModels
@@ -163,6 +178,8 @@ public enum AIModelAPI {
             self.looked = looked
             self.toAgree = toAgree
             self.toAgreeChecks = toAgreeChecks
+            self.toAgreeVectors = toAgreeVectors
+            self.letters = letters
         }
     }
 
@@ -228,8 +245,10 @@ public enum AIModelAPI {
         public var format: DecisionFormat?
         /// 加画图的模型时写；和 format 一样，加好以后不能和别的互相变
         public var image: Drawing?
+        /// 加向量模型时写 true；一样不能互相变
+        public var embedding: Bool?
         public init(id: String? = nil, name: String, url: String, model: String, key: String? = nil, keyFrom: String? = nil, format: DecisionFormat? = nil,
-                    image: Drawing? = nil) {
+                    image: Drawing? = nil, embedding: Bool? = nil) {
             self.id = id
             self.name = name
             self.url = url
@@ -238,6 +257,7 @@ public enum AIModelAPI {
             self.keyFrom = keyFrom
             self.format = format
             self.image = image
+            self.embedding = embedding
         }
     }
 
@@ -255,7 +275,7 @@ public enum AIModelAPI {
         public var toolModel: String?
         /// 思考深度；不写是用默认。决策模型、图片生成模型、Antigravity（深浅写在它的模型名里）不能写
         public var effort: Effort?
-        /// 用户点了同意：新收藏的文字可以发给这一家（只有选给快速决策时看它）。没同意过又没写 true 的回 409
+        /// 用户点了同意：文字可以发给这一家（选给快速决策、每日检查、语义搜索时看它）。没同意过又没写 true 的回 409
         public var agree: Bool
         public init(feature: String, model: String?, toolModel: String? = nil, effort: Effort? = nil, agree: Bool = false) {
             self.feature = feature
@@ -275,12 +295,15 @@ public enum AIModelAPI {
         public var id: String?
         /// 试的是决策模型：照这一家的写法问两道是非题；不写就当接口模型问一句
         public var format: DecisionFormat?
-        public init(url: String, model: String, key: String? = nil, id: String? = nil, format: DecisionFormat? = nil) {
+        /// 试的是向量模型：拿一句话算一回
+        public var embedding: Bool?
+        public init(url: String, model: String, key: String? = nil, id: String? = nil, format: DecisionFormat? = nil, embedding: Bool? = nil) {
             self.url = url
             self.model = model
             self.key = key
             self.id = id
             self.format = format
+            self.embedding = embedding
         }
     }
 

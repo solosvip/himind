@@ -662,6 +662,27 @@
       "path": "/v1/ai/test",
       "body": "{\"format\":\"google\",\"id\":\"m9c8d7e6f\",\"model\":\"gemini-decision-1\",\"url\":\"https://generativelanguage.googleapis.com/v1beta\"}"
     },
+    "addVectorModel": {
+      "type": "request",
+      "id": 1071,
+      "method": "POST",
+      "path": "/v1/ai/models",
+      "body": "{\"embedding\":true,\"key\":\"sk-0000\",\"model\":\"text-embedding-3-small\",\"name\":\"按意思找\",\"url\":\"https://api.openai.com/v1\"}"
+    },
+    "useVectors": {
+      "type": "request",
+      "id": 1072,
+      "method": "POST",
+      "path": "/v1/ai/uses",
+      "body": "{\"agree\":true,\"feature\":\"semanticSearch\",\"model\":\"m4b5c6d7e\"}"
+    },
+    "testVectorModel": {
+      "type": "request",
+      "id": 1073,
+      "method": "POST",
+      "path": "/v1/ai/test",
+      "body": "{\"embedding\":true,\"id\":\"m4b5c6d7e\",\"model\":\"text-embedding-3-small\",\"url\":\"https://api.openai.com/v1\"}"
+    },
     "testAIModel": {
       "type": "request",
       "id": 41,
@@ -3461,6 +3482,14 @@
         "model": "gpt-image-2.6-flare",
         "name": "画封面",
         "url": "https://api.openai.com/v1"
+      },
+      {
+        "embedding": true,
+        "has_key": true,
+        "id": "m4b5c6d7e",
+        "model": "text-embedding-3-small",
+        "name": "按意思找",
+        "url": "https://api.openai.com/v1"
       }
     ],
     "to_agree": [
@@ -3468,8 +3497,11 @@
       "claude"
     ],
     "to_agree_checks": ["m1a2b3c4d"],
+    "to_agree_vectors": ["m4b5c6d7e"],
+    "letters": 862000,
     "uses": {
       "quickDecide": "m9c8d7e6f",
+      "semanticSearch": "semantic",
       "translate": "m1a2b3c4d",
       "tidyTranscript": "codex"
     },
@@ -5179,7 +5211,40 @@
       "slow": false,
       "per_item": 1.5,
       "waiting_for": "转写"
-    }
+    },
+    "meaning": {}
+  },
+  "onlineVectors": {
+    "models": [
+      {
+        "bytes": 0,
+        "key": "semantic",
+        "on": false,
+        "part": 0,
+        "progress": 0,
+        "running": false,
+        "state": "none",
+        "memory": 6000000000,
+        "updating": false
+      }
+    ],
+    "queue": {
+      "done": 240,
+      "total": 520,
+      "running": false,
+      "finishing": false,
+      "awake": false,
+      "mode": "night",
+      "from": "23:00",
+      "to": "08:00",
+      "plug": true,
+      "slow": false,
+      "paused": true,
+      "held": "网络连接失败，稍后自动继续",
+      "stopped": "余额不足",
+      "until": "2026-11-19T03:20:00Z"
+    },
+    "meaning": { "online": "按意思找" }
   },
   "localModelStates": [
     {

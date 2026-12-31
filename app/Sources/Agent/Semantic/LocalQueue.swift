@@ -8,6 +8,7 @@ import Shared
 //   （只在夜里的是下一晚，电脑空闲时的是下回空下来）；「马上」的没有下一个时段，一直停着，等再点「现在开始」。
 // - 一条算不成（向量服务出错）：这条排到不急的最后，隔 retryAfter 再试，不一条接一条地撞。
 // - 补队伍：核心库里有内容、没算过也没排着的排进来，一小段一小段来（中间收件、取列表照常）；打开语义搜索、后台开起来、每回时段开始时补。
+// - 找接口算的（待定第 303 张）：不占这台电脑，时段、插电、慢速都不管，有就算；点了「暂停」停到再点「立即开始」。一时没问通的歇到几点看 VectorRest。
 // - 每分钟看一回（时钟、这台电脑怎样由外面给，检查里是假的），能算了就按语义搜索的门铃。算不急的期间电脑不睡（SemanticWorker 拿着 StayAwake）。
 actor LocalQueue {
     /// 记在核心库的设置里（跟着资料库走）
@@ -39,8 +40,10 @@ actor LocalQueue {
     private let slowPause: Duration
     private var loop: Task<Void, Never>?
     private var topping: Task<Void, Never>?
-    /// 上回看时语义搜索能不能用、在不在时段里（后台刚开起来还没看过是 nil：这时在时段里不算「时段开头」，点过的暂停不清掉）
-    private var wasUsable = false
+    /// 补到第几回了
+    private var toppings = 0
+    /// 上回看时找谁算（不能用是 nil）、在不在时段里（后台刚开起来还没看过是 nil：这时在时段里不算「时段开头」，点过的暂停不清掉）
+    private var wasMaker: String?
     private var wasOpen: Bool?
     private var retryAt: Date?
     /// SemanticWorker 正在算（新存的、不急的都算）；awake 是它拿着 StayAwake；pausing 是点了「暂停」、手上那条还没算完
@@ -80,18 +83,29 @@ actor LocalQueue {
 
     /// 看一回：刚能用了、时段刚开始，补队伍（时段开头顺带清掉点过的暂停）；能算了按门铃
     func tick() async {
-        let usable = await setup.usable()
+        let usable = await setup.usable(), source = await setup.source(), maker = usable ? source.maker : nil
         guard var stored = try? await library.storedLocalQueue() else { return }
-        let open = Self.open(stored, machine(), calendar)
+        let open = source.online != nil || Self.open(stored, machine(), calendar)
         let opened = open && wasOpen == false
         if opened, stored.paused {
             stored.paused = false
             try? await library.setStoredLocalQueue(stored)
         }
-        if usable, !wasUsable || opened { topUp() }
-        wasUsable = usable
+        if usable, maker != wasMaker || opened { topUp(over: maker != wasMaker) }
+        wasMaker = maker
         wasOpen = open
-        if usable, await mayRun() { library.semanticBell.ring() }
+        guard usable else { return }
+        // 找接口算的：歇到点了，新存的、知识库的都接着来
+        if source.online != nil, await setup.resting() == nil {
+            library.semanticBell.ring()
+            library.knowledgeBell.ring()
+        } else if await mayRun() { library.semanticBell.ring() }
+    }
+
+    /// 换了谁来算、改了接口的密钥：歇着的不歇了，换了人的从头补队伍
+    func moved() async {
+        await setup.again()
+        await tick()
     }
 
     // MARK: 设置页
@@ -102,11 +116,13 @@ actor LocalQueue {
         // 刚点了「立即开始」、SemanticWorker 还没动起来的那一下也算在处理：回话里照实说开始了没有
         let retrying = retryAt.map { machine().now < $0 } ?? false
         var starting = false
-        if stored.startedNow, progress.left > 0, !retrying { starting = await setup.usable() }
+        let rest = await setup.resting(), source = await setup.source()
+        if stored.startedNow, progress.left > 0, !retrying, rest == nil { starting = await setup.usable() }
         return LocalModelAPI.Queue(done: progress.total - progress.left, total: progress.total, running: working && !pausing || starting,
-                                   finishing: working && pausing, awake: awake || starting, mode: stored.mode,
+                                   finishing: working && pausing, awake: awake || starting && source == .local, mode: stored.mode,
                                    from: stored.from, to: stored.to, plug: stored.plug, slow: stored.slow,
-                                   perItem: seconds.isEmpty ? nil : seconds.reduce(0, +) / Double(seconds.count), waitingFor: await setup.waitingFor())
+                                   perItem: seconds.isEmpty ? nil : seconds.reduce(0, +) / Double(seconds.count), waitingFor: await setup.waitingFor(),
+                                   paused: source.online != nil && stored.paused ? true : nil, held: rest?.held, stopped: rest?.stopped, until: rest?.until)
     }
 
     func change(_ change: LocalModelAPI.QueueChange) async throws -> LocalModelAPI.Queue {
@@ -117,7 +133,10 @@ actor LocalQueue {
         if let running = change.running {
             stored.startedNow = running
             stored.paused = !running
-            if running { retryAt = nil }
+            if running {
+                retryAt = nil
+                await setup.again()
+            }
             // 点了「暂停」：这一批新存的还没算的留到不急的；之后新存的照旧马上算
             if !running { try await library.deferSemantic() }
             pausing = !running && working
@@ -131,6 +150,7 @@ actor LocalQueue {
         // 换了什么时候处理：照新的重新算「时段开头」，不把这一下当成开头
         if change.mode != nil || change.from != nil || change.to != nil { wasOpen = Self.open(stored, machine(), calendar) }
         library.semanticBell.ring()
+        if change.running == true { library.knowledgeBell.ring() }
         return try await state()
     }
 
@@ -141,9 +161,11 @@ actor LocalQueue {
         return ids.count
     }
 
-    /// 补队伍：没在补才开始
-    func topUp() {
-        guard topping == nil else { return }
+    /// 补队伍：没在补才开始；over 是换了谁来算，补到一半的从头来
+    func topUp(over: Bool = false) {
+        if over { topping?.cancel() } else if topping != nil { return }
+        toppings += 1
+        let turn = toppings
         topping = Task {
             var after: Int64 = 0
             while !Task.isCancelled {
@@ -155,11 +177,12 @@ actor LocalQueue {
                     break
                 }
             }
-            self.toppedUp()
+            self.toppedUp(turn)
         }
     }
 
-    private func toppedUp() {
+    private func toppedUp(_ turn: Int) {
+        guard turn == toppings else { return }
         topping = nil
         library.semanticBell.ring()
     }
@@ -174,6 +197,7 @@ actor LocalQueue {
     /// 现在能不能算不急的
     func mayRun() async -> Bool {
         guard let stored = try? await library.storedLocalQueue(), !stored.paused else { return false }
+        if await setup.source().online != nil { return true }
         let machine = machine()
         if let retryAt, machine.now < retryAt { return false }
         if stored.startedNow { return true }
@@ -183,7 +207,8 @@ actor LocalQueue {
 
     /// 慢速时每条之间歇多久；不是慢速是 nil
     func pause() async -> Duration? {
-        (try? await library.storedLocalQueue().slow) == true ? slowPause : nil
+        guard await setup.source() == .local else { return nil }
+        return (try? await library.storedLocalQueue().slow) == true ? slowPause : nil
     }
 
     /// 开始算一条。暂停时新存的都留到不急的了，这时还有要算的就是暂停以后来的：不再是「算完手上这条就停」

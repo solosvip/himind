@@ -6,6 +6,8 @@ import Shared
 // 正文多写了别的、类型不对都拒收（免得写错了名字以为改上了），原话写清楚哪里不对。
 struct AIModelRoutes: Sendable {
     let book: AIModelBook
+    /// 语义搜索选了本机那个模型时，没开着的替他打开
+    let semantic: SemanticSetup
 
     func handle(_ request: Request) async -> Response {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
@@ -17,7 +19,7 @@ struct AIModelRoutes: Sendable {
             case ("POST", AIModelAPI.remove):
                 let fields = try RequestBody.fields(request.body, known: ["id"])
                 return .encoded(try await book.remove(try Self.id(fields["id"])))
-            case ("POST", AIModelAPI.use): return .encoded(try await book.use(try Self.use(request.body)))
+            case ("POST", AIModelAPI.use): return .encoded(try await book.use(try Self.use(request.body)) { [semantic] in try await semantic.turnOn() })
             case ("POST", AIModelAPI.test): return .encoded(try await book.test(try Self.trial(request.body)))
             case ("POST", AIModelAPI.draw):
                 return .encoded(try await book.draw(try Self.trial(request.body, known: ["url", "model", "key", "id"]), prompt: CoverPrompt.sample))
@@ -45,11 +47,19 @@ struct AIModelRoutes: Sendable {
     }
 
     private static func draft(_ body: Data, withID: Bool) throws(Rejection) -> AIModelAPI.Draft {
-        let known: Set<String> = ["name", "url", "model", "key", "key_from", "format", "image"]
+        let known: Set<String> = ["name", "url", "model", "key", "key_from", "format", "image", "embedding"]
         let fields = try RequestBody.fields(body, known: withID ? known.union(["id"]) : known)
         return AIModelAPI.Draft(id: withID ? try id(fields["id"]) : nil, name: try RequestBody.optionalText(fields, "name") ?? "", url: try RequestBody.text(fields, "url"),
                                 model: try RequestBody.text(fields, "model"), key: try RequestBody.optionalText(fields, "key"),
-                                keyFrom: try RequestBody.optionalText(fields, "key_from"), format: try format(fields), image: try image(fields))
+                                keyFrom: try RequestBody.optionalText(fields, "key_from"), format: try format(fields), image: try image(fields),
+                                embedding: try embedding(fields))
+    }
+
+    /// 向量模型写 true；别的不写
+    private static func embedding(_ fields: [String: JSONValue]) throws(Rejection) -> Bool? {
+        guard let value = fields["embedding"], value != .null else { return nil }
+        guard value == .bool(true) else { throw .badRequest("embedding 要写 true，或者不写") }
+        return true
     }
 
     /// 画图的模型才写：{} 或 {"price": 0.24, "parallel": 4}，没写的照默认
@@ -94,9 +104,9 @@ struct AIModelRoutes: Sendable {
         return effort
     }
 
-    private static func trial(_ body: Data, known: Set<String> = ["url", "model", "key", "id", "format"]) throws(Rejection) -> AIModelAPI.Trial {
+    private static func trial(_ body: Data, known: Set<String> = ["url", "model", "key", "id", "format", "embedding"]) throws(Rejection) -> AIModelAPI.Trial {
         let fields = try RequestBody.fields(body, known: known)
         return AIModelAPI.Trial(url: try RequestBody.text(fields, "url"), model: try RequestBody.text(fields, "model"), key: try RequestBody.optionalText(fields, "key"),
-                                id: try RequestBody.optionalText(fields, "id"), format: try format(fields))
+                                id: try RequestBody.optionalText(fields, "id"), format: try format(fields), embedding: try embedding(fields))
     }
 }

@@ -110,8 +110,15 @@ public enum LocalModelAPI {
         public var perItem: Double?
         /// 因为内存不够两个本地模型一起跑、排着在等谁做完（「转写」）；不用等是 nil。点了「现在开始」的回话里是「现在开始的话要等谁」
         public var waitingFor: String?
+        /// 找接口算的（待定第 303 张）点了「暂停」：停到再点「立即开始」
+        public var paused: Bool?
+        /// 也是找接口算的：一时没问通，写着在等什么；停住了，写着为什么；until 是几点自己再来
+        public var held: String?
+        public var stopped: String?
+        public var until: Date?
 
-        public init(done: Int, total: Int, running: Bool, finishing: Bool, awake: Bool, mode: Mode, from: String, to: String, plug: Bool, slow: Bool, perItem: Double?, waitingFor: String? = nil) {
+        public init(done: Int, total: Int, running: Bool, finishing: Bool, awake: Bool, mode: Mode, from: String, to: String, plug: Bool, slow: Bool,
+                    perItem: Double?, waitingFor: String? = nil, paused: Bool? = nil, held: String? = nil, stopped: String? = nil, until: Date? = nil) {
             self.done = done
             self.total = total
             self.running = running
@@ -124,6 +131,10 @@ public enum LocalModelAPI {
             self.slow = slow
             self.perItem = perItem
             self.waitingFor = waitingFor
+            self.paused = paused
+            self.held = held
+            self.stopped = stopped
+            self.until = until
         }
     }
 
@@ -131,10 +142,19 @@ public enum LocalModelAPI {
         public var models: [Model]
         /// 本地处理队列（第 06 张起后台一直写）
         public var queue: Queue?
-        public init(models: [Model], queue: Queue? = nil) {
+        /// 语义搜索这会儿找谁算（待定第 303 张）；用不了是 nil：没选、本机那个没下好
+        public var meaning: Meaning?
+        public init(models: [Model], queue: Queue? = nil, meaning: Meaning? = nil) {
             self.models = models
             self.queue = queue
+            self.meaning = meaning
         }
+    }
+
+    public struct Meaning: Codable, Sendable, Equatable {
+        /// 接口的向量模型叫什么；本机那个不写
+        public var online: String?
+        public init(online: String? = nil) { self.online = online }
     }
 
     /// 改本地处理队列：running 是点了「现在开始」（true）或「暂停」（false）；钟点照「23:00」写

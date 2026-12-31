@@ -15,6 +15,11 @@ extension Library {
         var format: AIModelAPI.DecisionFormat?
         /// 画图的模型才有（GitHub这条线第 09 张）
         var image: AIModelAPI.Drawing?
+        /// 向量模型写 true（待定第 303 张）
+        var embedding: Bool?
+
+        /// 问一句回一段话的：不是决策模型、画图的、向量模型
+        var talks: Bool { format == nil && image == nil && embedding != true }
     }
 
     struct StoredAIModels: Codable, Sendable, Equatable {
@@ -34,6 +39,8 @@ extension Library {
         var agreedReasons: [String] = []
         /// 同意过每日检查发给谁（助手第 09 张）：发的比自动归类多，另外问
         var agreedChecks: [String] = []
+        /// 同意过把全部收藏和知识库的文字发给谁算向量（待定第 303 张）
+        var agreedVectors: [String] = []
         /// 用户关掉了「AI 填写收藏原因」
         var reasonsOff = false
 
@@ -56,7 +63,7 @@ extension Library {
     func updateAIModels(_ change: @Sendable (inout StoredAIModels) throws -> Void) throws -> StoredAIModels {
         var stored = try storedAIModels()
         let settler = stored.asked(for: .knowledgeSettle), writer = stored.asked(for: .projectIntro), gatherer = stored.asked(for: .promptGather)
-        let translator = stored.asked(for: .translate), checker = stored.asked(for: .dailyCheck)
+        let translator = stored.asked(for: .translate), checker = stored.asked(for: .dailyCheck), seeker = stored.asked(for: .semanticSearch)
         try change(&stored)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -67,6 +74,7 @@ extension Library {
         if stored.asked(for: .promptGather) != gatherer { try promptModelChanged() }
         if stored.asked(for: .translate) != translator { try translateModelChanged() }
         if stored.asked(for: .dailyCheck) != checker { try checkModelChanged() }
+        if stored.asked(for: .semanticSearch) != seeker { vectorSourceMoved() }
         splitBell.ring()
         return stored
     }
@@ -93,6 +101,7 @@ extension Library.StoredAIModels {
         agreed = try values.decodeIfPresent([String].self, forKey: .agreed) ?? []
         agreedReasons = try values.decodeIfPresent([String].self, forKey: .agreedReasons) ?? []
         agreedChecks = try values.decodeIfPresent([String].self, forKey: .agreedChecks) ?? []
+        agreedVectors = try values.decodeIfPresent([String].self, forKey: .agreedVectors) ?? []
         reasonsOff = try values.decodeIfPresent(Bool.self, forKey: .reasonsOff) ?? false
     }
 }

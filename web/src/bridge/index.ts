@@ -50,7 +50,7 @@ export type {
   TranscribeTrial,
   TranscribeWhen,
 } from './lib/transcribeProtocol';
-export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME, AI_MAX_PARALLEL, AI_MAX_PRICE, AI_PARALLEL } from './lib/aiProtocol';
+export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME, AI_MAX_PARALLEL, AI_MAX_PRICE, AI_PARALLEL, LOCAL_VECTORS_ID } from './lib/aiProtocol';
 export type { AIDraft, AIDrawn, AIEffort, AIFeature, AILocalState, AILocalTool, AIModel } from './lib/aiProtocol';
 export type { AIModelChoice, AIModels, AITested, AITrial, AIUseOptions, DecisionFormat } from './lib/aiProtocol';
 export { CHATGPT_ID } from './lib/chatgptProtocol';

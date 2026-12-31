@@ -46,7 +46,7 @@ export interface ItemActionsInput {
   onStep(): void;
   /** 到设置的哪一页：转写、写介绍、重做封面还没选模型时，提示条上的按钮去那里 */
   openTab(tab: string): void;
-  /** 打开了语义搜索：菜单里有「现在处理」（搜索第 06 张） */
+  /** 语义搜索用着本机的模型：菜单里有「现在处理」（搜索第 06 张）；用接口的不用排，存下就算 */
   semantic: boolean;
 }
 

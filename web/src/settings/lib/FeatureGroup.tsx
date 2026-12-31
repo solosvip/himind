@@ -19,10 +19,12 @@ import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 const NO_IMAGE_MODEL = '还没有图片生成模型，请先在「模型」中添加';
 
-export function FeatureGroup({ ai, chatgpt, disabled, automatic, photos, translating, intros, prompt, onUse }: {
+export function FeatureGroup({ ai, chatgpt, own, disabled, automatic, photos, translating, intros, prompt, onUse }: {
   ai: AIModels | undefined;
   /** ChatGPT 的登录状态（还没读到是 undefined） */
   chatgpt: ChatGPTState | undefined;
+  /** 「语义搜索」里本地模型那一项后面的短话：「未下载」；下好了没有 */
+  own: string | undefined;
   disabled: boolean;
   /** 选了模型就接在下面的那一行开关（AutomaticRow）：每日检查、自动归类、整理提示词、GitHub 项目介绍才有 */
   automatic(feature: AIFeature, subscribed: boolean): ReactNode;
@@ -44,7 +46,7 @@ export function FeatureGroup({ ai, chatgpt, disabled, automatic, photos, transla
     <Group title="功能分配" note="为各项功能选择使用的模型或本机 AI 工具。" data-group="功能分配">
       {FEATURES.map((feature) => {
         const chosen = ai?.uses[feature.key] ?? '';
-        const options = ai ? featureOptions(ai, feature.key, chosen, chatgptOption(chatgpt, chosen)) : [];
+        const options = ai ? featureOptions(ai, feature.key, chosen, chatgptOption(chatgpt, chosen), own) : [];
         const onPlan = chosen === CHATGPT_ID;
         const problem = !ai ? null : onPlan ? chatgptProblem(chatgpt) : featureProblem(ai, chosen);
         const tool = ai ? toolFor(ai, chosen) : undefined;

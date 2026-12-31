@@ -10,9 +10,12 @@ extension Library {
         let queue = try database.processing.transcriptions()
         let files = transcriptTallies.count(root: root, videos: try database.processing.videoFolders())
         var semantic: StatsAPI.Semantic?
-        if try storedModel(.semantic).on {
+        let source = try vectorSource()
+        if source != .none {
             let indexed = try semanticIndex.indexed(except: try database.processing.trashed())
-            semantic = StatsAPI.Semantic(indexed: indexed, remaining: max(0, kept - indexed))
+            // 送给接口的，标了「不给 AI 看」的不算，不是还差的
+            let secret = source == .local ? 0 : try database.semanticCandidateCount() - database.semanticCandidateCount(open: true)
+            semantic = StatsAPI.Semantic(indexed: indexed, remaining: max(0, kept - secret - indexed))
         }
         return StatsAPI.AI(transcribed: files.transcribed, seconds: Int(files.seconds.rounded()), waiting: queue.waiting, failed: queue.failed,
                            proofread: files.proofread, translated: try database.processing.translated(also: files.translated), semantic: semantic)

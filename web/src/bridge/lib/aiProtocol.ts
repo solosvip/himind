@@ -20,9 +20,13 @@ export const AI_PATHS: readonly string[] = [
   AI_MODELS_PATH, AI_EDIT_PATH, AI_REMOVE_PATH, AI_USE_PATH, AI_TEST_PATH, AI_FIND_LOCAL_PATH, AI_DRAW_PATH,
 ];
 
+/** 语义搜索分给本机下载的那个模型时写的编号（不在模型名单里；下没下好在 localProtocol） */
+export const LOCAL_VECTORS_ID = 'semantic';
+
 /** 用得到模型的功能 */
 export const AI_FEATURES = [
-  'assistant', 'dailyCheck', 'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'promptGather', 'projectIntro', 'projectCover',
+  'assistant', 'semanticSearch', 'dailyCheck', 'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle',
+  'promptGather', 'projectIntro', 'projectCover',
 ] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
 
@@ -61,6 +65,8 @@ export interface AIModel {
   format?: DecisionFormat;
   /** 画图的模型才有；不能给要它回话的功能用 */
   image?: AIDrawing;
+  /** 向量模型才有：一段字换成一串数，只能分给语义搜索 */
+  embedding?: true;
 }
 
 /**
@@ -113,6 +119,10 @@ export interface AIModels {
   toAgree: string[];
   /** 选给每日检查以前要同意的：知识库里的句子也会发过去，另外问（助手第 09 张） */
   toAgreeChecks: string[];
+  /** 选给语义搜索以前要同意的那几个向量模型：全部收藏和知识库的文字都会发过去（待定第 303 张） */
+  toAgreeVectors: string[];
+  /** 那一回大约发多少个字；没有要同意的是 null */
+  letters: number | null;
 }
 
 /** 给功能选用哪个时另选的几样 */
@@ -121,7 +131,7 @@ export interface AIUseOptions {
   toolModel?: string;
   /** 思考深度；不写是用默认 */
   effort?: AIEffort;
-  /** 选给快速决策、每日检查，编号在 toAgree、toAgreeChecks 里的，用户点了同意才写，不写后台不收 */
+  /** 选给快速决策、每日检查、语义搜索，编号在 toAgree、toAgreeChecks、toAgreeVectors 里的，用户点了同意才写，不写后台不收 */
   agree?: boolean;
 }
 
@@ -139,6 +149,8 @@ export interface AIDraft {
   format?: DecisionFormat;
   /** 画图的模型才写 */
   image?: AIDrawing;
+  /** 向量模型才写 */
+  embedding?: true;
 }
 
 /** 照填的试一下：key 不写用 id 那个存着的 */
@@ -149,6 +161,8 @@ export interface AITrial {
   id?: string;
   /** 试的是决策模型：照这一家的写法问两道是非题 */
   format?: DecisionFormat;
+  /** 试的是向量模型：拿一句话算一回 */
+  embedding?: true;
 }
 
 export interface AITested {
@@ -188,8 +202,9 @@ export function parseChoices(raw: unknown): AIModelChoice[] | null {
 export function parseAIModels(body: unknown): AIModels | null {
   if (!isFields(body) || !Array.isArray(body.models) || !isFields(body.uses)) return null;
   if (!Array.isArray(body.local) || typeof body.searching !== 'boolean' || !Array.isArray(body.looked) || !body.looked.every(isText)) return null;
-  const [toAgree, toAgreeChecks] = [body.to_agree, body.to_agree_checks].map((one) => (Array.isArray(one) && one.every(isText) ? one : null));
-  if (!toAgree || !toAgreeChecks) return null;
+  const [toAgree, toAgreeChecks, toAgreeVectors] = [body.to_agree, body.to_agree_checks, body.to_agree_vectors]
+    .map((one) => (Array.isArray(one) && one.every(isText) ? one : null));
+  if (!toAgree || !toAgreeChecks || !toAgreeVectors || (body.letters !== undefined && !isCount(body.letters))) return null;
   const local: AILocalTool[] = [];
   for (const raw of body.local) {
     const state = isFields(raw) ? AI_LOCAL_STATES.find((one) => one === raw.state) : undefined;
@@ -206,12 +221,15 @@ export function parseAIModels(body: unknown): AIModels | null {
     const format = DECISION_FORMATS.find((one) => one === raw.format);
     if (raw.format !== undefined && !format) return null;
     const image = raw.image === undefined ? undefined : parseDrawing(raw.image);
-    if (image === null) return null;
-    models.push({ id: raw.id, name: raw.name, url: raw.url, model: raw.model, hasKey: raw.has_key, ...(format && { format }), ...(image && { image }) });
+    if (image === null || (raw.embedding !== undefined && raw.embedding !== true)) return null;
+    const kind = { ...(format && { format }), ...(image && { image }), ...(raw.embedding && { embedding: true as const }) };
+    models.push({ id: raw.id, name: raw.name, url: raw.url, model: raw.model, hasKey: raw.has_key, ...kind });
   }
   const uses: AIModels['uses'] = {};
   for (const [feature, id] of Object.entries(body.uses)) {
-    if (!isText(id) || !(models.some((one) => one.id === id) || local.some((one) => one.id === id) || AI_ACCOUNT_IDS.includes(id))) return null;
+    if (!isText(id)) return null;
+    const own = feature === 'semanticSearch' && id === LOCAL_VECTORS_ID;
+    if (!own && !models.some((one) => one.id === id) && !local.some((one) => one.id === id) && !AI_ACCOUNT_IDS.includes(id)) return null;
     // 后台以后多了功能（这一版的网页还不认）：先不管它
     const known = AI_FEATURES.find((one) => one === feature);
     if (known) uses[known] = id;
@@ -220,7 +238,8 @@ export function parseAIModels(body: unknown): AIModels | null {
   if (!toolModels) return null;
   const efforts = parseEfforts(body.efforts, uses);
   if (!efforts) return null;
-  return { models, uses, toolModels, efforts, local, searching: body.searching, looked: body.looked, toAgree, toAgreeChecks };
+  const asks = { toAgree, toAgreeChecks, toAgreeVectors, letters: body.letters ?? null };
+  return { models, uses, toolModels, efforts, local, searching: body.searching, looked: body.looked, ...asks };
 }
 
 function parseDrawing(raw: unknown): AIDrawing | null {
@@ -277,7 +296,7 @@ export function parseDrawn(body: unknown): AIDrawn | null {
 }
 
 /** 往后台送的正文：没写的不送（不写 key 是密钥不动） */
-export function draftBody({ id, name, url, model, key, keyFrom, format, image }: AIDraft): Record<string, unknown> {
+export function draftBody({ id, name, url, model, key, keyFrom, format, image, embedding }: AIDraft): Record<string, unknown> {
   return {
     ...(id !== undefined && { id }),
     name,
@@ -287,9 +306,10 @@ export function draftBody({ id, name, url, model, key, keyFrom, format, image }:
     ...(keyFrom !== undefined && { key_from: keyFrom }),
     ...(format && { format }),
     ...(image && { image }),
+    ...(embedding && { embedding }),
   };
 }
 
-export function trialBody({ url, model, key, id, format }: AITrial): Record<string, string> {
-  return { url, model, ...(key !== undefined && { key }), ...(id !== undefined && { id }), ...(format && { format }) };
+export function trialBody({ url, model, key, id, format, embedding }: AITrial): Record<string, unknown> {
+  return { url, model, ...(key !== undefined && { key }), ...(id !== undefined && { id }), ...(format && { format }), ...(embedding && { embedding }) };
 }

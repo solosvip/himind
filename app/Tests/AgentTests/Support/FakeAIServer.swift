@@ -6,6 +6,7 @@ import Foundation
 //     带 stream 问的照 streams 回：一行行（一个字一行）、不理它照旧一次回完（平常这样）、说不收 stream（400）
 //   POST /broken/v1/chat/completions   回 200 但不是 OpenAI 格式
 //   POST /v1/audio/transcriptions   语音转文字（视频转文字第 01 张）：multipart 表单，密钥、模型名对了才回；第 n 回回一段「第 n 段」，从 0.25 秒到 0.75 秒
+//   POST …/embeddings   把字算成向量（待定第 303 张）：FakeAIServer+Vectors
 // 记下每回问了什么（带没带密钥、问的哪个模型、说了什么），检查拿来对。借后台自己的本地服务器来听（只认本机）。
 final class FakeAIServer: @unchecked Sendable {
     static let key = "sk-test-0000-good"
@@ -47,14 +48,25 @@ final class FakeAIServer: @unchecked Sendable {
     /// 语音转文字第 n 回听出的那句（翻译文字稿的检查让它说英文，待定第 29 张）
     var said: @Sendable (Int) -> String = { "第 \($0) 段" }
 
-    /// 不收：问模型、语音转文字都回这个状态码和这句原话（服务出错、钱用完了）
+    /// 算向量时谁和谁是一个意思：词 → 第几维（12～19）
+    var concepts: [String: Int] = [:]
+    /// 算向量时不管什么字都回一样的（分不清意思的模型）
+    var blind = false
+    /// 算向量时，写着这几个字的不收（内容不让过）
+    var spurned: String?
+    /// 算过哪些字、带了什么字段
+    var embedded: [Embedded] { lock.withLock { embeddedLog } }
+    private var embeddedLog: [Embedded] = []
+    func log(_ one: Embedded) { lock.withLock { embeddedLog.append(one) } }
+
+    /// 不收：问模型、语音转文字、算向量都回这个状态码和这句原话（服务出错、钱用完了）
     var refuses: (status: Int, said: String)? {
         get { lock.withLock { refusal } }
         set { lock.withLock { refusal = newValue } }
     }
     private var refusal: (status: Int, said: String)?
 
-    private func refused() -> Response? { refuses.map { .json(.object(["error": .object(["message": .string($0.said)])]), status: $0.status) } }
+    func refused() -> Response? { refuses.map { .json(.object(["error": .object(["message": .string($0.said)])]), status: $0.status) } }
 
     static func start() throws -> FakeAIServer {
         let fake = FakeAIServer()
@@ -76,6 +88,7 @@ final class FakeAIServer: @unchecked Sendable {
 
     private func answer(_ request: Request) -> Response {
         if request.path == "/v1/audio/transcriptions" { return transcribe(request) }
+        if request.path.hasSuffix("/embeddings") { return embed(request) }
         let body = (try? JSONValue.parse(request.body)) ?? .null
         let says = (body["messages"].array ?? []).compactMap { $0["content"].string }
         let authorization = request.head.headers["authorization"]

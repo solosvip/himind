@@ -294,7 +294,7 @@ final class SemanticIndex {
         } catch {
             AgentLog.write("语义索引删掉以后建不起来，先用内存里的空库，下回开后台再建：\(error)")
         }
-        turn = 0
+        // 排的先后接着数，不从头来：重建前拿走、还在算的那条对不上新的，算完不作数
         generation += 1
         changes = []
         forgotten = generation

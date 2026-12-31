@@ -148,4 +148,18 @@ check "视频那一格框起来，右下角写命中的那一秒 1:04（防：�
 ab eval "$M.openRow($M.b); true" >/dev/null
 expect "打开这条：详情里的视频框起来，从第 64 秒放（防：打开从头放，还得自己拖到那里）" "(() => { const cell = $M.detail()?.querySelector('.tw-media-stack > .tw-media-cell[data-hit]'); return !!cell?.querySelector('video') && $M.seeks.includes(64); })()"
 
+# —— 语义搜索换成接口的向量模型（待定第 303 张）：只认字，菜单里没有图片、视频、全部
+ab eval "window.__smCounted = $M.counted().length; Object.assign(window.__fakeShell.ai, { agreedVectors: ['api.siliconflow.cn'] });
+  window.__fakeShell.ai.models.push({ id: 'm9', name: '向量甲', url: 'https://api.siliconflow.cn/v1', model: 'bge-m3', embedding: true });
+  window.__fakeShell.ai.uses.semanticSearch = 'm9'; window.__fakeShell.setActive(true)" >/dev/null
+expect "换成接口的：正搜着视频，退回搜文字（防：停在搜视频，永远是空的）" "$Q.tool()?.textContent === '文字'"
+ab eval "$Q.tool().click()" >/dev/null
+expect "「搜什么」里只剩含评论，底下说用本地模型才搜得到画面、点了去哪换（防：点了图片，搜出一片空白）" \
+  "$Q.whats().length === 0 && $Q.comments()?.getAttribute('aria-checked') === 'false' && $Q.same($M.hints(), ['使用本地模型时，可搜索图片和视频画面｜更换模型'])"
+ab eval "$M.go('更换模型')" >/dev/null
+expect "点「更换模型」：到设置「AI 功能」" "!!document.querySelector('.settings[data-tab=\"AI 功能\"]')"
+ab eval "document.querySelector('.sb [data-leave]').click()" >/dev/null
+expect "（回到列表）" "!document.querySelector('.settings')"
+ab eval "delete window.__fakeShell.ai.uses.semanticSearch; window.__fakeShell.ai.models.pop(); true" >/dev/null
+
 ab eval "$M.unspy(); window.__fakeShell.local.mediaHits = {}; Object.assign($L.models.semantic, { state: 'none', on: false, running: false, progress: 0 }); $S.\$('[data-source=x]').click()" >/dev/null

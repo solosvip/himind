@@ -26,9 +26,9 @@ ab set viewport 1440 900 >/dev/null
 open_settings_page
 ab eval "$(cat $here/aiModelsHelpers.js)" >/dev/null
 enter_settings '模型'
-expect "图片生成模型自己一组，排在决策模型和本地模型之间（防：和接口模型混在一起）" \
+expect "图片生成模型自己一组，排在决策模型和向量模型之间（防：和接口模型混在一起）" \
   "(() => { const at = $A.\$\$('.settings [data-group]').map((one) => one.dataset.group); const i = at.indexOf('图片生成模型');
-    return i > 0 && at[i - 1] === '决策模型' && at[i + 1] === '本地模型'; })()"
+    return i > 0 && at[i - 1] === '决策模型' && at[i + 1] === '向量模型'; })()"
 open_drawer
 check "什么都没填：两颗按钮都点不了，不写价钱" \
   "$A.button('添加').disabled && $A.button('试画一张').disabled && $A.field('price').value === '' && $A.status() === ''"

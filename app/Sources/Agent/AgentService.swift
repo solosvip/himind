@@ -205,7 +205,7 @@ struct AgentService: Sendable {
                                       translator: translator,
                                       models: ai, youtube: YouTubeAudio(tools: youtubeTools, browser: "chrome"), chunk: transcribeChunk,
                                       converter: videoConverter)
-        let semantic = SemanticSetup(library: library, sources: semanticSources, download: modelDownload, turns: runtimeTurns,
+        let semantic = SemanticSetup(library: library, models: ai, sources: semanticSources, download: modelDownload, turns: runtimeTurns,
                                      service: EmbeddingService(idle: embeddingIdle, memory: memoryGate), script: embeddingScript)
         let localQueue = LocalQueue(library: library, setup: semantic, machine: machine ?? MachineState.live(now: library.now),
                                     calendar: library.backupCalendar, every: queueEvery, slowPause: queueSlowPause)
@@ -242,9 +242,9 @@ struct AgentService: Sendable {
         let assistant = Assistant(library: library, models: ai, tools: tools, limits: assistantLimits)
         let (sharingServer, sharingError) = SharingServer.open(port: sharingPort, sharing: sharing, models: shared, readers: readers, door: door)
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
-        AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, photoFiler: photoFiler, knowledgeFinder: knowledgeFinder, filer: filer,
-                   categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor, settler: settler,
-                   promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator, videoFiller: links.videos)
+        AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, localQueue: localQueue, photoFiler: photoFiler, filer: filer,
+                   knowledgeFinder: knowledgeFinder, categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor,
+                   settler: settler, promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator, videoFiller: links.videos)
             .listen(to: library, assistant)
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）；原版齐了，封面用截图的照它重拍（第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -278,7 +278,7 @@ struct AgentService: Sendable {
             let filing = FilingRoutes(library: library)
             let finds = FindRoutes(library: library)
             let reasons = ReasonRoutes(library: library)
-            let models = AIModelRoutes(book: ai)
+            let models = AIModelRoutes(book: ai, semantic: semantic)
             let chatgptRoutes = ChatGPTRoutes(account: chatgpt)
             let translate = TranslateRoutes(library: library, book: ai, translator: translator, auto: autoTranslator)
             let phone = PhoneRoutes(inbox: inbox, bot: bot, waiting: waiting)

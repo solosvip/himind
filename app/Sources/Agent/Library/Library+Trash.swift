@@ -57,6 +57,7 @@ extension Library {
         switch step {
         case .marks(let states, let read, let starred, let withheld):
             undone = TrashAPI.Undone(changed: try database.marks.restore(states, read: read, starred: starred, withheld: withheld))
+            if withheld { vectorsAllowed(undone.changed) }
         case .trash(let before):
             undone = TrashAPI.Undone(changed: try database.trash.restore(before))
             [introBell, promptBell].forEach { $0.ring() }

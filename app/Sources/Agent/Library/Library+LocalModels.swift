@@ -28,7 +28,14 @@ extension Library {
     func setStoredModel(_ key: LocalModelAPI.Key, _ stored: StoredModel) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
+        let had = try storedModel(key)
         try database.setSetting(Self.storedKey(key), String(decoding: try encoder.encode(stored), as: UTF8.self))
+        guard key == .semantic, stored.on != had.on else { return }
+        // 选着「不使用」又来打开它的，就是要用它
+        if stored.on, try storedAIModels().uses[AIModelAPI.Feature.semanticSearch.rawValue] == AIModelAPI.unused {
+            _ = try updateAIModels { $0.uses[AIModelAPI.Feature.semanticSearch.rawValue] = nil }
+        }
+        vectorSourceMoved()
     }
 
     /// 本地处理队列什么时候处理、点没点暂停（搜索第 06 张，LocalQueue）

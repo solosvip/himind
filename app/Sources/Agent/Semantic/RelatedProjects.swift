@@ -16,9 +16,9 @@ struct RelatedProjects: Sendable {
 
     func find(_ id: Int64) async throws -> [WindowAPI.Item] {
         guard await setup.usable() else { return [] }
-        let heads = try await library.projectHeads(dimensions: setup.dimensions)
+        let heads = try await library.projectHeads(dimensions: await setup.dimensions()), scale = await setup.scales().alike
         guard let own = heads.vector(of: id) else { return [] }
-        let near = heads.best(own, comments: false, limit: RelatedAPI.most + 1).filter { $0.item != id && $0.score >= Self.enough }
+        let near = heads.best(own, comments: false, limit: RelatedAPI.most + 1).scaled(scale).filter { $0.item != id && $0.score >= Self.enough }
         let order = near.prefix(RelatedAPI.most).map(\.item)
         let rows = Dictionary(try await library.lookup(order).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return order.compactMap { rows[$0] }

@@ -153,6 +153,14 @@ final class ItemSearch {
         return Dictionary(rows.compactMap { row in row[0].integer.flatMap { id in row[1].text.map { (id, $0) } } }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// 要搜的字一共多少个；废纸篓里的、标了「不给 AI 看」的不算
+    func letters() throws -> Int {
+        Int(try database.rows("""
+            SELECT SUM(length(s.body)) FROM item_search s JOIN items i ON i.id = s.item_id
+            WHERE i.trashed_at IS NULL AND i.withheld = 0 AND i.needs_completion = 0
+            """)[0][0].integer ?? 0)
+    }
+
     /// 搜索结果里一条「搜到的那句」（待定第 44 张，2026-11-28 用户定）：要搜的字里第一处有词的那一行，
     /// skipping 里的几行不算（作者名字、@账号：列表那一行上本来就看得见）。词前面留几个字，太长的截掉，两头截了的写「…」。
     /// 列表那一行上看不到搜到的词时（长文正文、折起来的部分、推文串后面几条、引用、视频文字、原文），网页在行下面露出这一句、词标黄。
