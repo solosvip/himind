@@ -189,7 +189,8 @@ import Testing
         defer { run.agent.stop() }
         _ = try await ExtractTests.begin(run)
         await run.extractor.idle()
-        #expect(try await ExtractTests.job(run).why == "余额不足")
+        let stuck = try await ExtractTests.job(run)
+        #expect(stuck.why == "余额不足" && stuck.until == clock.date.addingTimeInterval(60), "进度窗口里写着几点再试：\(stuck)")
         clock.advance(seconds: 61)
         await run.extractor.wake()
         await run.extractor.idle()
@@ -201,8 +202,8 @@ import Testing
         defer { tree.stop() }
         _ = try await Walk.begin(tree, [("101", Walk.lin, [Walk.warm])])
         await Walk.settle(tree)
-        #expect(try await Walk.job(tree, "101").why == "余额不足")
-        #expect(await tree.settler.status.until == clock.date.addingTimeInterval(60))
+        let held = try await Walk.job(tree, "101")
+        #expect(held.why == "余额不足" && held.until == clock.date.addingTimeInterval(60), "\(held)")
         clock.advance(seconds: 61)
         await Walk.settle(tree)
         #expect(try await Walk.job(tree, "101").state == .done)

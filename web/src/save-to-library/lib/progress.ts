@@ -1,7 +1,7 @@
 // 进度和结果的话：侧栏那一行、进度窗口、右下角的提示条都照这里写。只有计算。
 import type { ExtractJob } from '../../bridge';
 import { gotText, SAYING } from '../../knowledge';
-import { dateText, spaced } from '../../shared';
+import { nextTimeText, spaced } from '../../shared';
 import { nameOf as itemName } from '../../undo';
 
 /** 一个方向拆出来的东西怎么叫（knowledge 的 thingOf） */
@@ -95,19 +95,19 @@ export function summary(jobs: readonly ExtractJob[], seen: ReadonlySet<string>):
   };
 }
 
-/** 几点接着做：今天的只写几点，别的日子前面带上是哪天（没归成的隔一天再来） */
-function when(at: string): string {
-  const [then, now] = [new Date(at), new Date()];
-  const clock = then.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
-  return then.toDateString() === now.toDateString() ? clock : `${dateText(then, now)} ${clock}`;
-}
+const when = (at: string) => nextTimeText(new Date(at), new Date());
+
+/** 几点自己再试；后台没给几点的（没选模型，等他去选）什么都不写 */
+const again = (until: string | null) => (until ? `（${when(until)} 自动重试）` : '');
+/** 整队为什么停住了，几点自己再试：进度窗口、侧栏的菜单都写 */
+export const pausedText = (job: ExtractJob) => `${job.why ?? ''}${again(job.until)}`;
 
 /** 进度窗口里这一件现在在干什么 */
 export function stateLine(job: ExtractJob, nameOf: NameOf): string {
   if (job.state === 'failed') return `拆解失败：${job.why ?? '原因未知'}`;
   if (job.state === 'canceled') return job.why ? `已停止：${job.why}` : '已停止';
   if (job.state === 'done') return madeLine(job, nameOf);
-  if (isStuck(job)) return `已暂停：${job.why}`;
+  if (isStuck(job)) return `已暂停：${pausedText(job)}`;
   if (job.waits) return job.until ? `${job.waits}（${when(job.until)}）` : job.waits;
   if (job.state === 'queued') return job.ahead ? `排队中，前面 ${job.ahead} 条` : '排队中';
   if (job.state === 'reading') return '正在识别图片中的文字';
@@ -142,7 +142,7 @@ export function resultLines(job: ExtractJob, nameOf: NameOf): ResultLine[] {
 }
 
 const unplacedLine = ({ entries, why, until }: NonNullable<ExtractJob['unplaced']>) =>
-  `有 ${entries} 条未能归入知识树：${why}${until ? `（${when(until)} 自动重试）` : ''}`;
+  `有 ${entries} 条未能归入知识树：${why}${again(until)}`;
 
 export interface Announcement {
   text: string;

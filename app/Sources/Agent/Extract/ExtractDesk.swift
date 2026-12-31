@@ -97,20 +97,22 @@ actor ExtractDesk {
             found = try await library.extractJob(item: item).map { [$0] } ?? []
         }
         let ahead = Dictionary(uniqueKeysWithValues: try await library.openExtracts().enumerated().map { ($1.id, $0) })
-        let stopped = try await library.extractStopped()
+        let stopped = try await library.extractStopped(), retriesAt = stopped == Extractor.noModel ? nil : await extractor.retriesAt
         let settled = try await library.settleProgress(found), settles = settler == nil ? false : try await library.settlesEntries()
         let settling = await settler?.status ?? .init(), settleStopped = try await library.settleStopped()
         var jobs: [Knowledge.ExtractJob] = []
         for job in found {
             guard let name = try await library.extractName(job.item) else { continue }
-            var message = Self.message(job, name, ahead: ahead[job.id], stopped: stopped)
+            var message = Self.message(job, name, ahead: ahead[job.id], stopped: stopped, retriesAt: retriesAt)
             if let progress = settled[job.item] { message.settle(progress, settling, stopped: settleStopped, settles: settles) }
             jobs.append(message)
         }
         return .init(jobs: jobs)
     }
 
-    static func message(_ job: ExtractRecords.Job, _ name: (key: String, title: String), ahead: Int?, stopped: String?) -> Knowledge.ExtractJob {
+    /// stopped 是整队为什么停住了，retriesAt 是几点自己再试
+    static func message(_ job: ExtractRecords.Job, _ name: (key: String, title: String), ahead: Int?, stopped: String?,
+                        retriesAt: Date? = nil) -> Knowledge.ExtractJob {
         let report = job.report
         let state: Knowledge.ExtractJob.State = switch job.state {
         case .queued: .queued
@@ -122,7 +124,7 @@ actor ExtractDesk {
         func orNil<T>(_ list: [T]) -> [T]? { list.isEmpty ? nil : list }
         var message = Knowledge.ExtractJob(id: job.name, key: name.key, title: name.title, directions: report.directions, state: state, at: job.updatedAt)
         if state == .queued {
-            (message.ahead, message.waits, message.until, message.why) = (ahead ?? 0, job.waits, job.until, stopped)
+            (message.ahead, message.waits, message.until, message.why) = (ahead ?? 0, job.waits, stopped == nil ? job.until : retriesAt, stopped)
         }
         if state == .splitting { message.doing = job.todo.first }
         // 停下的：自己点的不写原因，收藏进了最近删除的写着

@@ -127,7 +127,12 @@ describe('这一件现在说什么', () => {
     expect(stateLine(job({ state: 'settling', why: '余额不足' }), names)).toBe('已暂停：余额不足');
     const today = new Date(new Date().setHours(15, 20, 0, 0)), other = new Date(new Date().getFullYear() - 1, 2, 5, 8, 5);
     expect(stateLine(job({ state: 'settling', waits: '模型繁忙', until: today.toISOString() }), names)).toBe('模型繁忙（15:20）');
-    expect(stateLine(job({ state: 'settling', waits: '模型繁忙', until: other.toISOString() }), names)).toBe(`模型繁忙（${other.getFullYear()}年3月5日 08:05）`);
+    const next = new Date(new Date(today).setDate(today.getDate() + 1)).toISOString();
+    expect(stateLine(job({ why: '余额不足', state: 'queued', until: next }), names)).toBe('已暂停：余额不足（明天 15:20 自动重试）');
+    for (const state of ['queued', 'settling'] as const) {
+      expect(stateLine(job({ state, why: '余额不足', until: today.toISOString() }), names)).toBe('已暂停：余额不足（15:20 自动重试）');
+    }
+    expect(stateLine(job({ state: 'settling', waits: '模型繁忙', until: other.toISOString() }), names)).toBe(`模型繁忙（${other.getFullYear()}年3月5日 8:05）`);
   });
 
   it('下面几行：长进哪个主题、几句待归类排在前面（点得过去），没有可拆的、没看到的图和视频跟在后面', () => {

@@ -3,7 +3,7 @@
 import type { WindowShell } from '../../bridge';
 import { useJobs } from '../../knowledge';
 import type { DotState, MenuEntry } from '../../parts';
-import { settingsFor, summary, type Summary } from './progress';
+import { pausedText, settingsFor, summary, type Summary } from './progress';
 import { openProgress } from './saveStore';
 import { useSeen } from './seen';
 
@@ -35,7 +35,7 @@ export function useSplitTasks(shell: WindowShell, openSettings: (tab: string) =>
   return {
     rows,
     menu: [
-      { kind: 'heading', label: paused?.why ?? rows.map((row) => row.text).join(' · ') },
+      { kind: 'heading', label: paused?.why ? pausedText(paused) : rows.map((row) => row.text).join(' · ') },
       { label: '查看拆解进度', icon: 'book', onSelect: openProgress },
       ...(tab ? [{ label: `${tab}设置`, icon: 'gear' as const, onSelect: () => openSettings(tab) }] : []),
     ],

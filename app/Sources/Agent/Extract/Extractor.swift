@@ -70,6 +70,9 @@ actor Extractor {
         job = Task(priority: .utility) { await AskAgain.$queued.withValue(true) { await run() } }
     }
 
+    /// 整队停住了，几点自己再试一回：进度窗口里写着。没停、正在试、没选模型的是 nil
+    var retriesAt: Date? { comeback.next(library.now()) }
+
     /// 用户改了模型设置、点了重试、又点了开始：停住的整队接上
     func carryOn() async {
         (busy, unsure) = (0, 0)

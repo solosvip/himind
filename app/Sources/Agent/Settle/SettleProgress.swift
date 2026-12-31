@@ -23,7 +23,7 @@ extension Knowledge.ExtractJob {
         guard !(progress.places.isEmpty && progress.writes.isEmpty) else { return }
         state = .settling
         if let stopped {
-            why = stopped
+            (why, until) = (stopped, status.until)
         } else if let doing = status.doing, progress.places.contains(doing) || progress.writes.contains(doing) {
             // 手上正是它：什么都不用等
         } else if let waits = status.waits {
