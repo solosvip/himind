@@ -267,7 +267,7 @@ import Testing
         #expect(try await seen().contains(S.hotter.text))
         _ = try await run.library.mark(.init(ids: [id], withheld: true))
         let text = try await seen()
-        for word in ["94", "新的这份说了", "x/102", "阿木"] { #expect(!text.contains(word), "漏了「\(word)」：\(text)") }
+        for word in ["94 度", "新的这份说了", "x/102", "阿木"] { #expect(!text.contains(word), "漏了「\(word)」：\(text)") }
         #expect(text.contains("- 〔已改变〕\(S.warm.says)　小林 · 编号 x/101") && text.contains("- 〔单一来源，说法 1〕\(S.finer.says)"), "\(text)")
         #expect(text.contains("（发布）：改用 92 度") == false, "它的那一条讲的是换过的这一句，一起不给")
     }

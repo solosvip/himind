@@ -460,10 +460,11 @@ expect "全部停止：排着的、等着归的都停了，正在拆的不动（
   "!$S.\$('.sheet .save-job-rest') && $K.fake().jobs.map((job) => job.state).join() === 'splitting' + ',canceled'.repeat(7)"
 ab eval "$K.esc()" >/dev/null
 expect "（进度窗口收好了）" "!$S.\$('.sheet')"
-ab eval "$K.fake().put(window.__many.many(80, 2, 'settling', { why: '所选模型的账户余额不足' })); true" >/dev/null
+ab eval "$K.fake().put(window.__many.many(80, 2, 'settling', { why: '所选模型的账户余额不足', \
+  until: new Date(new Date().setHours(23, 59)).toISOString() })); true" >/dev/null
 expect "归的那一头停住：侧栏写「归入知识树已暂停」（防：写成拆解停了，其实早拆完了）" "$K.tasks() === '归入知识树已暂停'"
 ab eval "$S.\$('.sb-task').click()" >/dev/null
-expect "菜单里写着为什么，能去「AI 功能设置」" "$K.menu().includes('AI 功能设置') && document.querySelector('.menu').textContent.includes('余额不足')"
+expect "菜单里写着为什么、几点自己再试，能去「AI 功能设置」" "$K.menu().includes('AI 功能设置') && document.querySelector('.menu').textContent.includes('余额不足（23:59 自动重试）')"
 ab eval "$K.esc()" >/dev/null
 
 ab eval "const key = '所选模型的密钥不对，请到设置的「模型」里检查'; \

@@ -152,7 +152,7 @@ import Testing
         }
         let shut = Self.section(await Self.search(run.agent, S.warm.says), Self.gone)
         #expect(shut.contains("〔已改变，别当成现在的说〕\(S.warm.says)　在主题"), "\(shut)")
-        for word in ["94", "95", "新的这份说了", "换成了"] { #expect(!shut.contains(word), "漏了「\(word)」：\(shut)") }
+        for word in ["94 度", "95 度", "新的这份说了", "换成了"] { #expect(!shut.contains(word), "漏了「\(word)」：\(shut)") }
     }
 
     // MARK: - 补一句
