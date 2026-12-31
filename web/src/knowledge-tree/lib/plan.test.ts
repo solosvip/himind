@@ -9,6 +9,8 @@ const leaves = (plan: Plan) => plan.stems.flatMap((stem) => stem.leaves);
 const small = testTree({ trunks: [2, 1], topics: [2, 1, 3], items: 4 });
 const middle = testTree({ trunks: [5, 6, 5, 6, 5, 4, 3, 2], topics: [1, 2, 3, 2, 1, 4, 2, 1], items: 9 });
 const large = testTree({ trunks: [5, 6, 5, 6, 5, 4, 3, 2], topics: [160, 240], twigs: 6, items: 9, unlisted: true });
+/** 没有分支，主题直接挂在主干上 */
+const direct = testTree({ trunks: [17, 9, 1, 40], direct: true });
 /** 小的那棵，头一个主题换成这样 */
 const withFirst = (topic: Partial<TreeTopic>): KnowledgeTree => {
   const tree = structuredClone(small);
@@ -90,6 +92,34 @@ describe('一根茎、一片叶子代表什么', () => {
   });
 });
 
+describe('下面一个分支都没有的主干', () => {
+  it('只有一枝，它就是主干：写主干的名字，不叫「其他」（防：头一回自己长出来的树，每一枝上都写着「其他」）', () => {
+    const { stems } = planOf(direct, 'topic', SINCE);
+    expect(stems.map(({ name, title, bare }) => ({ name, title, bare }))).toEqual(direct.trunks.map(({ name }) => ({ name, title: '', bare: true })));
+    expect(stems.map((stem) => stem.holds)).toEqual([17, 9, 1, 40].map((count) => ({ what: 'topic', count })));
+    expect(stems.map((stem) => stem.leaves.length)).toEqual([12, 9, 1, 12]);
+  });
+  it('整棵树都这样：不换成一片叶子一个分支，省不出地方；主题少的照旧先试一根茎一个主题', () => {
+    expect(grainsFor(direct)).toEqual(['topic']);
+    expect(grainsFor(testTree({ trunks: [2, 1], direct: true }))).toEqual(['facet', 'topic']);
+  });
+  it('主题太多、后台不逐个给：每根主干照样在，几条收藏照流到它那儿的数（防：没有分支的主干整根从树上消失）', () => {
+    const many = testTree({ trunks: [300, 120, 1], direct: true, unlisted: true });
+    expect(grainsFor(many)).toEqual(['twig']);
+    const plan = planOf(many, 'twig', SINCE);
+    expect(plan.stems.map((stem) => [stem.leaves.length, stem.holds])).toEqual([300, 120, 1].map((count) => [1, { what: 'topic', count }]));
+    expect(leaves(plan).every((leaf) => leaf.lines.length > 0)).toBe(true);
+  });
+  it('和有分支的混着：只有它写在枝上，别的照旧；一根主干一根茎时，数的也是主题', () => {
+    const mixed = { ...small, trunks: [...small.trunks, direct.trunks[2]!] };
+    expect(planOf(mixed, 'topic', SINCE).stems.map((stem) => stem.bare)).toEqual([false, false, false, true]);
+    expect(grainsFor(mixed)).toEqual(['facet', 'topic', 'branch']);
+    expect(planOf(mixed, 'branch', SINCE).stems.map(({ bare, holds }) => [bare, holds])).toEqual([
+      [false, { what: 'branch', count: 2 }], [false, { what: 'branch', count: 1 }], [true, { what: 'topic', count: 1 }],
+    ]);
+  });
+});
+
 describe('一根茎底下一共几个', () => {
   it('主题比一打多：叶子只画十二片，数还是真的（防：小卡和读屏把二十个说成十二个）', () => {
     const [stem] = planOf(testTree({ trunks: [1], topics: [20] }), 'topic', SINCE).stems;
@@ -147,7 +177,7 @@ describe('少见的情形', () => {
     tree.trunks[1]!.topicList = [{ ...(tree.trunks[0]!.children[0]!.topicList[0] as object), id: 'n9direct' }];
     const plan = planOf(tree as unknown as typeof small, 'topic', SINCE);
     const stem = plan.stems.find((one) => one.leaves.some((leaf) => leaf.key === 'n9direct'))!;
-    expect(stem).toMatchObject({ name: '其他', target: { kind: 'node', id: small.trunks[1]!.id } });
+    expect(stem).toMatchObject({ name: '其他', title: '其他', bare: false, target: { kind: 'node', id: small.trunks[1]!.id } });
   });
   it('还没有主题的主干不占地方', () => {
     const bare = { ...small, trunks: [...small.trunks, { ...small.trunks[0]!, id: 'n0空', name: '写作', topics: 0, items: 0, children: [], topicList: [] }] };

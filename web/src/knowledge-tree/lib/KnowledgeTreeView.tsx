@@ -144,11 +144,12 @@ export function KnowledgeTreeView({ tree, now, onOpen, onMenu, topicPeek, recent
     const only = stem.leaves.length === 1 ? stem.leaves[0]! : null;
     onOpen(leaf?.target ?? only?.target ?? stem.target);
   };
-  /** 右键点在叶子上是那一片，点在名字上是名字写的那一处 */
+  /** 右键点在叶子上是那一片，点在名字上是名字写的那一处（写着「其他」的那一枝，指的是主干） */
   const menu = onMenu && ((stem: Stem, event: MouseEvent<HTMLButtonElement>) => {
     const one = leafAt(stem, ...spotOf(event)) ?? stem;
+    const { id } = one.target;
     hush();
-    onMenu({ id: one.target.id, name: one.name }, event);
+    onMenu({ id, name: grown!.plan.trunks.find((trunk) => trunk.id === id)?.name ?? one.name }, event);
   });
   const escape = (event: KeyboardEvent) => event.key === 'Escape' && hush();
   const box = ref.current;
@@ -162,48 +163,55 @@ export function KnowledgeTreeView({ tree, now, onOpen, onMenu, topicPeek, recent
         {grown && (
           <div className="kt-field" data-hot={hot ? '' : undefined} style={{ width: grown.width, height: grown.height }} onKeyDown={escape}>
             <canvas className="kt-canvas" ref={canvas} aria-hidden />
-            {grown.stems.map((stem) => {
-              const spoken = stemLabel(stem, grown.plan.trunks[stem.trunk]!.name);
+            {grown.stems.map((stem) => (
+              <button
+                key={stem.key}
+                type="button"
+                className="kt-name part-focus"
+                data-walk={stem.target.id}
+                data-hot={hot === stem || undefined}
+                style={{
+                  ...at(stem.x, stem.nameY),
+                  fontSize: grown.nameSize,
+                  '--kt-w': `${stem.radius * 2 + 6}px`,
+                  '--kt-h': `${stem.y - stem.nameY}px`,
+                } as CSSProperties}
+                aria-label={stemLabel(stem)}
+                onClick={(event) => enter(stem, event)}
+                onContextMenu={menu && ((event) => menu(stem, event))}
+                onPointerMove={(event) => point(spot(stem, leafAt(stem, ...spotOf(event))?.key ?? null))}
+                onPointerLeave={leave}
+                onFocus={(event) => event.currentTarget.matches(':focus-visible') && point(spot(stem, null))}
+                onBlur={leave}
+              >
+                {stem.says}
+              </button>
+            ))}
+            {grown.trunkNames.map(({ trunk, name, x, top, bottom, lift, cut }) => {
+              const node = grown.plan.trunks[trunk]!;
+              // 写在一枝顶上的就是那一枝的名字：停在上面一样出小卡
+              const own = lift === undefined ? undefined : grown.stems.find((stem) => stem.trunk === trunk);
               return (
                 <button
-                  key={stem.key}
+                  key={trunk}
                   type="button"
-                  className="kt-name part-focus"
-                  data-walk={stem.target.id}
-                  data-hot={hot === stem || undefined}
+                  className="kt-trunk part-focus"
+                  data-walk={node.id}
+                  data-crown={own && ''}
+                  data-hot={hot?.trunk === trunk || undefined}
+                  data-dim={(recent && !litTrunks.has(trunk)) || undefined}
                   style={{
-                    ...at(stem.x, stem.nameY),
-                    fontSize: grown.nameSize,
-                    '--kt-w': `${stem.radius * 2 + 6}px`,
-                    '--kt-h': `${stem.y - stem.nameY}px`,
+                    ...at(x, bottom + (lift ?? 0)), fontSize: grown.trunkSize, '--kt-lift': `${lift ?? 0}px`, ...(cut && { maxHeight: bottom - top }),
                   } as CSSProperties}
-                  aria-label={spoken}
-                  onClick={(event) => enter(stem, event)}
-                  onContextMenu={menu && ((event) => menu(stem, event))}
-                  onPointerMove={(event) => point(spot(stem, leafAt(stem, ...spotOf(event))?.key ?? null))}
-                  onPointerLeave={leave}
-                  onFocus={(event) => event.currentTarget.matches(':focus-visible') && point(spot(stem, null))}
-                  onBlur={leave}
+                  onClick={() => onOpen({ kind: 'node', id: node.id })}
+                  onContextMenu={onMenu && ((event) => onMenu(node, event))}
+                  onPointerMove={own && (() => point(spot(own, null)))}
+                  onPointerLeave={own && leave}
                 >
-                  {stem.says}
+                  {name}
                 </button>
               );
             })}
-            {grown.trunkNames.map((trunk) => (
-              <button
-                key={trunk.trunk}
-                type="button"
-                className="kt-trunk part-focus"
-                data-walk={grown.plan.trunks[trunk.trunk]!.id}
-                data-hot={hot?.trunk === trunk.trunk || undefined}
-                data-dim={(recent && !litTrunks.has(trunk.trunk)) || undefined}
-                style={{ ...at(trunk.x, trunk.bottom), fontSize: grown.trunkSize }}
-                onClick={() => onOpen({ kind: 'node', id: grown.plan.trunks[trunk.trunk]!.id })}
-                onContextMenu={onMenu && ((event) => onMenu(grown.plan.trunks[trunk.trunk]!, event))}
-              >
-                {trunk.name}
-              </button>
-            ))}
             {dateLabels(grown.soil, tree.river.grain, recent && { day: recent.day }).map((label) => (
               <span
                 key={label.heap}

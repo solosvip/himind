@@ -20,6 +20,11 @@
 .kt-name { min-width: 1px; }
 .kt-name::after { content: ""; position: absolute; top: 100%; left: 50%; width: var(--kt-w); height: var(--kt-h); translate: -50% 0; }
 .kt-trunk { font-weight: 900; line-height: 1.15; letter-spacing: .02em; }
+/* 写在自己那一枝顶上的：枝上写出小字时往上让，换着点时滑过去；太长的截在窗口里 */
+.kt-trunk[data-crown] {
+  overflow: hidden; text-overflow: ellipsis;
+  translate: -50% calc(-100% - var(--kt-lift)); transition: translate var(--dur-layout) var(--ease-out);
+}
 
 .kt-date {
   position: absolute; translate: -50% 0; white-space: nowrap; pointer-events: none;

@@ -52,6 +52,10 @@ export interface PlanStem {
   key: string;
   target: Target;
   name: string;
+  /** 写在它上头的名字；空的是主干自己：主干的名字另写 */
+  title: string;
+  /** 主干下面一个分支都没有，整根只有这一枝：主干的名字写在它顶上（arrange.ts） */
+  bare: boolean;
   /** 第几根主干、那根主干里第几个分支 */
   trunk: number;
   branch: number;
@@ -136,21 +140,25 @@ const topicLeaf = (topic: TreeTopic, kin: readonly string[]): Draft => ({
   weight: topic.items,
 });
 
-/** 一根主干底下的几个分支；直接挂在主干上的主题自成一份 */
+/** 一根主干底下有主题的几个分支；直接挂在主干上的主题自成一份（后台没逐个给时照它说的数算，不然整根主干不见了） */
 function branchesOf(trunk: TreeNode): { node: TreeNode; direct: boolean }[] {
-  const own = trunk.children.map((node) => ({ node, direct: false }));
-  const loose = trunk.topicList?.length ? [{ node: { ...trunk, children: [] }, direct: true }] : [];
-  return [...own, ...loose];
+  const own = trunk.children.filter((node) => node.topics > 0).map((node) => ({ node, direct: false }));
+  const loose = trunk.topicList?.length ?? trunk.topics - own.reduce((sum, { node }) => sum + node.topics, 0);
+  return loose > 0 ? [...own, { node: { ...trunk, topics: loose, children: [] }, direct: true }] : own;
 }
+
+/** 下面一个分支都没有的主干：只有直接挂着的那一份 */
+const isBare = (branches: readonly { direct: boolean }[]) => branches.length === 1 && branches[0]!.direct;
 
 function stemsOf(tree: KnowledgeTree, grain: Grain, flows: ReadonlyMap<string, Share[]>): DraftStem[] {
   return tree.trunks.flatMap((trunk, trunkAt): DraftStem[] => {
-    const branches = branchesOf(trunk).filter(({ node, direct }) => direct || node.topics > 0);
+    const branches = branchesOf(trunk), bare = isBare(branches);
     const at = { trunk: trunkAt, branch: 0 };
     if (grain === 'branch') {
-      const leaves = branches.map(({ node }): Draft => nodeLeaf(node, [trunk.id], flows.get(node.id) ?? []));
-      const holds: Holds = { what: 'branch', count: branches.filter(({ direct }) => !direct).length };
-      return leaves.length ? [{ key: `stem:${trunk.id}`, target: toNode(trunk), name: '', single: false, holds, ...at, leaves }] : [];
+      const leaves = branches.map(({ node }): Draft => wholeLeaf(node, [trunk.id], flows));
+      const holds: Holds = bare ? { what: 'topic', count: trunk.topics } : { what: 'branch', count: branches.filter(({ direct }) => !direct).length };
+      const { name } = trunk;
+      return leaves.length ? [{ key: `stem:${trunk.id}`, target: toNode(trunk), name, title: '', bare, single: false, holds, ...at, leaves }] : [];
     }
     return branches.flatMap(({ node, direct }, branch): DraftStem[] => {
       const kin = direct ? [trunk.id] : [node.id, trunk.id];
@@ -160,7 +168,8 @@ function stemsOf(tree: KnowledgeTree, grain: Grain, flows: ReadonlyMap<string, S
       const holds: Holds = byTwig
         ? { what: 'twig', count: node.children.filter((twig) => twig.topics > 0).length }
         : { what: 'topic', count: topicsIn(node).length || node.topics };
-      return [{ key: node.id, target: toNode(node), name: direct ? '其他' : node.name, single: false, holds, trunk: trunkAt, branch, leaves }];
+      const name = direct && !bare ? '其他' : node.name;
+      return [{ key: node.id, target: toNode(node), name, title: bare ? '' : name, bare, single: false, holds, trunk: trunkAt, branch, leaves }];
     });
   });
 }
@@ -175,6 +184,12 @@ const nodeLeaf = (node: TreeNode, kin: readonly string[], shares: readonly Share
   items,
   weight: node.topics,
 });
+
+/** 一处整个算一片叶子：几条收藏照流到它那儿的数（主干自己的 items 连着下面各分支的，直接挂着的没那么多） */
+const wholeLeaf = (node: TreeNode, kin: readonly string[], flows: ReadonlyMap<string, Share[]>): Draft => {
+  const flow = flows.get(node.id) ?? [];
+  return nodeLeaf(node, kin, flow, flow.reduce((sum, [, items]) => sum + items, 0) || node.items);
+};
 
 /** 一片叶子一个下级分支；没分到哪个下级分支里的主题合成一片，点了去这个分支 */
 function twigLeaves(node: TreeNode, kin: readonly string[], flow: readonly Share[]): Draft[] {
@@ -192,7 +207,7 @@ function twigLeaves(node: TreeNode, kin: readonly string[], flow: readonly Share
 /** 一片叶子一个主题；比一打还多就留最近更新的一打。后台没逐个给主题时，整个分支一片叶子 */
 function topicLeaves(node: TreeNode, kin: readonly string[], flows: ReadonlyMap<string, Share[]>): Draft[] {
   const topics = topicsIn(node);
-  if (!topics.length) return [nodeLeaf(node, kin.slice(1), flows.get(node.id) ?? [])];
+  if (!topics.length) return [wholeLeaf(node, kin.slice(1), flows)];
   const kept = topics.length > DOZEN ? new Set([...topics].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, DOZEN)) : null;
   const twigOf = new Map(node.children.flatMap((twig) => topicsIn(twig).map((topic) => [topic, twig.id] as const)));
   return topics.filter((topic) => !kept || kept.has(topic)).map((topic) => topicLeaf(topic, kinOf(twigOf.get(topic), ...kin)));
@@ -207,7 +222,8 @@ function facetStem(topic: TreeTopic, kin: readonly string[], at: { trunk: number
     const mine = heaps.filter((_heap, line) => from + (line % many) === i).map((heap): Share => [heap, 1]);
     return { ...topicLeaf(topic, kin), key: `${topic.id}/${i}`, shares: joined([mine]), items: mine.length, weight: 3 };
   });
-  return { key: topic.id, target: toTopic(topic), name: topic.name, single: true, holds: { what: 'facet', count: many }, ...at, leaves };
+  const { id, name } = topic;
+  return { key: id, target: toTopic(topic), name, title: name, bare: false, single: true, holds: { what: 'facet', count: many }, ...at, leaves };
 }
 
 /**
@@ -221,12 +237,14 @@ const mostFresh = (leaves: number) => Math.max(16, Math.round(leaves * 0.1));
 
 const inHeap = (shares: readonly Share[], heap: number) => shares.find(([at]) => at === heap)?.[1] ?? 0;
 
-/** 哪几种画法值得试，从细到粗；前面的摆不下就用后面的（grow.ts） */
+/** 哪几种画法值得试，从细到粗；前面的摆不下就用后面的（grow.ts）。每根主干都没有分支时，换成一片叶子一个分支也省不出地方，不试 */
 export function grainsFor(tree: KnowledgeTree): Grain[] {
-  const listed = tree.trunks.every((trunk) => branchesOf(trunk).every(({ node }) => node.topics === 0 || topicsIn(node).length > 0));
+  const all = tree.trunks.map(branchesOf).filter((branches) => branches.length > 0);
+  const listed = all.every((branches) => branches.every(({ node }) => topicsIn(node).length > 0));
   const crowded = tree.trunks.some((trunk) => trunk.children.some((node) => node.topics > DOZEN && node.children.length > 0));
-  if (!listed || crowded) return ['twig', 'branch'];
-  return tree.totals.topics > FEW_TOPICS ? ['topic', 'branch'] : ['facet', 'topic', 'branch'];
+  const last: Grain[] = all.length > 0 && all.every(isBare) ? [] : ['branch'];
+  if (!listed || crowded) return ['twig', ...last];
+  return tree.totals.topics > FEW_TOPICS ? ['topic', ...last] : ['facet', 'topic', ...last];
 }
 
 const flowsOf = (river: River) => {

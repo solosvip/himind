@@ -91,7 +91,6 @@ remote_menu='((text) => [...document.querySelectorAll(".menu:not([data-leaving])
 # 设置「备份」有一个地方、四份历史版本（第 29 张工单）：时间都写死在往年，两边拍的时候差一分钟也一样
 backup_versions='Object.assign(window.__fakeShell.backup, { password: true, destinations: [{ id: "d1", kind: "folder", name: "T7", location: "/Volumes/T7/himind备份", reachable: true }], versions: { d1: [[16, 3, 12, 3456, 1288490188], [15, 3, 10, 3450, 1286000000], [11, 3, 11, 3402, 1250000000], [1, 3, 9, 3300, 1200000000]].map(([day, hour, minute, files, bytes], i) => ({ id: "v" + i, time: new Date(2025, 9, day, hour, minute).toISOString(), files, bytes })) } })'
 # 从备份还原（第 30 张工单）：像刚换了新 Mac（空的资料库、还没设密码），找到的那一份时间写死在往年；还原中那张停在 1,234 / 3,456 条不往下走
-# （拍 main 那一回，它还没有 pace 的话照旧用 step 停；v0.4.675 合并以后可以只留 pace）
 backup_restore='Object.assign(window.__fakeShell.backup, { password: false, destinations: [], pick: "/Volumes/T7" }); Object.assign(window.__fakeShell.backup.restore, { blocked: null, checked: { ok: true, time: new Date(2025, 9, 16, 3, 12).toISOString(), files: 3456, bytes: 1288490188 } })'
 restore_fill='(() => { const box = document.querySelector(".sheet [data-field=backup_password] input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "correct horse battery"); box.dispatchEvent(new Event("input", { bubbles: true })); })()'
 restore_files='(() => {
@@ -101,8 +100,7 @@ restore_files='(() => {
   Object.assign(backup.restore, {
     phase: "files", blocked: null, done: 1234, total: 3456, snapshot_time: new Date(2025, 9, 16, 3, 12).toISOString(),
   });
-  if (pace) pace.hold("restoreLibrary");
-  else backup.restore.step = 1e9;
+  pace.hold("restoreLibrary");
 })()'
 open_library='document.querySelector("[data-tab=\"资料库\"]").click()'
 library_ready='!!document.querySelector(".settings .set-store-legend")'
@@ -323,6 +321,8 @@ shot_scenes=(
   "窗口-文件|1440x900|index.html?sources=all|$files_ready|$open_files|$file_ready"
   "窗口-视频放不了|1440x900|index.html?sources=all&live|$win_ready|$drop_avi|$cannot_ready"
   "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$tree_ready"
+  "窗口-知识库没有分支|1440x900|index.html?sources=all&kbtree=bare|$kb_ready|$open_kb|$tree_ready"
+  "窗口-知识库没有分支-窄|1100x760|index.html?sources=all&kbtree=bare|$kb_ready|$open_kb|$tree_ready"
   "窗口-搜索全部来源|1440x900|index.html?sources=all|$wechat_ready|$search_all|$all_ready"
   "窗口-助手答完|1440x900|index.html?sources=all|$wechat_ready|$ask_all|$answered"
   "窗口-写过的报告|1440x900|$report_url|$wechat_ready|$open_reports|$reports_ready"

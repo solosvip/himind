@@ -1,7 +1,7 @@
 # 网页检查：知识库的待归类和最近更新两页（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
 # 假后台的这两份在 fakeRecords.ts：待归类三项（一项三条收藏、像一个主题；一项两条、只像一个分支；一项一条、还等着新主干「写作」），?kbwaiting=0 是空的。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
-# 切成四段分给几台机器同时跑，一段别超过二十秒；再加检查放进短的那几段。
+# 切成五段分给几台机器同时跑，一段别超过二十秒；再加检查放进短的那几段。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
 
@@ -281,4 +281,21 @@ expect "来自拖进来的文件、页还没上树：写着「文件」，树照
     && two.querySelector('ul button b').textContent === '搬家' && $names.length === 0 && $stems > 8; })() && $played"
 ab screenshot "$shots/知识库-最近更新-自己读的.png" >/dev/null 2>&1
 no_page_errors "知识库：最近更新很多和没有"
+fi
+
+if section 5 最近更新，主干都没有分支; then
+# 主干都没有分支：点中的那个主题写在叶子上头，主干的名字站在它上面，别的主干的名字挨着自己的叶子
+for size in 1440x900 1100x700; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_updates recent '&kbtree=bare'
+  expect "（没有分支的树，$size：摆好了）" "$stems === 14 && $played"
+  check "没有分支的树（$size）：点中的主题和它的主干上下写着，谁也不压谁，不钻到右栏底下（防：主干的名字压在主题上，或者线从名字上穿过去）" \
+    "(() => { const by = (at, text) => [...document.querySelectorAll('.kb-rc-tree ' + at)].find((el) => el.textContent === text)?.getBoundingClientRect();
+       const topic = by('.kt-name', '手冲发酸怎么调'), trunk = by('.kt-trunk', '咖啡');
+       return (!!topic && !!trunk && $crowded.length === 0 && $outside.length === 0 && $names.length === 1
+         && trunk.bottom < topic.top && topic.top - trunk.bottom < 16 && Math.abs(trunk.left + trunk.width / 2 - topic.left - topic.width / 2) < 1)
+         || JSON.stringify([$crowded, $outside, $names]); })()"
+  ab screenshot "$shots/知识库-最近更新-没有分支-$size.png" >/dev/null 2>&1
+done
+no_page_errors "知识库：最近更新，主干都没有分支"
 fi

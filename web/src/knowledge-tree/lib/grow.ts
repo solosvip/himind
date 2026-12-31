@@ -2,7 +2,7 @@
 // 只管每样东西摆在哪，什么颜色、多粗另说；只有计算，不碰页面。
 import { clamp, mix, pointOn, POINTS } from '../../strands';
 import type { KnowledgeTree, River } from '../../bridge';
-import { arrange, type Ground, type Measure, type Squeeze, type Stem, type StemLeaf, type TrunkName } from './arrange';
+import { arrange, floorAt, type Ground, type Measure, type Squeeze, type Stem, type StemLeaf, type TrunkName } from './arrange';
 import { aroundOf, type Around } from './corners';
 import { hash, seeded } from './seeded';
 import { grainsFor, NO_HEAP, planOf, type Plan, type PlanLine } from './plan';
@@ -139,22 +139,33 @@ interface Frame {
   trunkHeight: number;
   /** 树干里一根线和下一根隔多远 */
   step: number;
+  /** 有主干的名字写在自己那一枝顶上：枝干先竖直往下，过了最矮的茎站的那条线再往中间拐，不从旁边的名字上穿过去 */
+  upright: boolean;
 }
 
+/**
+ * 从叉开的地方到拢成一束，中间两个拐点各在哪：mid、tip 是高度走到几成，out 是横着走到几成。
+ * 枝干竖直下来再拐的（upright），最后一段多往下走一点，弯才圆
+ */
+const BEND = { slant: { mid: 0.6, out: 0.74, tip: 0.62 }, upright: { mid: 0.46, out: 0.86, tip: 0.44 } };
+
 /** 一根主干分出去的地方：在哪叉开、往哪拐、到哪拢成一束 */
-function boughOf(stems: readonly Stem[], all: readonly number[], { cx, width, ground, scale, trunkHeight, step }: Frame): Bough {
+function boughOf(stems: readonly Stem[], all: readonly number[], frame: Frame): Bough {
+  const { cx, width, ground, scale, trunkHeight, step } = frame;
   const x = mean(stems.map((stem) => stem.x));
   const k = clamp((x - cx) / (width / 2), -1, 1);
-  const join = Math.max(...stems.map((stem) => stem.y)) + 16 * scale;
+  const lowest = Math.max(...stems.map((stem) => stem.y), frame.upright ? floorAt(x, frame, width) : 0);
+  const join = lowest + 16 * scale;
   const inTrunk = mean(all) * step;
   // 叉在哪一高度：中间的高一点，但得留够拐弯的地方，不然线挤成一个台阶
   const low = Math.min(ground - trunkHeight * 0.6, join + 142 * scale);
   const fork: Point = [cx + inTrunk + k * 10, Math.max(ground - trunkHeight * (0.7 + 0.62 * (1 - Math.abs(k))), low)];
-  const mid: Point = [mix(cx + inTrunk, x, 0.7), mix(fork[1], join, 0.6)];
+  const bend = frame.upright ? BEND.upright : BEND.slant;
+  const mid: Point = [mix(cx + inTrunk, x, 0.7), mix(fork[1], join, bend.mid)];
   const twigs = new Map<number, Point>();
   for (const branch of new Set(stems.map((stem) => stem.branch))) {
     const at = mean(stems.filter((stem) => stem.branch === branch).map((stem) => stem.x));
-    twigs.set(branch, [mix(mid[0], at, 0.74), mix(mid[1], join, 0.62)]);
+    twigs.set(branch, [mix(mid[0], at, bend.out), mix(mid[1], join, bend.tip)]);
   }
   const count = all.length;
   return { fork, mid, join, wide: Math.min(0.8 * count, 5 * Math.sqrt(count)), count, twigs };
@@ -227,11 +238,12 @@ function pathOf(root: readonly Point[], { loose, bough, inBough, inBranch, inSte
   ]);
 }
 
-/** 主干的名字底下有线穿过去吗：有就回名字该抬到多高 */
+/** 站成一排的主干名字底下有线穿过去吗：有就回这一排该抬到多高 */
 function clearLine(strands: readonly GrownStrand[], names: readonly TrunkName[], nameLine: number, trunkSize: number): number {
   let need = nameLine;
   const wide = trunkSize * 0.56 + 4;
   for (const name of names) {
+    if (name.lift !== undefined) continue;
     for (const { path } of strands) {
       for (let i = 7; i < 14; i++) {
         const [a, b, c, d] = [path[i * 2 - 2]!, path[i * 2]!, path[i * 2 + 2]!, path[i * 2 + 4]!];
@@ -251,7 +263,9 @@ export function rooted(lines: readonly PlanLine[], per: number, heaps: River['he
   const { scale, ground, stone } = frameOf(box, bare);
   const cx = box.width / 2;
   const trunkWidth = Math.min(box.width * 0.24, (56 + 4.5 * Math.sqrt(lines.length)) * Math.min(1.25, scale));
-  const frame: Frame = { cx, width: box.width, ground, scale, trunkHeight: 122 * scale, step: trunkWidth / Math.max(1, lines.length) };
+  const frame: Frame = {
+    cx, width: box.width, ground, scale, trunkHeight: 122 * scale, step: trunkWidth / Math.max(1, lines.length), upright: false,
+  };
   const soilTop = ground + 72 * Math.min(1.2, scale);
   const reach = cx - PAD - 18;
   const grown = heaps.map((_heap, i) => {
@@ -278,7 +292,8 @@ export function rooted(lines: readonly PlanLine[], per: number, heaps: River['he
 /** 茎摆好以后接上别的：土里的点、根、枝干，每一根线的骨架 */
 function connect(per: number, heaps: River['heaps'], box: Size, stems: Stem[]): Pick<Grown, 'soil' | 'strands'> {
   const lines = inOrder(stems);
-  const { soil, seats, whole, roots, frame } = rooted(lines.map(({ line }) => line), per, heaps, box);
+  const { soil, seats, whole, roots, frame: straight } = rooted(lines.map(({ line }) => line), per, heaps, box);
+  const frame: Frame = { ...straight, upright: stems.some((stem) => stem.bare) };
   const inBough = ranked(lines, ({ stem }) => String(stem.trunk));
   const inBranch = ranked(lines, ({ stem }) => `${stem.trunk}/${stem.branch}`);
   const inStem = ranked(lines, ({ stem }) => stem.key);

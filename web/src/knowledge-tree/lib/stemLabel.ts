@@ -9,11 +9,10 @@ export const howMany = ({ what, count }: Holds): string => `${count} ${UNIT[what
 /** 一口气最多念几片：再多就只说一共多少，点进那一页一片一片都念得到 */
 const SPOKEN = 8;
 
-/** trunk：它那根主干的名字（一根主干一根茎时，茎自己不写名字） */
-export function stemLabel(stem: Pick<PlanStem, 'name' | 'single' | 'holds'> & { leaves: readonly { name: string }[] }, trunk: string): string {
+export function stemLabel(stem: Pick<PlanStem, 'name' | 'single' | 'holds'> & { leaves: readonly { name: string }[] }): string {
   // 一根茎就是一个主题、或者只有一片叶子的：点下去就进那一处，只念那一处
   if (stem.single || stem.leaves.length === 1) return stem.leaves[0]!.name;
   const names = stem.leaves.map((leaf) => leaf.name).reverse();
   const many = names.length > SPOKEN ? `等 ${howMany(stem.holds)}` : '';
-  return `${stem.name || trunk}：${names.slice(0, SPOKEN).join('、')}${many}`;
+  return `${stem.name}：${names.slice(0, SPOKEN).join('、')}${many}`;
 }

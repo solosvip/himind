@@ -6,11 +6,12 @@
 
 /* 情况后面跟一根线，引到右边那个选择跟前，末端一个点。线走在选择头一行的正中，和右边牵到依据的那根是同一个高度；字和选择坐在同一条线上 */
 .tp-when { font: var(--type-kb-say-mid); }
-.tp-when > span { display: flex; gap: var(--kb-s10); align-items: flex-start; }
-.tp-when > span > span { flex: none; max-width: 100%; text-wrap: balance; }
-.tp-when > span:first-child > span { padding-top: var(--kb-when-drop); }
+.tp-when > span { display: block; text-wrap: balance; }
+/* 线从这几个字最宽的那一行后面起（折成两行的也是），一直到右边那条竖线：点都在一条线上，再挤也留得下一小截 */
+.tp-when > span:first-child { position: relative; padding: var(--kb-when-drop) var(--sp-24) 0 0; anchor-scope: --tp-when; }
+.tp-when > span:first-child > span { anchor-name: --tp-when; }
 .tp-when i {
-  position: relative; flex: 1; height: 1px; margin-top: calc(var(--kb-choice-line) / 2); translate: 0 -100%;
+  position: absolute; top: calc(var(--kb-choice-line) / 2); right: 0; left: calc(anchor(--tp-when right) + var(--kb-s10)); height: 1px; translate: 0 -100%;
   background: var(--c-kb-line); transition: background-color var(--dur-fast);
 }
 .tp-when i::after {
@@ -50,7 +51,13 @@
   background: none; appearance: none; font: var(--type-kb-side); color: var(--c-text); text-align: left; cursor: pointer;
 }
 .tp-basis .tp-mark { width: var(--kb-mark-listed); height: var(--kb-mark-listed); margin-top: var(--sp-2); }
-.tp-basis small { display: block; margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+/* 标记、几个人各一截，前面隔一个「·」；换到下一行的，它的「·」落在左边界外面，剪掉 */
+.tp-basis small {
+  display: flex; flex-wrap: wrap; margin: var(--sp-2) 0 0 calc(-1 * var(--sp-12)); clip-path: inset(0 0 0 var(--sp-12));
+  font: var(--type-caption); color: var(--c-text-2);
+}
+.tp-basis small > span { box-sizing: border-box; max-width: 100%; padding-left: var(--sp-12); }
+.tp-basis small > span::before { content: "·"; float: left; width: var(--sp-12); margin-left: calc(-1 * var(--sp-12)); text-align: center; }
 .tp-basis button:hover > span > span { color: var(--c-kb-green-text); }
 .tp-basis button.part-focus:focus-visible { outline-offset: var(--sp-4); }
 .tp-to-basis {
@@ -63,6 +70,7 @@
 @container tp-art (width < 460px) { /* 样式例外：情况和选择并排放不下的宽 */
   .tp-choices > li, .tp-myths li { grid-template-columns: minmax(0, 1fr); }
   .tp-when { font: var(--type-kb-side); color: var(--c-text-2); }
+  .tp-when > span:first-child { padding-right: 0; }
   .tp-when i { display: none; }
 }
 
@@ -79,6 +87,8 @@
 .tp-art[data-judged] .tp-part > ol > li:not(:last-child):has(> .tp-by) { margin-bottom: var(--sp-8); }
 /* 一行后面：谁说的、哪天 */
 .tp-by { display: inline-block; max-width: 100%; font: var(--type-caption); color: var(--c-text-2); }
-.tp-who { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: bottom; text-overflow: ellipsis; white-space: nowrap; }
+/* 太长时截名字，日子写全 */
+.tp-who { display: inline-flex; max-width: 100%; vertical-align: bottom; white-space: pre; }
+.tp-who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :is(.tp-table, .tp-code) + .tp-by { display: block; margin: calc(-1 * var(--sp-6)) 0 var(--kb-s18); }
 .tp-code + .tp-by { margin-top: calc(-1 * var(--kb-s14)); }

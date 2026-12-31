@@ -101,6 +101,8 @@ export interface Said {
   why: string;
   /** 哪几个来源（下标）、各自的原话；against 是那一处说的相反，adds 是说原来那句的，跟着换掉的那句来。查证时补上的没有来源 */
   by: [number, string, boolean?, 'adds'?][];
+  /** 几处都是转述的：最早是谁说的 */
+  who?: string;
   /** 网址、那一页怎么说的、是哪种、叫什么。以前查的没有后两样 */
   checked?: [string, string, ('origin' | 'third')?, string?][];
   /** 哪个来源（下标）的那句原话差在哪 */
@@ -239,6 +241,7 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
       .filter(([i]) => i < sources.length)
       .map(([i, quote, against, adds], nth) => ({
         ...backed(i, said.id, said.text, quote, nth),
+        ...(said.who ? { from: 'relayed', who: said.who } : {}),
         relation: against ? 'against' : (adds ?? 'same'),
         ...(adds ? { was: true } : {}),
         ...(said.faults?.[i] ? { fault: said.faults[i][0], note: said.faults[i][1] } : {}),

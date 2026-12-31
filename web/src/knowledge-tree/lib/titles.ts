@@ -15,7 +15,7 @@ export function titlesOf(plan: Pick<Plan, 'stems' | 'trunks'>, chains: Chains): 
       const leaves = at.get(stem.key);
       if (!leaves) return [];
       const only = !stem.single && leaves.size === 1 ? stem.leaves.find((leaf) => leaves.has(leaf.key)) : undefined;
-      return [[stem.key, only?.name ?? stem.name]];
+      return [[stem.key, only?.name ?? stem.title]];
     }),
   );
 }

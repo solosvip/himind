@@ -241,7 +241,9 @@ struct StudyCheck {
     /// 说话的人写成了这一份材料自己的，就是没写
     private func speaker(_ who: String) -> String {
         let own = Speaker.key(title.trimmingCharacters(in: Self.marks))
-        return !own.isEmpty && Speaker.key(who.trimmingCharacters(in: Self.marks)) == own ? "" : who
+        guard own.isEmpty || Speaker.key(who.trimmingCharacters(in: Self.marks)) != own else { return "" }
+        // 「鲁迅（zh.example.org转述）」：转述两个字是 AI 自己接上去的，和英文、数字空一格；名字里头不动
+        return who.replacing(/([A-Za-z0-9])转述/) { "\($0.output.1) 转述" }
     }
 
     private static let marks = CharacterSet(charactersIn: "《》「」“”\" ")

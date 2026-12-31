@@ -27,7 +27,8 @@ enum KnowledgeWording {
     }
 
     /// 归在一页下面的几页，写在那一页里时叫什么：和它的名字、别的叫法重的开头不写，末尾括号里的不写。
-    /// 「陆小满的过敏和忌口」在「陆小满」下面写「过敏和忌口」。剩下的认不出是什么、和旁边的一样的，照写全名（不在里面）
+    /// 「陆小满的过敏和忌口」在「陆小满」下面写「过敏和忌口」。名字后面接着「的」、冒号、空格、括号的才算重了开头：
+    /// 「小林家河边的店面」在「小林」下面去掉两个字就念不通。剩下的认不出是什么、和旁边的一样的，照写全名（不在里面）
     static func shorts(_ pages: [(id: String, name: String)], under names: [String]) -> [String: String] {
         let shorts = pages.map { (id: $0.id, name: $0.name, short: short($0.name, under: names)) }
         let times = Dictionary(shorts.map { ($0.short, 1) }, uniquingKeysWith: +)
@@ -37,7 +38,9 @@ enum KnowledgeWording {
     private static func short(_ name: String, under names: [String]) -> String {
         var short = name
         for above in names where !above.isEmpty && name.hasPrefix(above) {
-            var rest = name.dropFirst(above.count).drop { "的：: ".contains($0) }
+            let after = name.dropFirst(above.count)
+            guard let next = after.first, "的：: （".contains(next) else { continue }
+            var rest = after.drop { "的：: ".contains($0) }
             if rest.first == "（", rest.last == "）", rest.count(where: { $0 == "（" }) == 1 { rest = rest.dropFirst().dropLast() }
             // 剩一个字、剩个英文词或者版本号的，单看认不出是什么
             guard rest.count > 1, rest.first.map({ $0.unicodeScalars.contains { $0.properties.isIdeographic } }) == true else { continue }

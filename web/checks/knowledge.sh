@@ -119,6 +119,15 @@ ab screenshot "$shots/知识树-520.png" >/dev/null 2>&1
 no_page_errors "知识库：整棵树"
 fi
 
+# 没有分支的主干：名字正对着自己那一枝，底边挨着叶子
+crowned="(() => {
+  const mid = (box) => box.left + box.width / 2, stems = [...document.querySelectorAll('.kt-name')].map((el) => [el.dataset.walk, el.getBoundingClientRect()]);
+  return [...document.querySelectorAll('.kt-trunk')].flatMap((el) => {
+    const name = el.getBoundingClientRect(), stem = stems.find(([id]) => id === el.dataset.walk)?.[1];
+    return stem && Math.abs(mid(name) - mid(stem)) < 1 && Math.abs(name.bottom - stem.bottom) < 1 ? [] : [el.textContent];
+  });
+})()"
+
 if section 2 两棵大的; then
 # 换两棵大的：根多、分支多、名字长短中英混着；主题三千个时叶子换成一片一个下级分支。三种大小都不许压
 for kind in big huge; do
@@ -313,4 +322,33 @@ check "「还有几个」和上下两根线左右对齐（防：一行歪在边�
      return a.left === b.left && b.left === c.left && a.bottom < b.top && b.bottom < c.top; })()"
 ab screenshot "$shots/知识树-小卡-二十个.png" >/dev/null 2>&1
 no_page_errors "知识库：一处挂着二十个主题"
+fi
+
+if section 7 主干都没有分支; then
+ab set viewport 1440 900 >/dev/null
+open_shell "?sources=all&kbtree=bare"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+expect "十四根主干都没有分支：一根一枝，枝上不写「其他」（防：头一回自己长出来的树，每一枝上都写着「其他」）" \
+  "document.querySelectorAll('.kt-trunk').length === 14 && [...document.querySelectorAll('.kt-name')].map((el) => el.textContent).join('') === ''"
+for size in 1440x900 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  sleep 0.6
+  ab eval "(() => { const s = document.querySelector('.kt-scroll'); s.scrollTop = s.scrollHeight; })()" >/dev/null
+  ab screenshot "$shots/知识树-没有分支-$size.png" >/dev/null 2>&1
+  check "没有分支的树（$size）：主干的名字正对着自己那一枝（防：名字另排一行，看不出哪个名字是哪一枝的）" "JSON.stringify($crowned) === '[]' || JSON.stringify($crowned)"
+  check "没有分支的树（$size）：名字之间不压、不出画面、不钻到四周那几样底下" \
+    "JSON.stringify([$crowded, $outside, $covered]) === '[[],[],[]]' || JSON.stringify([$crowded, $outside, $covered])"
+done
+ab set viewport 1440 900 >/dev/null
+sleep 0.6
+ab mouse move 700 40 >/dev/null
+at=$(ab eval "(() => { const r = [...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '骑车').getBoundingClientRect();
+  return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.top + 12); })()")
+ab mouse move ${=at//\"/} >/dev/null
+expect "停在主干的名字上：出它的小卡，写着几个主题（防：名字下面就是叶子，停上去却没反应）" \
+  "document.querySelector('.kt-peek[data-list] h3')?.textContent === '骑车9 个主题' || document.querySelector('.kt-peek')?.textContent"
+ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '骑车').click()" >/dev/null
+expect "点主干的名字：走进那一根，主题全在" "$crumb?.endsWith('骑车') && document.querySelectorAll('.kt-limb .kt-row').length >= 9"
+no_page_errors "知识库：主干都没有分支"
 fi

@@ -25,10 +25,11 @@ export interface Picking {
   onOpenUrl(url: string): void;
 }
 
-/** 几个人各在哪天说的：一个人的名字和日子不拆到两行 */
-export const People = ({ said }: { said: readonly string[] }) => said.map((one, i) => (
-  <span key={i} className="tp-who">{one}{i < said.length - 1 && '，'}</span>
-));
+/** 几个人各在哪天说的：一个人的名字和日子不拆到两行，太长时截名字 */
+export const People = ({ said }: { said: readonly string[] }) => said.map((one, i) => {
+  const day = one.lastIndexOf(' · ');
+  return <span key={i} className="tp-who"><span>{one.slice(0, day)}</span>{one.slice(day)}{i < said.length - 1 && '，'}</span>;
+});
 
 /** 一行后面的小灰字：谁说的、哪天 */
 export function By({ at, by }: Pick<Picking, 'by'> & { at: string }) {
