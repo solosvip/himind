@@ -9,7 +9,16 @@ describe('自动放分类没问通的（FilingAPI）', () => {
     const stuck = parseStuck(samples.stuckFilings);
     expect(stuck?.items.map((one) => one.id)).toEqual([7]);
     expect(stuck?.problem).toBe('密钥无效或已过期');
-    expect(parseStuck({ items: [] })).toEqual({ items: [], problem: '' });
+    expect(stuck?.stopped).toBeNull();
+    expect(parseStuck({ items: [] })).toEqual({ items: [], problem: '', stopped: null });
+  });
+
+  it('整队停着的：为什么、几点自己再试、还剩几条；正在试的不写几点；写坏了整段不认（待定第 300 张）', () => {
+    const { until, ...held } = { items: [], stopped: '余额不足', until: '2026-12-31T03:20:00Z', waiting: 12 };
+    expect(parseStuck({ ...held, until })?.stopped).toEqual({ why: '余额不足', until: new Date(until), left: 12 });
+    expect(parseStuck(held)?.stopped).toEqual({ why: '余额不足', until: null, left: 12 });
+    expect(parseStuck({ ...held, waiting: undefined })).toBeNull();
+    expect(parseStuck({ ...held, until: '明天' })).toBeNull();
   });
 
   it('写错了的不认（防：读成没有失败的，用户不知道出了错）', () => {

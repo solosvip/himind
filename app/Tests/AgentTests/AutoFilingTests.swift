@@ -208,7 +208,7 @@ import Testing
         desk.fake.most = 0
         let item = try await desk.save("100", "帐篷怎么搭")
         #expect(try await desk.agent.get(FilingAPI.stuck).body["items"].array?.isEmpty == true)
-        for wait in AutoFiler.delays {
+        for wait in AutoFiler.Pace().retries {
             #expect(try desk.agent.rows("SELECT due IS NULL FROM filing_queue")[0][0].integer == 0)
             desk.clock.advance(seconds: wait + 1)
             await desk.settled()

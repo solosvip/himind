@@ -124,13 +124,25 @@ actor PromptGatherer {
                     return .more
                 }
             }
-            if !downloading, comeback.takesBack() { return .more }
+            if !downloading, !aside.isEmpty { return try await probe() }
             let again = try await library.promptWait()
             return .rest(downloading ? min(pace.look, again ?? pace.look) : again)
         } catch {
             AgentLog.write("整理提示词出错，过一会儿再看：\(error)")
             return .rest(600)
         }
+    }
+
+    /// 停着、又没有别的可以拿来试：问一句不相干的，看接口通没通
+    private func probe() async throws -> StepLoop.Next {
+        guard let asker = try await models.asker(for: .promptGather) else { return .rest(nil) }
+        let failure = await asker.hello()
+        guard !Task.isCancelled else { return .rest(nil) }
+        let items = comeback.aside
+        if failure != nil { comeback.stopped(library.now()) } else { comeback.proved() }
+        try await library.setPromptsStopped(failure?.plain)
+        await library.promptsMoved(items)
+        return .more
     }
 
     /// 先去下。哔哩哔哩的视频要另一样小工具才下得了，用户没同意过下它的，视频不下，图照下
@@ -215,15 +227,16 @@ actor PromptGatherer {
                 try await library.setPromptsStopped(failure.plain)
                 await library.promptsMoved([job.item])
             } else {
-                try await miss(job, failure.plain, counts: failure.reach == .unsure, clean: false)
+                try await miss(job, failure.plain, counts: failure.reach == .unsure, clean: false, last: failure.reach == .thisOne)
             }
         case .unfit(let why): try await miss(job, "模型的回复不符合要求：\(why)", counts: true, clean: true)
         }
     }
 
-    private func miss(_ job: PromptJobs.Job, _ why: String, counts: Bool, clean: Bool) async throws {
+    /// last：接口不肯处理这一条的内容，原样再送也一样，不自己再来
+    private func miss(_ job: PromptJobs.Job, _ why: String, counts: Bool, clean: Bool, last: Bool = false) async throws {
         AgentLog.write("提示词：第 \(job.item) 条收藏没整理成：\(why)")
-        let again = job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
+        let again = !last && job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
         try await library.missPrompts(job, why, again: again, clean: clean)
         if counts { missed.insert(job.item) }
         guard counts, missed.count >= pace.most else { return try await over() }

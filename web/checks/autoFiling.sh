@@ -93,3 +93,15 @@ expect "点开：写为什么，列出是哪几条，能重试、去设置" "(()
   return menu?.textContent.includes('密钥无效或已过期') && names.length === 4 && names[2] === '全部重试（2 条）' && names[3] === 'AI 功能设置'; })()"
 ab eval "$A.choose('全部重试（2 条）')" >/dev/null
 expect "点重试：后台收到一回，那一行没了" "window.__fakeShell.filing.retried === 1 && !$A.foot()"
+# —— 整队停着的（待定第 300 张）
+ab eval "(() => {
+  const F = window.__fakeShell;
+  F.filing.stopped = { stopped: '所选模型的账户余额不足', until: new Date(Date.now() + 3600000).toISOString(), waiting: 12 };
+  F.mark([F.items[0].id], {}); })()" >/dev/null
+expect "整队停着：写还剩几条（防：停了几个钟头，他一点不知道）" "$A.foot()?.textContent === '自动分类已停止，还剩 12 条'"
+ab eval "$A.foot().click()" >/dev/null
+expect "点开：写为什么、几点自己再试，能重试、去设置" "(() => {
+  const menu = document.querySelector('.menu:not([data-leaving])'), names = $A.menu();
+  return /所选模型的账户余额不足（.*\\d+:\\d+ 自动重试）/.test(menu?.textContent ?? '') && names.join() === '重试,AI 功能设置'; })()"
+ab eval "$A.choose('重试')" >/dev/null
+expect "点重试：那一行没了" "window.__fakeShell.filing.retried === 2 && !$A.foot()"

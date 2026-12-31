@@ -29,6 +29,7 @@ do {
                                        localTools: notifies ? LocalToolSearch.system : nil,
                                        // 共享给本机其他程序的那个服务（docs/adr/0018）：正式的 17862，检查写的或者系统挑的
                                        sharingPort: options.sharingPort)
+    AgentLog.keep(in: options.library.appending(path: Library.Area.cache.rawValue).appending(path: "日志", directoryHint: .isDirectory))
     let sharingPort = agent.sharingServer.map { "，共享端口 \($0.port)" } ?? "，共享端口没开起来"
     FileHandle.standardOutput.write(Data("himind 后台开着：资料库 \(options.library.path)，端口 \(agent.port)\(sharingPort)\n".utf8))
     if options.savesLocation {

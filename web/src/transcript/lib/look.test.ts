@@ -48,6 +48,14 @@ test('转好了在整理（第 05 张）：胶囊写「正在校对」、能展�
   expect(shown(at('done', { tidying: { state: 'failed', error: '无法连接网络' } }))).toEqual([null, '文字稿', null, 'open']);
 });
 
+test('接口断了、没连上原网站，放回去排着的（待定第 300 张）：写稍后自动做，鼠标停上去看为什么（防：写着「正在排队」，其实接口断着）', () => {
+  const later = { state: 'queued' as const, error: '模型服务出错，稍后自动继续' };
+  expect(shown(at('queued', { error: later.error }))).toEqual(['waiting', '稍后自动转写', later.error, null]);
+  expect(shown(at('done', { tidying: later }))).toEqual(['waiting', '稍后自动校对', later.error, 'open']);
+  expect(shown(at('done', { translating: later }))).toEqual(['waiting', '稍后自动翻译', later.error, 'open']);
+  expect(tidyLook(later)).toEqual({ dot: 'waiting', label: '稍后自动校对', why: later.error });
+});
+
 test('卡片里整理稿那一页：排着、在整理、没整理成带原因', () => {
   expect(tidyLook({ state: 'queued', error: null })).toEqual({ dot: 'waiting', label: '正在排队校对', why: null });
   expect(tidyLook({ state: 'running', error: null })).toEqual({ dot: 'running', label: '正在校对', why: null });

@@ -27,13 +27,15 @@ import Testing
         #expect(back.over().isEmpty && back.left(Self.start) == 0)
     }
 
-    @Test("连着两回停在同一件上的先放一边，拿别的试；别的成了就是它自己的事，往后不为它停；没有别的可试，它再来") func doubts() {
+    @Test("连着两回停在同一件上的先放一边，拿别的试；别的成了、问句不相干的答得了，就是它自己的事，往后不为它停") func doubts() {
         var back = Comeback<String>(ComebackPace())
         back.stopped(on: "甲", 1, Self.refused, Self.start)
-        #expect(back.aside.isEmpty && !back.takesBack())
+        #expect(back.aside.isEmpty)
         back.stopped(on: "甲", 1, Self.refused, Self.start)
         #expect(back.aside == [1])
-        #expect(back.takesBack() && back.aside.isEmpty, "只有它一件：接着拿它试")
+        back.proved()
+        #expect(back.aside.isEmpty && back.blames(1) && back.left(Self.start) == 0, "接口答得了：再给它一回，还不行就记在它头上")
+        back.reset()
         for _ in 0..<2 { back.stopped(on: "甲", 1, Self.refused, Self.start) }
         back.stopped(on: "乙", 2, Self.refused, Self.start)
         let guilty = back.over()
@@ -92,6 +94,45 @@ import Testing
         await Translate.settle(agent)
         #expect(try await Translate.detail(agent, 4).root.translation != nil)
         #expect(try await Translate.detail(agent, 1).auto == .init(phase: .failed, problem: "接口拒绝了请求"))
+    }
+
+    @Test("翻译：只有这一条、接口怎么都不收：先问句不相干的，不一遍遍把它送过去；接口通了再给它一回，还不行只记在它头上") func alone() async throws {
+        let speaker = Translate.Speaker(), clock = TestClock(), agent = try await Translate.start(speaker, clock: clock)
+        defer { agent.stop() }
+        (speaker.fails, speaker.only) = (Self.refused, [Translate.root])
+        try await Translate.save(agent, [FakeTweets.tweet("100", text: Translate.root, lang: "en")])
+        func sent() -> Int { speaker.asked.filter { !$0.isEmpty }.count }
+        await Translate.settle(agent)
+        clock.advance(seconds: 61)
+        await Translate.settle(agent)
+        #expect(sent() == 2 && speaker.asked.count == 2)
+        // 接口整个不通：只问不相干的那句，不碰这一条
+        speaker.only = []
+        for wait in [301.0, 901, 1801] {
+            clock.advance(seconds: wait)
+            await Translate.settle(agent)
+        }
+        let still = try await Translate.state(agent)
+        #expect(sent() == 2 && speaker.asked.count == 5 && still.stopped == "接口拒绝了请求" && still.until != nil, "\(still)")
+        // 接口好了，就这一条还是不收
+        speaker.only = [Translate.root]
+        clock.advance(seconds: 3601)
+        await Translate.settle(agent)
+        #expect(try await Translate.state(agent).stopped == nil)
+        #expect(sent() == 3, "防：同一条内容一遍遍送过去，账号都可能被停")
+    }
+
+    @Test("翻译：内容不让过的不自己再来，等他点") func reviewed() async throws {
+        let speaker = Translate.Speaker(), clock = TestClock(), agent = try await Translate.start(speaker, clock: clock)
+        defer { agent.stop() }
+        speaker.fails = .init(message: "内容审计未通过", brief: AIClient.reviewed, reach: .thisOne)
+        try await Translate.save(agent, [FakeTweets.tweet("100", text: Translate.root, lang: "en")])
+        await Translate.settle(agent)
+        let asked = speaker.asked.count
+        clock.advance(days: 2)
+        await Translate.settle(agent)
+        #expect(speaker.asked.count == asked)
+        #expect(try await Translate.detail(agent).auto == .init(phase: .failed, problem: AIClient.reviewed))
     }
 
     @Test("翻译：几段里有一段内容不让过：对半分开找出来，留着原文，别的段、别的评论照翻；整条都不让过的只记在它自己头上") func parts() async throws {

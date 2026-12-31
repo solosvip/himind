@@ -166,6 +166,9 @@ extension Library {
         changes.record([item])
     }
 
+    /// 没连上的这几件，隔一会儿自己再下
+    func downloadAgain(_ targets: [DownloadRecords.Job.Target]) throws { try database.downloads.again(targets, at: now()) }
+
     /// 失败的都重新排队（重开后台时、设置里点「重试」）
     func retryFailedDownloads() throws {
         try database.downloads.retryFailed(at: now())

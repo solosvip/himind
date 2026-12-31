@@ -41,8 +41,10 @@ struct AgentBells {
         library.translateBell.listen { [weak autoTranslator] in Task { await autoTranslator?.wake() } }
         // 每日检查：到点没到点它自己算，开机时、改过模型以后叫它看一眼
         Task { await assistant.daily.wake() }
-        library.splitBell.listen { [weak extractor, weak settler, weak introWriter, weak promptGatherer, weak autoTranslator, weak assistant] in
+        library.splitBell.listen { [weak transcriber, weak extractor, weak settler, weak introWriter, weak promptGatherer, weak autoTranslator,
+                                    weak assistant] in
             Task {
+                await transcriber?.carryOn()
                 await extractor?.carryOn()
                 await settler?.carryOn()
                 await introWriter?.carryOn()

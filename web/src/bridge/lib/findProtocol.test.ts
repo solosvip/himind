@@ -11,6 +11,9 @@ describe('新建分类以后找一遍（FindAPI，快速决策和技能第 15 �
     expect(finds?.[2]?.problem).toBe('所选模型的密钥不对，请到设置的「模型」里检查');
     expect(finds?.[1]?.waiting).toEqual({ until: new Date('2026-12-15T08:00:00Z'), why: 'busy' });
     expect(finds?.[0]?.waiting).toBeNull();
+    // 要他去改的，带着为什么（待定第 300 张）
+    const until = '2026-12-15T08:00:00Z', refused = { until, why: 'refused', problem: '余额不足' };
+    expect(parseFinds({ finds: [{ ...samples.finds.finds[1], waiting: refused }] })?.[0]?.waiting).toEqual({ ...refused, until: new Date(until) });
     expect(finds?.[3]?.found.map((one) => one.id)).toEqual([7]);
     expect(parseFinds({ finds: [] })).toEqual([]);
   });

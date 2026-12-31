@@ -282,25 +282,26 @@ import Testing
         await agent.downloaded()
 
         _ = try await agent.saveTranscribe(url: ai.base, model: "no-such-model", key: FakeAIServer.key)
-        for id in [1, 2, 3] as [Int64] { #expect(try await agent.startTranscribe(id: id).status == 200) }
-        await agent.agent.transcriber.idle()
+        for id in [1, 2, 3] as [Int64] {
+            #expect(try await agent.startTranscribe(id: id).status == 200)
+            await agent.agent.transcriber.idle()
+        }
         let model = try #require(try await agent.transcript())
         #expect(model.state == .failed && model.error?.contains("no-such-model") == true && model.segments.isEmpty)
         #expect(try await agent.transcript(id: 2) == ItemDetail.Transcript(state: .failed, error: "此视频没有声音"))
         #expect(try await agent.transcript(id: 3) == ItemDetail.Transcript(state: .failed, error: "原视频已不可访问"))
 
-        // 服务那边没开着：说连不上（本机 9 号端口没人听）
+        // 服务那边没开着（本机 9 号端口没人听）：不算没转成，排着、写着恢复后自动继续；改好设置马上接着转
         _ = try await agent.saveTranscribe(url: "http://127.0.0.1:9/v1", key: nil)
         #expect(try await agent.startTranscribe().status == 200)
         await agent.agent.transcriber.idle()
         let refused = try #require(try await agent.transcript())
-        #expect(refused.state == .failed && refused.error?.hasPrefix("无法连接 127.0.0.1") == true, "\(refused)")
+        #expect(refused.state == .queued && refused.error == "无法连接模型，恢复后自动继续", "\(refused)")
 
         _ = try await agent.saveTranscribe(url: ai.base, key: nil)
-        #expect(try await agent.startTranscribe().status == 200)
         await agent.agent.transcriber.idle()
-        // 假服务照问了第几回编号：没转成的那回算第 1 回，重试的三段是第 2～4 段
-        #expect(try await agent.transcript() == Self.done(Self.segments(from: 2)))
+        // 假服务照问了第几回编号：模型名不对的那三回（每又点一个，没成的也跟着再试一回）算第 1～3 回，接着转的三段是第 4～6 段
+        #expect(try await agent.transcript() == Self.done(Self.segments(from: 4)))
     }
 
     @Test("后台重开：上回在转的接着转")

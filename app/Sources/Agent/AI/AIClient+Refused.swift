@@ -4,6 +4,7 @@ import Foundation
 // 先看正文里的代号和原话，再看状态码：
 //   内容不让过      只算这一件不行（thisOne），别的照问；没见过的说法由 Comeback 拿别的件试出来
 //   钱、额度用完    等多久都没用，要用户去充：everything
+//   账号被停用      密钥没错，要用户去那家网站上看：everything
 //   太频繁、服务忙  过一会儿就好：temporary，接口说了等几秒的带上（RetryAfter）
 //   太长            这一段短一点就行：shorter
 // 依据是各家官方的错误说明（2026-12-31 查）：OpenAI error-codes、谷歌 troubleshooting 和 rate-limits、OpenRouter errors-and-debugging、Anthropic errors。
@@ -16,6 +17,9 @@ extension AIClient {
         // 402 又说了等几秒的（OpenRouter 手上还没算完的几笔占着钱）：等一等就好
         if status != 402 || wait == nil, isBroke(status: status, reply, said: said, wait: wait) {
             return Failure(message: "账户余额不足（\(status)）。接口返回：\(said)", brief: brief(status: 402))
+        }
+        if isClosed(status: status, said: said) {
+            return Failure(message: "账户已停用（\(status)）。接口返回：\(said)", brief: "所选模型的账户已停用，请到这家接口的网站上查看")
         }
         let temporary: Failure.Temporary? = switch status {
         case 429, 402 where wait != nil: .busy
@@ -67,6 +71,17 @@ extension AIClient {
 
     /// 这个状态码、这句原话是不是内容不让过。密钥不对、余额不足、没这个模型、太频繁的有自己的状态码，原话里带到这几个词也不算
     static func isReview(status: Int, said: String) -> Bool { ![401, 402, 404, 429].contains(status) && isReview(said) }
+
+    // MARK: - 账号被停用
+
+    private static let holders = ["账号", "账户", "用户", "account", "user", "organization"]
+    private static let closedWords = ["封禁", "禁用", "停用", "冻结", "not active", "inactive", "suspended", "banned", "deactivated", "disabled"]
+
+    /// 密钥没错，是这个账号眼下不让用
+    private static func isClosed(status: Int, said: String) -> Bool {
+        let said = said.lowercased()
+        return [400, 401, 403].contains(status) && holders.contains(where: said.contains) && closedWords.contains(where: said.contains)
+    }
 
     // MARK: - 钱、额度用完
 

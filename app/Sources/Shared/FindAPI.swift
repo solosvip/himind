@@ -56,14 +56,18 @@ public enum FindAPI {
         public var until: Date
         public var why: Why
 
-        /// busy：太频繁或额度满了（429）；server：服务出错（5xx）；offline：网断了、连不上
+        /// 要用户去改的（refused）：包装过的一句；别的不写
+        public var problem: String?
+
+        /// busy：太频繁或额度满了（429）；server：服务出错（5xx）；offline：网断了、连不上；refused：密钥、余额不行，模型不在了
         public enum Why: String, Codable, Sendable, Equatable {
-            case busy, server, offline
+            case busy, server, offline, refused
         }
 
-        public init(until: Date, why: Why) {
+        public init(until: Date, why: Why, problem: String? = nil) {
             self.until = until
             self.why = why
+            self.problem = problem
         }
     }
 

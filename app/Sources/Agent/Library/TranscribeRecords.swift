@@ -22,7 +22,7 @@ struct TranscribeRecords {
         case speech, tidy, translate
     }
 
-    struct Job: Equatable, Sendable {
+    struct Job: Hashable, Sendable {
         let item: Int64
         /// 视频的地址（自动下的那档的，Contents.File.url）
         let video: String
@@ -40,15 +40,33 @@ struct TranscribeRecords {
         }
     }
 
-    /// 排在最前面的一个，改成在做；speech 是 false 时只拿整理、翻译的（用什么转还没设好，排着转文字的等着）
-    func take(speech: Bool = true) throws -> Job? {
+    /// 排在最前面的一个，改成在做。steps 这几样先不拿（用什么转还没设好、接口歇着），besides 这几个先不拿；
+    /// last 是没成过的几个，有别的先拿别的（TranscribeWaits）
+    func take(without steps: Set<Step> = [], besides: Set<Job> = [], last: Set<Job> = []) throws -> Job? {
         try database.transaction {
-            let only = speech ? "" : " AND step != 'speech'"
-            guard let row = try database.rows("SELECT item, video, step FROM transcriptions WHERE state = 'queued'\(only) ORDER BY rowid LIMIT 1").first,
-                  let item = row[0].integer, let video = row[1].text else { return nil }
-            try database.execute("UPDATE transcriptions SET state = 'running', permille = 0, error = NULL WHERE item = ? AND video = ?", [.integer(item), .text(video)])
-            return Job(item: item, video: video, step: row[2].text.flatMap(Step.init(rawValue:)) ?? .speech)
+            let waiting = try database.rows("SELECT item, video, step FROM transcriptions WHERE state = 'queued' ORDER BY rowid").compactMap { row -> Job? in
+                guard let item = row[0].integer, let video = row[1].text else { return nil }
+                return Job(item: item, video: video, step: row[2].text.flatMap(Step.init(rawValue:)) ?? .speech)
+            }.filter { !steps.contains($0.step) && !besides.contains($0) }
+            guard let job = waiting.first(where: { !last.contains($0) }) ?? waiting.first else { return nil }
+            try database.execute("UPDATE transcriptions SET state = 'running', permille = 0, error = NULL WHERE item = ? AND video = ?",
+                                 [.integer(job.item), .text(job.video)])
+            return job
         }
+    }
+
+    /// 不是它的事：放回去排着，原来的先后不变，写着为什么在等
+    func putBack(_ job: Job, _ reason: String) throws {
+        try database.execute("""
+            UPDATE transcriptions SET state = 'queued', permille = 0, error = ?, waiting = NULL, updating = 0 WHERE item = ? AND video = ? AND state = 'running'
+            """, [.text(reason), .integer(job.item), .text(job.video)])
+    }
+
+    /// 记成没成的自己再来一回；用户点过重试、删掉了的不动。回排没排上
+    func again(_ job: Job) throws -> Bool {
+        try database.execute("UPDATE transcriptions SET state = 'queued', error = NULL WHERE item = ? AND video = ? AND step = ? AND state = 'failed'",
+                             [.integer(job.item), .text(job.video), .text(job.step.rawValue)])
+        return try database.rows("SELECT changes()")[0][0].integer == 1
     }
 
     /// 转好了要整理、整理好了（或转好了）要翻：这一行改成排着做下一步（先后不变，紧接着做它）

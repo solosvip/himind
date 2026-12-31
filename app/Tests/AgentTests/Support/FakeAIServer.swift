@@ -47,6 +47,15 @@ final class FakeAIServer: @unchecked Sendable {
     /// 语音转文字第 n 回听出的那句（翻译文字稿的检查让它说英文，待定第 29 张）
     var said: @Sendable (Int) -> String = { "第 \($0) 段" }
 
+    /// 不收：问模型、语音转文字都回这个状态码和这句原话（服务出错、钱用完了）
+    var refuses: (status: Int, said: String)? {
+        get { lock.withLock { refusal } }
+        set { lock.withLock { refusal = newValue } }
+    }
+    private var refusal: (status: Int, said: String)?
+
+    private func refused() -> Response? { refuses.map { .json(.object(["error": .object(["message": .string($0.said)])]), status: $0.status) } }
+
     static func start() throws -> FakeAIServer {
         let fake = FakeAIServer()
         let server = try HTTPServer(port: 0, maxBodyBytes: 1 << 20) { [fake] request in fake.answer(request) }
@@ -77,6 +86,7 @@ final class FakeAIServer: @unchecked Sendable {
         guard authorization == "Bearer \(Self.key)" else {
             return .json(.object(["error": .object(["message": .string("Incorrect API key provided"), "code": .string("invalid_api_key")])]), status: 401)
         }
+        if let refused = refused() { return refused }
         guard let model = body["model"].string, model == Self.model else {
             return .json(.object(["error": .object(["message": .string("The model `\(body["model"].string ?? "")` does not exist")])]), status: 404)
         }
@@ -128,6 +138,7 @@ extension FakeAIServer {
         guard form["model"] == Self.model else {
             return .json(.object(["error": .object(["message": .string("The model `\(form["model"] ?? "")` does not exist")])]), status: 404)
         }
+        if let refused = refused() { return refused }
         guard form["filename"] != nil else { return .json(.object(["error": .object(["message": .string("No file")])]), status: 400) }
         if silent { return .json(.object(["text": .string(""), "segments": .array([])])) }
         let text = said(count)

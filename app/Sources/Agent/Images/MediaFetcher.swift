@@ -131,7 +131,7 @@ struct MediaFetcher: Sendable {
         enum Kind: Sendable {
             /// 原网站说没有了（404、410）：不再试
             case gone
-            /// 网连不上、超时、那边忙（429、5xx）：过一会儿可能就好
+            /// 网连不上、超时、那边忙（429、5xx）：过一会儿可能就好，隔一会儿自己再下（Downloads、SlowDownloads）
             case retryLater
             /// 别的（不让拿、地址不对、拿到的不是视频）：记成没下成，重开后台、点「重试」时再试
             case failed

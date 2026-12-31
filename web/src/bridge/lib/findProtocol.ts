@@ -27,18 +27,20 @@ export interface Find {
   waiting: FindWaiting | null;
 }
 
-/** busy：太频繁或额度满了；server：所选模型的服务出错；offline：网断了、连不上 */
+/** busy：太频繁或额度满了；server：所选模型的服务出错；offline：网断了、连不上；refused：密钥、余额不行，要用户去改的（problem 写着为什么） */
 export interface FindWaiting {
   until: Date;
-  why: 'busy' | 'server' | 'offline';
+  why: 'busy' | 'server' | 'offline' | 'refused';
+  problem?: string;
 }
-const WHYS: readonly string[] = ['busy', 'server', 'offline'];
+const WHYS: readonly string[] = ['busy', 'server', 'offline', 'refused'];
 
 function parseWaiting(body: unknown): FindWaiting | null | undefined {
   if (body === undefined || body === null) return null;
   if (!isFields(body) || typeof body.until !== 'string' || typeof body.why !== 'string' || !WHYS.includes(body.why)) return undefined;
   const until = new Date(body.until);
-  return Number.isNaN(until.getTime()) ? undefined : { until, why: body.why as FindWaiting['why'] };
+  if (Number.isNaN(until.getTime())) return undefined;
+  return { until, why: body.why as FindWaiting['why'], ...(typeof body.problem === 'string' ? { problem: body.problem } : {}) };
 }
 
 export interface FindApi {

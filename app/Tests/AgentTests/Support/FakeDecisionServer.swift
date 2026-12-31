@@ -39,6 +39,17 @@ final class FakeDecisionServer: @unchecked Sendable {
     }
     private var tooMany = 0
     var busyWait: String? = "7s"
+    /// 不收：回这个状态码和这句原话（钱用完了、内容不让过）。only 写了的，只有材料里带这几个字才不收
+    struct Refusal: Sendable {
+        var status: Int
+        var said: String
+        var only: String?
+    }
+    var refuses: Refusal? {
+        get { lock.withLock { refusal } }
+        set { lock.withLock { refusal = newValue } }
+    }
+    private var refusal: Refusal?
     /// 回过几回 429
     var refused: Int { lock.withLock { said429 } }
     private var said429 = 0
@@ -87,6 +98,7 @@ final class FakeDecisionServer: @unchecked Sendable {
         }
         while holding { Thread.sleep(forTimeInterval: 0.01) }
         let content = body[contentField].string ?? ""
+        if let refuses, refuses.only.map(content.contains) != false { return Self.wrong(refuses.said, refuses.status) }
         let chance: (String) -> Double? = { [judge, chance] question in judge.map { $0(Self.part(content, question), question) } ?? chance(question) }
         if list {
             // 照文档：答案一串，顺序这里故意反过来，看后台是不是照名字对

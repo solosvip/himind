@@ -38,6 +38,12 @@ extension Library {
         var fingerprint: String { SHA256.hash(data: Data(material.utf8)).map { String(format: "%02x", $0) }.joined() }
     }
 
+    /// 整队在等、停住了（AutoFiler）：到几点再问。why 是要写给用户看的，一会儿就好的不写
+    struct FilingHold: Sendable, Equatable {
+        var until: Date
+        var why: String?
+    }
+
     /// 判断记录，带着现在问不问原因、问不问有没有提示词
     private func filingRecords() throws -> FilingRecords {
         var filing = database.categories.filing
@@ -69,6 +75,9 @@ extension Library {
         do {
             let filing = database.categories.filing
             let using = try usesQuickDecide()
+            // 停着的、在等的马上接上；正在尚未归类里找一遍的也是
+            filingHold = nil
+            findingBell.ring()
             changes.record(using ? try filing.retry(at: now()) : try filing.clear(), content: false)
             // 开着的提示词那一页写着会不会自己认
             changes.recordPrompts([])
@@ -78,10 +87,10 @@ extension Library {
         }
     }
 
-    /// 到时候了的下一条；没字可看的先放着、内容没变的从队伍里拿掉，接着看下一条；原始数据读不出来的记成没问通
-    func nextFiling(retry delays: [TimeInterval]) throws -> FilingWork? {
+    /// 到时候了的下一条；没字可看的先放着、内容没变的从队伍里拿掉，接着看下一条；原始数据读不出来的记成没问通。besides 这几条先放一边
+    func nextFiling(retry delays: [TimeInterval], besides: [Int64] = []) throws -> FilingWork? {
         let filing = try filingRecords()
-        while let job = try filing.next(at: now()) {
+        while let job = try filing.next(at: now(), besides: besides) {
             do {
                 guard let material = try filingMaterial(job.item) else {
                     try filing.park(job.item)
@@ -183,15 +192,32 @@ extension Library {
         if due == nil { changes.record([job.item], content: false) }
     }
 
+    /// 不是它的事：这一条让到后面，别的先问
+    func yieldFiling(_ job: FilingRecords.Job, for seconds: TimeInterval) throws {
+        try database.categories.filing.postpone(job.item, until: now().addingTimeInterval(seconds))
+    }
+
+    /// 整队歇着、不歇了：要写给用户看的那句变了才跟窗口说
+    func holdFiling(_ hold: FilingHold?, _ item: Int64) {
+        let told = filingHold?.why != nil || hold?.why != nil
+        filingHold = hold
+        if told { changes.record([item], content: false) }
+    }
+
     /// 最早的一条还有多久到时候；没有排着的是 nil
     func filingWait() throws -> TimeInterval? {
         try database.categories.filing.nextDue().map { max(0, $0.timeIntervalSince(now())) }
     }
 
-    /// 一直没问通的那几条（侧栏底部）
+    /// 一直没问通的那几条，整队停着的写为什么、还剩几条（侧栏底部）
     func stuckFilings() throws -> FilingAPI.Stuck {
-        let stuck = try database.categories.filing.stuck()
-        return FilingAPI.Stuck(items: try database.pages.lookup(stuck.map(\.item)), problem: stuck.first?.problem)
+        let filing = database.categories.filing, stuck = try filing.stuck()
+        var shown = FilingAPI.Stuck(items: try database.pages.lookup(stuck.map(\.item)), problem: stuck.first?.problem)
+        if let hold = filingHold, let why = hold.why, case let left = try filingRecords().left(), left > 0 {
+            (shown.stopped, shown.waiting) = (why, left)
+            shown.until = hold.until > now() ? hold.until : nil
+        }
+        return shown
     }
 
     /// 「可能是」那颗上的「不是」：这一条以后不再提这个分类，能撤销。已经在里面的不归这里管（移出走 file）
@@ -204,6 +230,7 @@ extension Library {
     }
 
     func retryFilings() throws -> FilingAPI.Retried {
+        filingHold = nil
         let retried = try database.categories.filing.retry(at: now())
         changes.record(retried, content: false)
         filingBell.ring()

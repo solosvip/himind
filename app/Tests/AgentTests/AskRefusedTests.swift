@@ -29,6 +29,15 @@ import Testing
         #expect(failure.reach == .everything && failure.temporary == nil, "\(failure)")
     }
 
+    @Test("账户被停用：说去那家网站上看，不说密钥不对；密钥真不对的照旧", arguments: [
+        (401, #"{"error":{"message":"User account is not active"}}"#, true), (403, #"{"error":{"message":"用户已被封禁"}}"#, true),
+        (403, #"{"error":{"message":"Your account has been deactivated","code":"account_deactivated"}}"#, true),
+        (401, #"{"error":{"message":"Incorrect API key provided"}}"#, false), (401, #"{"error":{"message":"该令牌已被禁用"}}"#, false),
+    ]) func closed(_ status: Int, _ body: String, _ closed: Bool) {
+        let failure = Self.refused(status, body)
+        #expect((failure.plain == "所选模型的账户已停用，请到这家接口的网站上查看") == closed, "防：他去查密钥，密钥没错 \(failure)")
+    }
+
     @Test("钱、额度用完了：不管回的是哪个状态码，都说余额不足，不再一遍遍问", arguments: [
         (429, #"{"error":{"message":"You exceeded your current quota, please check your plan and billing details.","code":"insufficient_quota"}}"#),
         (403, #"{"error":{"message":"用户额度不足, 剩余额度: ＄0.01","type":"new_api_error","code":"insufficient_user_quota"}}"#),

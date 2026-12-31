@@ -60,10 +60,11 @@ struct FilingRecords {
         }
     }
 
-    /// 到时候了的下一条；排着的时候被用户放进了分类、进了废纸篓的先清掉
-    func next(at time: Date) throws -> Job? {
+    /// 到时候了的下一条；排着的时候被用户放进了分类、进了废纸篓的先清掉。besides 这几条先放一边
+    func next(at time: Date, besides: [Int64] = []) throws -> Job? {
         try database.execute("DELETE FROM filing_queue WHERE item_id NOT IN (SELECT id FROM items WHERE \(askableSQL))")
-        let row = try database.rows("SELECT item_id, attempts FROM filing_queue WHERE due <= ? ORDER BY due, item_id LIMIT 1",
+        let aside = besides.map(String.init).joined(separator: ",")
+        let row = try database.rows("SELECT item_id, attempts FROM filing_queue WHERE due <= ? AND item_id NOT IN (\(aside)) ORDER BY due, item_id LIMIT 1",
                                     [.text(CoreDatabase.timestamp(time))])
         return row.first.flatMap { row in row[0].integer.map { Job(item: $0, attempts: Int(row[1].integer ?? 0)) } }
     }
@@ -76,6 +77,18 @@ struct FilingRecords {
     /// 还没有字可看：留着，内容来了再问
     func park(_ item: Int64) throws {
         try database.execute("UPDATE filing_queue SET due = NULL, attempts = 0, problem = NULL WHERE item_id = ?", [.integer(item)])
+    }
+
+    /// 不是它的事，让到后面：不算没问通
+    func postpone(_ item: Int64, until due: Date) throws {
+        try database.execute("UPDATE filing_queue SET due = ? WHERE item_id = ?", [.text(CoreDatabase.timestamp(due)), .integer(item)])
+    }
+
+    /// 还有几条没归：排着的和一直没问通的；没有字可看、先放着的不算
+    func left() throws -> Int {
+        try Int(database.rows("""
+            SELECT COUNT(*) FROM filing_queue WHERE (due IS NOT NULL OR problem IS NOT NULL) AND item_id IN (SELECT id FROM items WHERE \(askableSQL))
+            """)[0][0].integer ?? 0)
     }
 
     func finish(_ item: Int64) throws {
