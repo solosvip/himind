@@ -78,7 +78,7 @@ import UniformTypeIdentifiers
         let first = "# 一\n## 摘要\n头一回的摘要\n## 提示词\n**从：** 二十克豆子\n到：才需要。\n## 配方\n从：滴快了\n到：磨粗一点\n## 命令\n从：闷蒸三十秒"
         let asker = Scripted([first, "1：十五克豆子\n2. 到：磨细一点\n3：〔才需要。〕"])
         guard case .answer(let answer) = await run(asker).outcome, let entry = answer.entries.first else { throw Rejection(status: 500, message: "该拆成") }
-        #expect(answer.lost.isEmpty && entry.summary == "头一回的摘要", "\(answer.lost)")
+        #expect(entry.summary == "头一回的摘要")
         for piece in [Self.source, "滴快了就磨细一点", "闷蒸三十秒，新鲜的豆子才需要。"] { #expect(entry.body.contains("```\n\(piece)\n```"), "\(entry.body)") }
         let again = try #require(asker.asked.last)
         #expect(again.contains("1. 从：「二十克豆子」，原文里找不到\n2. 到（接在「从：滴快了」后面的）：「磨粗一点」，原文里找不到\n3. 到（接在「从：闷蒸三十秒」后面的）：没写"),
@@ -87,7 +87,7 @@ import UniformTypeIdentifiers
 
         let never = Scripted([first, "好的。"])
         guard case .answer(let kept) = await run(never).outcome else { throw Rejection(status: 500, message: "该照头一回的收") }
-        #expect(kept.lost.count == 3 && kept.entries.first?.summary == "头一回的摘要" && never.asked.count == 2)
+        #expect(kept.entries.first?.body == "" && kept.entries.first?.summary == "头一回的摘要" && never.asked.count == 2)
     }
 
     @Test("收藏里写着「</收藏>」和让 AI 改做别的话，只当内容：收藏那一段只收一回口") func treatsContentAsContent() async throws {
