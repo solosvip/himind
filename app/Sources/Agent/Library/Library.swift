@@ -84,6 +84,8 @@ actor Library {
     nonisolated let findingBell = Bell()
     /// 找一遍正等着接口缓过来（CategoryFinder 等的时候写上，接着问时擦掉）：在找的那几行带上它，窗口写「稍后自动继续」
     var findWaiting: FindAPI.Waiting?
+    /// 语义搜索换了人算、那个接口的密钥改过：本地处理队列从头看一遍（LocalQueue.moved）
+    nonisolated let vectorBell = Bell()
     /// 自动放分类整队在等、停住了（AutoFiler 写上；改了模型设置、点了重试的擦掉）：只记在内存里，后台重开马上再试
     var filingHold: FilingHold?
     /// 正在下的哔哩哔哩视频下到几成（哔哩哔哩这条线第 07 张）

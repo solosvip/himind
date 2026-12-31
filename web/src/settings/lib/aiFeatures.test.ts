@@ -11,11 +11,14 @@ describe('功能分配里列哪几样', () => {
     const model = { name: '编的模型', url: 'https://openrouter.ai/api/v1', model: '', hasKey: true };
     const ai: AIModels = {
       models: [{ ...model, id: 'm1' }, { ...model, id: 'm2', format: 'google' }],
-      uses: {}, toolModels: {}, efforts: {}, local: [], searching: false, looked: [], toAgree: [], toAgreeChecks: [],
+      uses: {}, toolModels: {}, efforts: {}, local: [], searching: false, looked: [], toAgree: [], toAgreeChecks: [], toAgreeVectors: [], letters: null,
     };
     const desc = (key: string, id: string, more: AIModels['uses'] = {}) =>
       chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { ...more, [key]: id } });
     for (const id of ['claude', 'm1']) expect(desc('knowledgeSettle', id)).toBe('将收藏中的说法核对后写进知识树');
+    // 语义搜索：接口的只认字，画面得用本地模型
+    expect(desc('semanticSearch', 'semantic')).toBe('在本机按含义搜索文字、图片和视频画面');
+    expect(desc('semanticSearch', 'm1')).toContain('图片和视频画面需使用本地模型');
     expect(desc('knowledgeSplit', 'm1')).toBe('按拆解方向，从收藏中提取内容');
     expect(desc('quickDecide', 'm1')).toContain('准确度不如专门的决策模型');
     expect(desc('quickDecide', 'm2')).toBe('按内容将收藏放进合适的分类');

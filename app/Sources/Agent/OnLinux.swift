@@ -79,7 +79,7 @@ class Process: Foundation.Process, @unchecked Sendable {
         // 开着的号太多就在这儿停，说清楚为什么：不然是过一阵在系统库里崩一下，看不出是谁没关
         let spare = open("/dev/null", O_RDONLY | O_CLOEXEC)
         close(spare)
-        precondition(spare < 1000, "开着的号太多（新开一个拿到的是 \(spare)），先查谁没关：过了一千三百个，起程序会让整个进程崩掉")
+        precondition(spare < 1000, "开着的号太多（新开一个拿到的是 \(spare)：\(Self.whatIsOpen())），先查谁没关：过了一千三百个，起程序会让整个进程崩掉")
         let after = terminationHandler
         terminationHandler = { done in
             done.waitUntilExit()
@@ -93,6 +93,16 @@ class Process: Foundation.Process, @unchecked Sendable {
             do { return try super.run() } catch where Self.busy(error) { usleep(5000) }
         }
         try super.run()
+    }
+
+    /// 开着的都是什么，各几个。核心库多，是停掉的后台没放掉（多半有个计时攥着它，见 ServerReleaseTests）
+    private static func whatIsOpen() -> String {
+        let here = "/proc/self/fd/"
+        let kinds = ((try? FileManager.default.contentsOfDirectory(atPath: here)) ?? []).compactMap { name -> String? in
+            guard let to = try? FileManager.default.destinationOfSymbolicLink(atPath: here + name) else { return nil }
+            return to.hasPrefix("/") ? (to.contains(CoreDatabase.fileName) ? "核心库" : "文件") : String(to.split(separator: ":")[to.hasPrefix("anon") ? 1 : 0])
+        }
+        return Dictionary(grouping: kinds) { $0 }.sorted { $0.value.count > $1.value.count }.map { "\($0.key) \($0.value.count)" }.joined(separator: "、")
     }
 
     /// 刚写好的脚本马上跑，Linux 偶尔说「正被占着」：写它的那一下别的程序正好在起，换上自己之前也攥着写它的口子。等一下再起就行

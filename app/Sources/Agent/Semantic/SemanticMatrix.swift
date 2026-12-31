@@ -161,3 +161,10 @@ private struct UnsafeMutableSendable: @unchecked Sendable {
     let buffer: UnsafeMutableBufferPointer<Float>
     init(_ buffer: UnsafeMutableBufferPointer<Float>) { self.buffer = buffer }
 }
+
+extension [SemanticMatrix.Match] {
+    /// 接口算的，分数换算到本机模型那把尺子上（VectorScale）；先后不变
+    func scaled(_ scale: VectorScale) -> Self {
+        scale == .same ? self : map { .init(item: $0.item, seq: $0.seq, score: scale($0.score)) }
+    }
+}

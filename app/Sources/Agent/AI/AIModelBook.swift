@@ -12,7 +12,8 @@ import Shared
 // 决策模型（快速决策和技能第 10 张）和接口模型记在同一份名单里，多记一样「照哪家的写法问」（format）；只能分给快速决策，测试时问两道是非题（DecisionClient）。
 // 快速决策会自己把新收藏的文字发出去，所以选给它以前要用户同意发给这一家：没同意过的回 409，同意过的记住、换回来不再问；内容不出这台电脑的不用同意。
 // 每日检查也会自己把内容发出去，一样要同意，另外记（助手第 09 张）。
-// 画图的模型（GitHub这条线第 09 张）也在这份名单里，多记一样 image；试的时候真画一张（AIModelBook+Drawing）。三种模型问法不一样，加好以后不能互相变。
+// 画图的模型（GitHub这条线第 09 张）也在这份名单里，多记一样 image；试的时候真画一张（AIModelBook+Drawing）。
+// 向量模型（待定第 303 张）多记一样 embedding，只给语义搜索用，选它、换成本机那个都在 AIModelBook+Vectors。四种模型问法不一样，加好以后不能互相变。
 // 写错了回 Rejection（400），原话说清哪里不对；钥匙串存不进去回 500，原话里带钥匙串说的。
 actor AIModelBook {
     let library: Library
@@ -59,7 +60,8 @@ actor AIModelBook {
             // 加的第一个图片生成模型：只有「重做封面」用得上它，直接分给它
             let cover = AIModelAPI.Feature.projectCover.rawValue
             if draft.image != nil, stored.uses[cover] == nil, !stored.models.contains(where: { $0.image != nil }) { stored.uses[cover] = id }
-            stored.models.append(Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format, image: draft.image))
+            stored.models.append(Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format, image: draft.image,
+                                        embedding: draft.embedding == true ? true : nil))
         }
         guard let id = stored.models.last?.id else { return try await present(stored) }
         if let key = fields.key ?? copied, !key.isEmpty { try keychain { try secrets.setKey(key, for: id) } }
@@ -71,10 +73,16 @@ actor AIModelBook {
         let fields = try Self.cleaned(draft)
         let stored = try await library.updateAIModels { stored in
             guard let at = stored.models.firstIndex(where: { $0.id == id }) else { throw Self.gone }
-            guard (stored.models[at].format == nil) == (draft.format == nil), (stored.models[at].image == nil) == (draft.image == nil) else {
+            guard (stored.models[at].format == nil) == (draft.format == nil), (stored.models[at].image == nil) == (draft.image == nil),
+                  (stored.models[at].embedding == true) == (draft.embedding == true) else {
                 throw Rejection.badRequest("不同种类的模型不能互相改，请另外添加一个")
             }
-            stored.models[at] = Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format, image: draft.image)
+            let had = stored.models[at]
+            stored.models[at] = Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format, image: draft.image,
+                                       embedding: had.embedding)
+            // 语义搜索用着的那个换了地址、模型名：要重新量、重新同意，网页接着再选一回
+            let seek = AIModelAPI.Feature.semanticSearch.rawValue
+            if stored.uses[seek] == id, (had.url, had.model) != (fields.url, fields.model) { stored.uses[seek] = AIModelAPI.unused }
             // 改成了另一家、还没同意发给它：快速决策先空出来，网页接着问一句再选上
             let decide = AIModelAPI.Feature.quickDecide.rawValue
             if stored.uses[decide] == id, stored.needsAgreement(for: id, in: stored.agreed) { stored.uses[decide] = nil }
@@ -84,6 +92,7 @@ actor AIModelBook {
         if let key = fields.key {
             try keychain { key.isEmpty ? try secrets.removeKey(for: id) : try secrets.setKey(key, for: id) }
         }
+        if draft.embedding == true { library.vectorBell.ring() }  // 改了密钥：停住的马上再试
         await library.filingModelChanged()
         return try await present(stored)
     }
@@ -103,7 +112,9 @@ actor AIModelBook {
         let stored = try await library.updateAIModels { stored in
             guard stored.models.contains(where: { $0.id == id }) else { throw Self.gone }
             stored.models.removeAll { $0.id == id }
+            let seek = AIModelAPI.Feature.semanticSearch.rawValue, sought = stored.uses[seek] == id
             stored.uses = stored.uses.filter { $0.value != id }
+            if sought { stored.uses[seek] = AIModelAPI.unused }
             stored.toolModels = stored.toolModels.filter { stored.uses[$0.key] != nil }
             stored.efforts = stored.efforts.filter { stored.uses[$0.key] != nil }
         }
@@ -114,8 +125,9 @@ actor AIModelBook {
 
     /// 分给本机 AI 工具时 toolModel 一起记（写空是用它自己的默认）。工具里的模型名单里没有的也照记——名单可能不全，
     /// 工具真没有这个模型时问的那一刻它自己会说，那时报「没有所选模型」（别的软件踩过：名单读不全就当成模型没了、替用户换掉）
-    func use(_ use: AIModelAPI.Use) async throws -> AIModelAPI.Models {
-        guard AIModelAPI.Feature(rawValue: use.feature) != nil else { throw Rejection.badRequest("不认识的功能：\(use.feature)") }
+    func use(_ use: AIModelAPI.Use, localVectors: @Sendable () async throws -> Void = { throw noLocalVectors }) async throws -> AIModelAPI.Models {
+        guard let feature = AIModelAPI.Feature(rawValue: use.feature) else { throw Rejection.badRequest("不认识的功能：\(use.feature)") }
+        if feature == .semanticSearch { return try await useVectors(use, local: localVectors) }
         let toolModel = try Self.localModel(use.toolModel ?? "")
         let stored = try await library.updateAIModels { stored in
             guard let model = use.model else {
@@ -128,6 +140,7 @@ actor AIModelBook {
             guard online != nil || other(model) != nil else { throw Self.gone }
             if use.effort != nil, let why = Self.noEffort(online, model) { throw Rejection.badRequest(why) }
             let draws = use.feature == AIModelAPI.Feature.projectCover.rawValue
+            guard online?.embedding != true else { throw Rejection.badRequest("向量模型只能用于语义搜索") }
             guard (online?.image != nil) == draws else { throw Rejection.badRequest(draws ? "重做封面只能使用图片生成模型" : "图片生成模型不能用于这项功能") }
             if use.feature == AIModelAPI.Feature.quickDecide.rawValue {
                 if use.agree, let recipient = stored.recipient(model), !stored.agreed.contains(recipient) { stored.agreed.append(recipient) }
@@ -155,7 +168,7 @@ actor AIModelBook {
 
     /// 哪些不能另选思考深度：决策模型、画图的模型没有这一项；Antigravity 的深浅写在模型名里（gemini-4-neon-high），选模型就是选深浅
     private static func noEffort(_ online: Stored?, _ id: String) -> String? {
-        if let online { return online.format != nil || online.image != nil ? "这个模型不能选择思考深度" : nil }
+        if let online { return online.talks ? nil : "这个模型不能选择思考深度" }
         guard let spec = LocalToolCatalog.all.first(where: { $0.id == id }), spec.route == .acp else { return nil }
         return "\(spec.name) 的思考深度包含在模型名中，请直接选择对应的模型"
     }
@@ -173,6 +186,7 @@ actor AIModelBook {
             case .failure(let problem): return AIModelAPI.Tested(ok: false, seconds: 0, message: problem.message)
             case .success(let read): filled = read
             }
+            if trial.embedding == true { return await tryVectors(filled) }
             if let format = trial.format {
                 return await DecisionClient(client: client.paced(.test)).tryOut(.init(format: format, url: filled.url, model: filled.model, key: filled.key))
             }
@@ -211,8 +225,8 @@ actor AIModelBook {
         let stored = try await library.storedAIModels()
         guard let id = stored.uses[feature.rawValue] else { return nil }
         if let model = stored.models.first(where: { $0.id == id }) {
-            // 决策模型、画图的模型不会回一段话，用不了这个入口
-            guard model.format == nil, model.image == nil else { return nil }
+            // 决策模型、画图的模型、向量模型不会回一段话，用不了这个入口
+            guard model.talks else { return nil }
             return OnlineAsker(client: client, name: model.name, url: model.url, model: model.model, key: try keychain { try secrets.key(for: id) },
                                effort: stored.effort(for: feature))
         }
@@ -234,7 +248,7 @@ actor AIModelBook {
 
     // MARK: - 小零件
 
-    private static let gone = Rejection(status: 404, message: "此模型不存在，可能已被删除")
+    static let gone = Rejection(status: 404, message: "此模型不存在，可能已被删除")
     static let badURL = "接口地址应以 http:// 或 https:// 开头，例如 https://openrouter.ai/api/v1"
     private static let noModel = "请填写模型名，例如 google/gemini-2.5-flash-lite"
     /// 分给了的本机 AI 工具上回没找到时，名单里那一行的说明
@@ -244,23 +258,27 @@ actor AIModelBook {
     /// 和网上模型密钥填错了照样算设了一样）
     func configured() async throws -> Bool {
         let stored = try await library.storedAIModels()
-        return stored.models.contains { $0.format == nil && $0.image == nil } || stored.uses.values.contains { other($0) != nil }
+        return stored.models.contains(where: \.talks) || stored.uses.values.contains { other($0) != nil }
     }
     /// 设置里点「测试」问的那一句
     static let testQuestion = "这是 himind 在试能不能连上，回一个字：好"
 
-    private func present(_ stored: Library.StoredAIModels) async throws -> AIModelAPI.Models {
+    func present(_ stored: Library.StoredAIModels) async throws -> AIModelAPI.Models {
         let models = try stored.models.map { model in
             AIModelAPI.Model(id: model.id, name: model.name, url: model.url, model: model.model,
-                             hasKey: try keychain { try secrets.hasKey(for: model.id) }, format: model.format, image: model.image)
+                             hasKey: try keychain { try secrets.hasKey(for: model.id) }, format: model.format, image: model.image,
+                             embedding: model.embedding)
         }
         let known = Set(stored.models.map(\.id))
-        let uses = stored.uses.filter { known.contains($0.value) || other($0.value) != nil }
+        var uses = stored.uses.filter { known.contains($0.value) || other($0.value) != nil }
+        // 没选过的，本机那个开着就是它
+        let seek = AIModelAPI.Feature.semanticSearch.rawValue
+        if stored.uses[seek] == nil, try await library.storedModel(.semantic).on { uses[seek] = AIModelAPI.localVectors }
         // 选的模型只给分给本机 AI 工具的功能写
         let toolModels = stored.toolModels.filter { feature, _ in uses[feature].map { !known.contains($0) } ?? false }
         let efforts = stored.efforts.filter { uses[$0.key] != nil }.compactMapValues(AIModelAPI.Effort.init(rawValue:))
         var result = AIModelAPI.Models(models: models, uses: uses, toolModels: toolModels, efforts: efforts)
-        guard let localSearch else { return withAgreements(result, stored) }
+        guard let localSearch else { return try await withAgreements(result, stored) }
         (result.local, result.searching, result.looked) = try await localSearch.current()
         // 分给了本机 AI 工具、上回没找到它（卸掉了、挪走了）：分配照样留着，名单里补一行「找不到了」（规格「名单、分配和接口」），
         // 网页照这一行认得这个编号是本机工具。不找的（检查、检查版）不补：没找过不能说找不到
@@ -268,16 +286,18 @@ actor AIModelBook {
             guard let asker = localTools(id, .init()) else { continue }
             result.local.append(.init(id: id, name: asker.name, state: .missing, note: Self.missingNote, version: nil, path: ""))
         }
-        return withAgreements(result, stored)
+        return try await withAgreements(result, stored)
     }
 
     /// 补上选给快速决策以前还要问用户一句的有哪几个（名单里的、找到的本机 AI 工具、ChatGPT 订阅）
-    private func withAgreements(_ models: AIModelAPI.Models, _ stored: Library.StoredAIModels) -> AIModelAPI.Models {
+    private func withAgreements(_ models: AIModelAPI.Models, _ stored: Library.StoredAIModels) async throws -> AIModelAPI.Models {
         var models = models
         let account = accounts(ChatGPTAPI.id, .init()) == nil ? [] : [ChatGPTAPI.id]
-        let asked = models.models.filter { $0.image == nil }.map(\.id) + models.local.map(\.id) + account
+        let asked = models.models.filter { $0.image == nil && $0.embedding != true }.map(\.id) + models.local.map(\.id) + account
         models.toAgree = asked.filter { stored.needsAgreement(for: $0, in: stored.agreed) }
         models.toAgreeChecks = asked.filter { stored.needsAgreement(for: $0, in: stored.agreedChecks) }
+        models.toAgreeVectors = stored.models.filter { $0.embedding == true && stored.needsAgreement(for: $0.id, in: stored.agreedVectors) }.map(\.id)
+        if !models.toAgreeVectors.isEmpty { models.letters = try await library.vectorLetters() }
         return models
     }
 
@@ -318,7 +338,9 @@ actor AIModelBook {
         guard model.count <= AIModelAPI.maxField, !model.contains(where: \.isNewline) else { throw .badRequest("模型名不能包含换行") }
         let typed = trim(draft.name)
         guard typed.count <= AIModelAPI.maxName else { throw .badRequest("名称最多 \(AIModelAPI.maxName) 个字") }
-        guard draft.format == nil || draft.image == nil else { throw .badRequest("format 和 image 只能写一个") }
+        guard [draft.format != nil, draft.image != nil, draft.embedding == true].filter({ $0 }).count < 2 else {
+            throw .badRequest("format、image、embedding 只能写一个")
+        }
         if let price = draft.image?.price, !(0...AIModelAPI.maxPrice).contains(price) {
             throw .badRequest("每张的价格应在 0 到 \(Int(AIModelAPI.maxPrice)) 元之间")
         }

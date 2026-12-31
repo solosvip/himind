@@ -24,7 +24,7 @@ const ai = (over: Partial<AIModels>): AIModels => ({
   local: [],
   searching: false,
   looked: [],
-  toAgree: [], toAgreeChecks: [],
+  toAgree: [], toAgreeChecks: [], toAgreeVectors: [], letters: null,
   ...over,
 });
 
@@ -68,6 +68,17 @@ describe('设置「模型」里的本机 AI 工具', () => {
     // 哪一类一个都没有，就不出那一段的小标题
     expect(featureOptions(ai({}), 'translate', '').filter((one) => 'heading' in one)).toEqual([{ heading: '接口模型' }]);
     expect(featureOptions(ai({ models: [], local: [tool({})] }), 'translate', '').filter((one) => 'heading' in one)).toEqual([{ heading: '本机 AI 工具' }]);
+  });
+
+  it('语义搜索只列本地模型和向量模型：本地的没下载时写上，名字写得出来（防：选了翻译用的模型去算向量；没下载的点了才知道）', () => {
+    const vectors = { id: 'm7', name: '按意思找', url: 'https://openrouter.ai/api/v1', model: 'v', hasKey: true, embedding: true as const };
+    const all = ai({ models: [...ai({}).models, vectors], local: [tool({})] });
+    expect(featureOptions(all, 'semanticSearch', '', null, '未下载')).toEqual([
+      { value: '', label: '不使用' }, { value: 'semantic', label: '本地模型', note: '未下载' }, { heading: '向量模型' }, { value: 'm7', label: '按意思找' },
+    ]);
+    expect(featureOptions(ai({}), 'semanticSearch', '')).toEqual([{ value: '', label: '不使用' }, { value: 'semantic', label: '本地模型' }]);
+    expect(JSON.stringify(featureOptions(all, 'translate', ''))).not.toContain('m7');
+    expect([nameOf(all, 'semantic'), nameOf(all, 'm7')]).toEqual(['本地模型', '按意思找']);
   });
 
   it('登录好的 ChatGPT 排在本机 AI 工具那一段最前面；一个命令行工具都没有也出这一段', () => {

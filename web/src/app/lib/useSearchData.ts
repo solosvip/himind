@@ -12,8 +12,8 @@ import { useSemanticOn } from './useSemanticOn';
 
 export function useSearchData(
   shell: WindowShell, collected: ReadonlySet<string>, categories: Categories, authors: Authors, source: string,
-): { data: PickData; names: PickNames } {
-  const semantic = useSemanticOn(shell);
+): { data: PickData; names: PickNames; local: boolean } {
+  const meaning = useSemanticOn(shell), semantic = meaning !== null;
   const all = source === ALL_SOURCES.id;
   const every = useEveryAuthor(shell, all ? SOURCES.filter((one) => collected.has(one.id) && one.authorTitle !== undefined).map((one) => one.id) : null);
   const data = useMemo(
@@ -36,5 +36,6 @@ export function useSearchData(
     }),
     [categories.byId, authors.byId, all, every],
   );
-  return { data, names };
+  // local：用的是本机那个模型，图片、视频也搜得到
+  return { data, names, local: meaning === 'local' };
 }

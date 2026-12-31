@@ -159,7 +159,8 @@ actor KnowledgeFinder {
         uses += 1
         try await refresh(width)
         forgetLater()
-        return queries.map { matrix.best($0, comments: paragraphs, limit: limit) }
+        let scale = await setup.scales().asked
+        return queries.map { matrix.best($0, comments: paragraphs, limit: limit).scaled(scale) }
     }
 
     /// 两路的名次合起来：每一样是 1/(fusion + 按字第几) 加 2/(fusion + 按意思第几)；名称里整句有的排最前
@@ -196,9 +197,10 @@ actor KnowledgeFinder {
     /// 闲 idle 没人找：放掉那一整块，下回找再读
     private func forgetLater() {
         let started = uses
-        Task { [idle] in
+        // 不攥着自己：后台停了马上放得掉，不用等这个计时到点
+        Task { [weak self, idle] in
             try? await Task.sleep(for: idle)
-            self.forget(since: started)
+            await self?.forget(since: started)
         }
     }
 

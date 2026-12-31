@@ -87,7 +87,7 @@
 #   backfill.sh 接着：设置「收集」里「下载状态」的补下载（几张未下载、立即下载、补不补的弹窗、进度圈、暂停、在等）和关掉时删不删已经下好的（媒体下载第 02 张）
 #   exportPlace.sh 接着：设置「资料库」里的「导出」一组（导出到：下载、每次询问、其他文件夹弹面板选文件夹、选的排最前面写路径、没存上退回）（下载与导出「导出放哪」）
 #   shortcuts.sh 再打开一遍：设置「快捷键」（「?」打开、改键后新键管用旧键不管用、悬停说明跟着写、撞键先问、系统占着的不给用、恢复默认、没存上退回、不管哪一步下面的行都不动）（待定第 40 张）
-#   decisionModels.sh 设置「模型」里的决策模型：选服务商自动填、测试、发给哪一家先要同意、同意过的不再问、只给自动归类用（快速决策和技能第 10 张）
+#   decisionModels.sh 设置「模型」里的决策模型：选服务商自动填、测试、发给哪一家先要同意、同意过的不再问、只给自动归类用（快速决策和技能第 10 张）；vectorModels.sh 向量模型和语义搜索选用哪个（待定第 303 张）
 #   imageModels.sh 设置「模型」里的图片生成模型：官方接口替用户填价格、点一下「试画一张」只画一张、画着画好没画成都在一格里（GitHub这条线第 09 张）
 #   localTools.sh 设置「模型」里的本机 AI 工具：功能分配里选本机工具的哪个模型（各功能各选各的）、测试、找不到了、一个都没找到、重新查找（本机 AI 工具第 10 张）
 #   chatgpt.sh  设置「模型」里用 ChatGPT 订阅（本机 AI 工具一组最前面）：登录交给浏览器、头一回弹说明只弹一回、功能分配选它和它的模型、额度用完只说额度、那一行只有「测试」、登录失效、取消（本机 AI 工具第 11 张）
@@ -327,7 +327,7 @@ chains=("knowledgeSheet"
   "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote" "promptGather" "promptWall"
   "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar" "knowledgeStudy" "assistantReport" "knowledgeOriginal"
   "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows" "knowledgeUnder" "assistantEdits"
-  "assistantKnowledge" "assistantCheck"
+  "assistantKnowledge" "assistantCheck" "vectorModels"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

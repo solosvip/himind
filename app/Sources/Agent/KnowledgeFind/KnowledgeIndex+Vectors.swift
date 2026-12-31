@@ -23,10 +23,12 @@ extension KnowledgeIndex {
         var text: String
     }
 
-    /// 还没算向量的几小段
-    func waiting(_ limit: Int) throws -> [Waiting] {
+    /// 还没算向量的几小段；except 这几样东西的不要
+    func waiting(_ limit: Int, except: [Int64] = []) throws -> [Waiting] {
         try healing([Waiting]()) {
-            try database.rows("SELECT thing, seq, text FROM pieces WHERE vector IS NULL ORDER BY thing, seq LIMIT ?", [.integer(Int64(limit))])
+            try database.rows("""
+                SELECT thing, seq, text FROM pieces WHERE vector IS NULL AND thing NOT IN (SELECT value FROM json_each(?)) ORDER BY thing, seq LIMIT ?
+                """, [.text("\(except)"), .integer(Int64(limit))])
                 .compactMap { row -> Waiting? in
                     guard let thing = row[0].integer, let seq = row[1].integer, let text = row[2].text else { return nil }
                     return Waiting(thing: thing, seq: seq, text: text)
@@ -43,6 +45,11 @@ extension KnowledgeIndex {
             }
         }
         for thing in Set(computed.map(\.piece.thing)) { changed(thing) }
+    }
+
+    /// 要算的字一共多少个
+    func letters() throws -> Int {
+        try healing(0) { Int(try database.rows("SELECT SUM(length(text)) FROM pieces")[0][0].integer ?? 0) }
     }
 
     func anyVector() throws -> Bool {

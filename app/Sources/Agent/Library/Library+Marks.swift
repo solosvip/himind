@@ -10,6 +10,7 @@ extension Library {
         let before = quiet ? [:] : try database.marks.states(change.ids)
         let changed = try database.marks.mark(change)
         changes.record(changed, content: false)
+        if change.withheld == false { vectorsAllowed(changed) }
         let undo = quiet || changed.isEmpty ? nil
             : undoLog.record(.marks(before.filter { changed.contains($0.key) }, read: change.read != nil, starred: change.starred != nil,
                                      withheld: change.withheld != nil))

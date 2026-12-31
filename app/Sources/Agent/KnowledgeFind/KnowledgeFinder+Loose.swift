@@ -22,7 +22,7 @@ extension KnowledgeFinder {
 
     /// 几页各看树上和它最像的那个主题在哪：过半在同一个分支的，放那个分支；不然放最多的那根主干
     private func limb(near pages: [String]) async throws -> Knowledge.Place? {
-        let gists = try await library.knowledgeGists(of: pages, dimensions: setup.dimensions)
+        let gists = try await library.knowledgeGists(of: pages, dimensions: await setup.dimensions())
         guard !gists.isEmpty else { return nil }
         let matches = try await nearest(gists, paragraphs: false, limit: Self.candidates)
         let things = try await library.knowledgeThings(Array(Set(matches.joined().map(\.item))))

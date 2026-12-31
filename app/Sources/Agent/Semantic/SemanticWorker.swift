@@ -7,6 +7,7 @@ import Foundation
 // 向量服务坏了时不会一条接一条地试、把队伍里的全推到夜里。
 // 马上要算的没了，本地处理队列（LocalQueue，搜索第 06 张）说能算时，一条条算不急的：每条之前都问一回（暂停了、到点了算完手上这条就停），
 // 每条之前还是先看有没有马上要算的（新存的插在前面）；算不急的、点了「立即开始」的期间电脑不睡（屏幕可以关），停了放开。
+// 找接口算的（待定第 303 张）一时没问通：整队歇着，急的也等，到点由 LocalQueue 叫醒。
 // 每开始算一条、停下来都告诉 LocalQueue（设置「本地处理」照它写正在处理没有）。
 actor SemanticWorker {
     private let library: Library
@@ -47,7 +48,7 @@ actor SemanticWorker {
         var awake: StayAwake?
         repeat {
             again = false
-            while !Task.isCancelled, await setup.usable() {
+            while !Task.isCancelled, await setup.usable(), await setup.resting() == nil {
                 let urgent: Library.SemanticWork?
                 do {
                     urgent = try await library.nextSemantic()
@@ -56,7 +57,7 @@ actor SemanticWorker {
                     break
                 }
                 if let urgent {
-                    if awake == nil, await queue?.startedNow() == true { awake = Self.stayAwake() }
+                    if awake == nil, await setup.source() == .local, await queue?.startedNow() == true { awake = Self.stayAwake() }
                     await queue?.began(awake: awake != nil)
                     guard await compute(urgent) else { break }
                     continue
@@ -73,8 +74,9 @@ actor SemanticWorker {
                     AgentLog.write("语义搜索：没从不急的队伍里拿到下一条：\(error)")
                     break
                 }
-                if awake == nil { awake = Self.stayAwake() }
-                await queue.began(awake: true)
+                // 找接口算的不拦电脑睡眠：醒了接着
+                if awake == nil, await setup.source() == .local { awake = Self.stayAwake() }
+                await queue.began(awake: awake != nil)
                 let started = ContinuousClock.now
                 guard await compute(later) else {
                     if !Task.isCancelled { await queue.failed() }
@@ -109,6 +111,8 @@ actor SemanticWorker {
             }
             try await library.storeSemantic(work, passages: passages)
             return true
+        } catch where error is AIClient.Failure || error is VectorResting {
+            return false  // 接口没问通，不是这一条的事：留在原处，歇到点再来（VectorRest）
         } catch {
             if Task.isCancelled { return false }
             AgentLog.write("语义搜索：第 \(work.job.item) 条没算成，放到夜里那一遍：\(error)")

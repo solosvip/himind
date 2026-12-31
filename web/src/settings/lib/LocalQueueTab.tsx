@@ -1,20 +1,19 @@
 // 设置的「本地处理」页（第 34 张工单，新原型 设置.js 的 queue、schedule）：本地处理只给语义搜索干活——收藏要建索引。
 // 本地语音识别不在这里排（新原型写它也排在这里）：视频什么时候转照设置「视频转写」那一组，和网上的服务同一个队伍（视频转文字第 03 张）。
+// 语义搜索选了接口的向量模型时（待定第 303 张）：进度照写，名字写在说明里；「处理方式」只管本机模型，不出。
 // 语义搜索没打开时没有活可排：只说去哪打开（「去打开」到本地模型页），下面「什么时候处理」那一组变淡、点不了。
 // 有活时：已处理「18,240 / 52,000 条」、百分之几还剩几条约多久、「立即开始 / 暂停」和一条粗的进度条；都处理完了按钮灰着（怎么写在 queueState.ts）。
 // 什么时候处理：只在夜里（几点到几点）/ 马上 / 电脑空闲时，只在插电时，慢速模式。处理的进度后台不推，这一页开着时隔一会儿再要一次。
 // 后台从搜索第 06 张接上（之前跟着知识库藏着）：还要多久照后台量出来的一条几秒算。
 // 内存统筹（本地模型统一管理第 03 张）：因为内存不够两个本地模型一起跑、排着时，进度下面写在等谁；点「现在开始」时要等的，提示条照实说。
 import { useState } from 'react';
-import type { LocalQueue, QueueChange, QueueMode, WindowShell } from '../../bridge';
+import type { Local, LocalQueue, QueueChange, QueueMode, WindowShell } from '../../bridge';
 import { navGo, SETTINGS } from '../../nav';
 import { Button, Progress, Segmented, showToast, Switch, TextInput } from '../../parts';
 import { memorySize } from '../../shared';
 import { Group, Row } from './Group';
-import { n, percent, progressText, runButton, startedToast } from './queueState';
-import { useRemote, valueOf } from './useRemote';
-
-const POLL = 800;
+import { isStuck, n, percent, progressText, runButton, startedToast } from './queueState';
+import { valueOf, type RemoteHandle } from './useRemote';
 
 const MODES: readonly { value: QueueMode; label: string }[] = [
   { value: 'night', label: '夜间' },
@@ -25,8 +24,8 @@ const MODES: readonly { value: QueueMode; label: string }[] = [
 /** 选的那一种什么时候处理 */
 const MODE_DESC: Record<QueueMode, string> = { night: '在设定的时间段内处理', now: '有需要处理的内容时立即处理', idle: '电脑闲置 10 分钟后处理' };
 
-export function LocalQueueTab({ shell, online }: { shell: WindowShell; online: boolean | null }) {
-  const { remote, set } = useRemote('本地模型和处理', () => shell.settings.local(), { online, every: POLL });
+/** models：本地模型和处理队列，「AI 功能」那一页要一份、几处一起用 */
+export function LocalQueueTab({ shell, models: { remote, set } }: { shell: WindowShell; models: RemoteHandle<Local> }) {
   const local = valueOf(remote);
   const change = async (what: QueueChange) => {
     const result = await shell.settings.queue(what);
@@ -46,11 +45,15 @@ export function LocalQueueTab({ shell, online }: { shell: WindowShell; online: b
   }
   const queue = local.queue;
   const semantic = local.models.find((one) => one.key === 'semantic');
-  const semanticOn = semantic?.state === 'ready' && semantic.on;
+  const { meaning } = local, by = meaning?.online;
   return (
     <>
-      {semanticOn ? (
-        <Group title="处理进度" note="从新到旧为收藏建立语义搜索所需的索引，可随时暂停并从暂停处继续。" data-group="处理进度">
+      {meaning ? (
+        <Group
+          title="处理进度"
+          note={`${by ? `使用「${by}」，` : ''}从新到旧为收藏建立语义搜索所需的索引，可随时暂停并从暂停处继续。`}
+          data-group="处理进度"
+        >
           <Progressing queue={queue} onRun={(running) => void change({ running })} />
         </Group>
       ) : (
@@ -62,7 +65,7 @@ export function LocalQueueTab({ shell, online }: { shell: WindowShell; online: b
           </Row>
         </Group>
       )}
-      <Schedule queue={queue} off={!semanticOn} memory={semantic?.memory ?? null} onChange={(what) => void change(what)} />
+      {by === undefined && <Schedule queue={queue} off={!meaning} memory={semantic?.memory ?? null} onChange={(what) => void change(what)} />}
     </>
   );
 }
@@ -75,7 +78,7 @@ function Progressing({ queue, onRun }: { queue: LocalQueue; onRun(running: boole
         <div className="set-text">
           <div className="set-label">已处理</div>
           <div className="q-num">{`${n(queue.done)} / ${n(queue.total)} 条`}</div>
-          <div className="set-desc" data-waiting={queue.waitingFor ? '' : undefined}>
+          <div className="set-desc" data-waiting={queue.waitingFor ? '' : undefined} data-tone={isStuck(queue) ? 'error' : undefined}>
             {progressText(queue)}
           </div>
         </div>

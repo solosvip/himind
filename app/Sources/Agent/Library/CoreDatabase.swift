@@ -181,8 +181,9 @@ final class CoreDatabase {
     }
 
     /// 语义搜索要算的（本地处理队列补队伍，搜索第 06 张）：编号 after 之后有内容（不是只存了链接）、不在废纸篓里的 limit 条，编号和保存时间
-    func semanticCandidates(after: Int64, limit: Int) throws -> [(id: Int64, saved: String)] {
-        try database.rows("SELECT id, saved_at FROM items WHERE id > ? AND needs_completion = 0 AND trashed_at IS NULL ORDER BY id LIMIT ?",
+    func semanticCandidates(after: Int64, limit: Int, open: Bool = false) throws -> [(id: Int64, saved: String)] {
+        let secret = open ? "AND withheld = 0" : ""
+        return try database.rows("SELECT id, saved_at FROM items WHERE id > ? AND needs_completion = 0 AND trashed_at IS NULL \(secret) ORDER BY id LIMIT ?",
                           [.integer(after), .integer(Int64(limit))]).compactMap { row in
             guard let id = row[0].integer, let saved = row[1].text else { return nil }
             return (id, saved)
@@ -195,8 +196,9 @@ final class CoreDatabase {
     }
 
     /// 语义搜索要算的一共几条
-    func semanticCandidateCount() throws -> Int {
-        Int(try database.rows("SELECT COUNT(*) FROM items WHERE needs_completion = 0 AND trashed_at IS NULL")[0][0].integer ?? 0)
+    func semanticCandidateCount(open: Bool = false) throws -> Int {
+        let secret = open ? "AND withheld = 0" : ""
+        return Int(try database.rows("SELECT COUNT(*) FROM items WHERE needs_completion = 0 AND trashed_at IS NULL \(secret)")[0][0].integer ?? 0)
     }
 
     /// 打开详情要的这条收藏的几样（Library+Detail）；没有这一条是 nil

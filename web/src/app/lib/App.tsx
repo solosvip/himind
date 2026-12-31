@@ -277,7 +277,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const searchData = useSearchData(shell, collected, categories, authors, sourceId);
   const { listKey, showMenu, rowActions, pickedRun, chosen } = itemActions({
     ...{ shell, items, listed, detail: itemNav.detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, openTab },
-    semantic: searchData.data.semantic,
+    semantic: searchData.local,
     photo: photoWall ? { open: opened !== null, scroll: (dir) => photo.current?.scroll(dir) } : null,
     onStep: () => setInDetail(false),
   });
@@ -418,7 +418,7 @@ export function App({ shell }: { shell: WindowShell }) {
             listed, picked, pickedRun, directory, filtering: !trash && collected.size > 0, source, unread: unreadHere,
             kb: kbHere && { shell, path: nav.page.path }, prompts: promptsHere && shell, paper: paper && { shell, paper },
             filter, onFilter: chooseFilter, searching: search !== null, home, findKey: key('find'), onFind: find,
-            meaning: search !== null && searchData.data.semantic && { shell, page: nav.page, openTab },
+            meaning: search !== null && searchData.data.semantic && { shell, page: nav.page, openTab, local: searchData.local },
           })}
           left={<ListLeft nav={nav} settings={settings !== null} titleOf={titleOf} onSidebar={toggleSidebar} />}
         >

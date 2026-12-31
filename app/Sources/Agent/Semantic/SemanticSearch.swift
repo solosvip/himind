@@ -20,6 +20,7 @@ import Shared
 // 没开语义搜索、一段都还没算好：只排关键词搜到的（照从新到旧），不起向量服务；向量服务这一回算不成（出错、起不来）也一样，只记日志。
 // 向量服务还没起来、网页没说等（wait）：先叫它起来，回「正在准备」，网页再问一回时等它起好（EmbeddingService 只起一个）。其他 AI 来搜的先给按字找到的。
 // 先要照新的版本单补装库（本地模型统一管理第 02 张）：「正在准备」带 updating；带 wait 的最多等 hold，没补完照旧这么回，网页接着问。
+// 向量是接口算的（待定第 303 张）：不用等它起来，也只有字能比；分数换算到本机那把尺子上再看够不够像。
 // 要用向量模型先腾地方（本地模型统一管理第 04 张）：内存不够时后台在做的转文字马上停下让路，回话带 paused（网页弹提示条）；
 // 算查询的那几句是 urgent：算完内存统筹再留一分钟，这一分钟里又搜了照常搜，让路的接着等。
 actor SemanticSearch {
@@ -115,7 +116,8 @@ actor SemanticSearch {
         let paused = meaning ? await setup.makeRoom() : []
         var keyword = plain
         keyword.search?.words = words
-        let kinds = Kind.of(what)
+        let sees = await setup.seesPictures()
+        let kinds = Kind.of(what).filter { sees || $0.media == nil }
         let withText = kinds.contains { $0.media == nil }
         let exact = withText ? try await library.page(keyword, at: .newest, limit: Self.keywordHits)?.items ?? [] : []
         // 打的是一句话：拆开了再按字找一遍（AskedWords）
@@ -181,16 +183,18 @@ actor SemanticSearch {
     /// 每一种段里意思上最像的几条。算不成（向量服务出错、起不来，读语义索引出错）只记日志、回空的：关键词搜到的照样排（规格：两样都管用）。
     /// urgent 是有人在搜（见 SemanticSetup.vectors）
     private func closest(_ q: String, kinds: [Kind], scope: ItemPages.Scope, comments: Bool, urgent: Bool = true) async -> [Ranked] {
+        // 只搜图片、视频，用的又是接口的向量模型：没有能比的
+        guard !kinds.isEmpty else { return [] }
         do {
             var queries: [[Float]] = []
             for kind in kinds { queries.append(try await setup.vectors([q], instruction: kind.instruction, urgent: urgent)[0]) }
             // 先记上这一回在用：之前排的「闲着放掉」这时到点也不放（不然跟上一半那一整块没了）
             uses += 1
             try await refresh(dimensions: queries[0].count)
-            let allowed = try await library.ids(in: scope)
+            let allowed = try await library.ids(in: scope), scale = await setup.scales().asked
             forgetLater()
             return zip(kinds, queries).map { kind, query in
-                let matches = matrix.best(query, comments: comments, media: kind.media, among: allowed, limit: Self.candidates)
+                let matches = matrix.best(query, comments: comments, media: kind.media, among: allowed, limit: Self.candidates).scaled(scale)
                 guard kind.media == nil else { return Ranked(kind: kind, matches: matches) }
                 let likeness = Likeness(matches.first?.score, enough: Likeness.enoughOfItem)
                 guard likeness == .none else { return Ranked(kind: kind, matches: matches, likeness: likeness) }
@@ -308,9 +312,10 @@ actor SemanticSearch {
     /// 闲 idle 没人搜：放掉那一整块（几万段几百 MB），下回搜再读。之后又搜过（uses 变了）的不放
     private func forgetLater() {
         let started = uses
-        Task { [idle] in
+        // 不攥着自己：后台停了马上放得掉，不用等这个计时到点
+        Task { [weak self, idle] in
             try? await Task.sleep(for: idle)
-            self.forget(since: started)
+            await self?.forget(since: started)
         }
     }
 

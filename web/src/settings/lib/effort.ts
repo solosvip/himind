@@ -1,7 +1,7 @@
 // 功能分配里的「思考深度」（本机 AI 工具第 12 张，2026-12-25 用户要的）：选了渠道和模型以后，再选答以前想多深；没选用默认。
 // 各家认的档不一样：Claude Code 五档都收（模型不支持的它自己降一档，https://code.claude.com/docs/en/model-config）；ChatGPT、接口模型看具体哪个模型，
 // 不一定收的那几档右边写「部分模型不支持」，真不收时后台照实报错；Antigravity 把深浅写在模型名里（gemini-4-neon-high），这里拆成模型和深浅两个框，
-// 存的还是它原来的编号。决策模型、图片生成模型没有这一项，不出框。
+// 存的还是它原来的编号。决策模型、图片生成模型、向量模型没有这一项，不出框。
 import { CHATGPT_ID, type AIEffort, type AIFeature, type AILocalTool, type AIModelChoice, type AIModels } from '../../bridge';
 import type { SelectOption } from '../../parts';
 import { toolFor } from './localTools';
@@ -81,7 +81,7 @@ export function effortPick(ai: AIModels, feature: AIFeature): EffortPick | null 
     choose: (value) => ({ toolModel, effort: LEVELS.find((one) => one === value) }),
   });
   const online = ai.models.find((one) => one.id === id);
-  if (online) return online.format || online.image ? null : own(levels(LEVELS, COMMON));
+  if (online) return online.format || online.image || online.embedding ? null : own(levels(LEVELS, COMMON));
   if (id === CHATGPT_ID) return own(levels(LEVELS.slice(1), COMMON));
   const tool = toolFor(ai, id);
   if (!tool) return null;

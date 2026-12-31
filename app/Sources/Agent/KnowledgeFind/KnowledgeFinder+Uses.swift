@@ -11,7 +11,7 @@ extension KnowledgeFinder {
 
     /// 一个主题的一页，连它的「相关资源」。没开语义搜索、还没算好的，只列有话长在这一页的
     nonisolated func topic(_ id: String) async throws -> Knowledge.Topic {
-        try await library.knowledgePage(id, dimensions: setup.usable() ? setup.dimensions : nil)
+        try await library.knowledgePage(id, dimensions: setup.usable() ? await setup.dimensions() : nil, scale: setup.scales().alike)
     }
 
     /// 够得上的几个：有话长在这一页的在前，照页上的先后；别的从最像往下

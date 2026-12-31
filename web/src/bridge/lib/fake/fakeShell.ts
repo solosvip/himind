@@ -105,7 +105,8 @@ export function fakeTransport(): Transport {
   let waiting: WireItem[] = [];
   // 「视频转写」选了本机模型时，设好没有看本地语音识别下好、开着没有（models 在下面才有，问的时候才读）
   const settings = fakeSettings(() => models.controls.models.asr);
-  const ai = fakeAI((feature) => deliver(feature === 'dailyCheck' ? { type: 'assistant' } : { type: 'prompts', ids: [] }));
+  const ai = fakeAI((feature) => deliver(feature === 'dailyCheck' ? { type: 'assistant' } : { type: 'prompts', ids: [] }),
+    () => models.controls.models.semantic);
   const phone = fakePhone(), telegram = fakeTelegram(), stars = fakeStars(), higithub = fakeHiGitHub(), intros = fakeIntroWriting(() => controls, deliver);
   // 整理备份那边动了：详情里「从备份恢复」跟着换（detailBackups 在下面才有，动的时候才读）
   const backup = fakeBackup({ touched: (folders) => detailBackups.touched(folders) });
@@ -119,11 +120,10 @@ export function fakeTransport(): Transport {
     const data = window.HMC as Partial<Record<'authors' | 'wechatAccounts' | 'redditUsers' | 'xhsAuthors' | 'insAuthors', Record<string, PrototypeProfile>>> | undefined;
     return { ...data?.wechatAccounts, ...data?.redditUsers, ...data?.xhsAuthors, ...data?.insAuthors, ...data?.authors };
   });
-  const notes = fakeNotes(), shelf = fakeCategoryShelf(), prompts = fakePrompts(() => controls, deliver, (custom) => undos.recordCustom(custom));
-  const media = fakeMedia();
+  const notes = fakeNotes(), shelf = fakeCategoryShelf(), prompts = fakePrompts(() => controls, deliver, (it) => undos.recordCustom(it)), media = fakeMedia();
   // 统计页「AI 处理」：检查摆的数，语义搜索照假的本地模型下好、开着没有（controls 下面才有，要统计时才读）
-  const semanticOn = () => models.controls.models.semantic.state === 'ready' && models.controls.models.semantic.on;
-  const statsMade = () => ({ ai: { counts: controls.statsAI, semanticOn: semanticOn() }, knowledge: controls.statsKnowledge, service: controls.statsService });
+  const statsMade = () => ({ ai: { counts: controls.statsAI, semanticOn: ai.vectors.meaning() !== null },
+    knowledge: controls.statsKnowledge, service: controls.statsService });
   const changed = (ids: number[]) => controls.online && deliver({ type: 'changed', ids });
   const transcribe = () => settings.controls.transcribe;
   const videos = fakeVideo(custom, changed, { online: () => controls.online, missing: () => transcribeMissing(transcribe(), models.controls.models.asr), tidy: () => transcribe().tidy,
@@ -151,7 +151,7 @@ export function fakeTransport(): Transport {
     (id, file) => wechatVideos.controls.file === file && wechatVideos.controls.asked.some((one) => one.id === id),
   );
   const filing = fakeFiling({ items: () => controls.items, changed, recordUndo: (custom) => undos.recordCustom(custom) });
-  const models = fakeLocal(), comments = fakeComments(), translating = fakeAutoTranslate(() => ai.translator());
+  const models = fakeLocal(ai.vectors), comments = fakeComments(), translating = fakeAutoTranslate(() => ai.translator());
   const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator(), changed });
   const { assistant, reports, edits } = fakeAssistant({ items: () => controls.items, categories: () => controls.categories, prompted: () => prompts.controls,
     kb: kbChanged, uses: () => ai.controls.uses, daily: () => settings.controls.automatic.check, moved: () => deliver({ type: 'assistant' }),

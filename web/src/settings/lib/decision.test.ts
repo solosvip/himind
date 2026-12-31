@@ -1,7 +1,7 @@
 // 决策模型的添加窗口和同意那一句（快速决策和技能第 10 张）
 import { describe, expect, it } from 'vitest';
 import type { AIModels } from '../../bridge';
-import { agreement, checkAgreement, fillFor, formatOf, reasonAgreement, SERVICE_OPTIONS, serviceOf, urlHint } from './decision';
+import { agreement, checkAgreement, fillFor, formatOf, reasonAgreement, SERVICE_OPTIONS, serviceOf, urlHint, vectorAgreement } from './decision';
 import { featureOptions } from './localTools';
 
 const ai: AIModels = {
@@ -15,7 +15,7 @@ const ai: AIModels = {
   local: [{ id: 'claude', name: 'Claude Code', state: 'ready', note: '', version: null, path: '/x', models: [] }],
   searching: false,
   looked: [],
-  toAgree: ['m1', 'm2', 'claude', 'chatgpt'], toAgreeChecks: [],
+  toAgree: ['m1', 'm2', 'claude', 'chatgpt'], toAgreeChecks: [], toAgreeVectors: [], letters: null,
 };
 const values = SERVICE_OPTIONS.flatMap((one) => ('value' in one ? [one.value] : []));
 
@@ -63,6 +63,18 @@ describe('决策模型', () => {
     expect(said.detail).toContain('没有新增时不发送');
   });
 
+  it('语义搜索又是一份：以前的全部收藏也发过去，写明多少字、大概多少钱；没数出来的不写数（防：照只发新存的那句同意的，把几百条都送了出去）', () => {
+    const said = vectorAgreement({ ...ai, letters: 862_000 }, 'm1');
+    expect(said.title).toBe('允许将全部收藏发送给「OpenRouter」？');
+    expect(said.facts!.map(([name, value]) => `${name}｜${value}`)).toEqual([
+      '发送｜全部收藏和知识库的文字（约 86 万字）', '一同发送｜以后新存的内容、搜索时输入的文字', '不发送｜图片、视频，和设为不给其他 AI 看的内容',
+    ]);
+    expect(said.detail).toContain('接口费用约 1 元，按每百万字 1 元估算');
+    expect(vectorAgreement({ ...ai, letters: 8_200 }, 'm1').facts![0]![1]).toBe('全部收藏和知识库的文字（约 9000 字）');
+    expect(vectorAgreement({ ...ai, letters: 8_200 }, 'm1').detail).toContain('不到 1 元');
+    expect(vectorAgreement(ai, 'm1').facts![0]![1]).toBe('全部收藏和知识库的文字');
+  });
+
   it('那句里写着也会识别提示词（防：拿去多做一件事，同意时没说）', () => {
     expect(agreement(ai, 'm1').detail).toContain('存入新收藏后自动归类、填写收藏原因、识别提示词；');
   });
@@ -74,9 +86,9 @@ describe('决策模型', () => {
     expect(featureOptions(ai, 'translate', '')).not.toContainEqual({ value: 'm2', label: '百炼' });
   });
 
-  it('图片生成模型不在这两个下拉框里（防：选它翻译，一句话也翻不出来）', () => {
+  it('图片生成模型、向量模型不在这两个下拉框里（防：选它翻译，一句话也翻不出来）', () => {
     const drawer = { id: 'm9', name: '画封面', url: 'https://api.openai.com/v1', model: 'gpt-image-2', hasKey: true, image: {} };
-    const more = { ...ai, models: [...ai.models, drawer] };
+    const more = { ...ai, models: [...ai.models, drawer, { ...drawer, id: 'm8', image: undefined, embedding: true as const }] };
     for (const feature of ['translate', 'quickDecide'] as const) expect(featureOptions(more, feature, '')).toEqual(featureOptions(ai, feature, ''));
   });
 });

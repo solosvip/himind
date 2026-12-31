@@ -44,8 +44,8 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     name: 'AI 功能',
     was: ['本地处理'],
     icon: 'spark',
-    summary: '选择翻译、校对、自动归类和知识库使用的模型，设置收藏原因、视频转文字和本地处理的时间。',
-    keywords: 'ai 翻译 自动翻译 外文 转写 转文字 校对 整理 视频 语音识别 视频下载工具 youtube 自动归类 图片 画面 快速决策 拆解 沉淀 知识树 github 项目 中文介绍 重做封面 画图 封面提示词 整理提示词 思考深度 每日检查 自动检查 开关 '
+    summary: '选择语义搜索、翻译、校对、自动归类和知识库使用的模型，设置收藏原因、视频转文字和本地处理的时间。',
+    keywords: 'ai 语义搜索 按含义搜索 翻译 自动翻译 外文 转写 转文字 校对 整理 视频 语音识别 视频下载工具 youtube 自动归类 图片 画面 快速决策 拆解 沉淀 知识树 github 项目 中文介绍 重做封面 画图 封面提示词 整理提示词 思考深度 每日检查 自动检查 开关 '
       + '分配 收藏原因 为什么收 本地处理 队列 夜里 插电 慢速 内存 睡眠 风扇 立即开始',
     group: '沉淀',
   },
@@ -67,9 +67,9 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     name: '模型',
     was: ['AI 模型', '本地模型'],
     icon: 'chip',
-    summary: '管理接口模型、图片生成模型、本机 AI 工具和本地模型。密钥储存在本机钥匙串中。',
+    summary: '管理接口模型、图片生成模型、向量模型、本机 AI 工具和本地模型。密钥储存在本机钥匙串中。',
     keywords: 'ai 模型 大模型 接口 地址 密钥 key api openrouter openai chatgpt anthropic claude gemini deepseek 本机 测试 图片生成 画图 生图 '
-      + '本地模型 语义搜索 向量 语音识别 下载 qwen 删除 释放空间',
+      + '本地模型 语义搜索 向量 embedding 语音识别 下载 qwen 删除 释放空间',
     group: '沉淀',
   },
   {

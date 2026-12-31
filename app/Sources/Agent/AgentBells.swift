@@ -4,9 +4,10 @@ import Foundation
 struct AgentBells {
     let transcriber: Transcriber
     let semanticWorker: SemanticWorker
+    let localQueue: LocalQueue
     let photoFiler: PhotoFiler
-    let knowledgeFinder: KnowledgeFinder
     let filer: AutoFiler
+    let knowledgeFinder: KnowledgeFinder
     let categoryFinder: CategoryFinder
     let introWriter: IntroWriter
     let shotFinder: ShotFinder
@@ -26,6 +27,7 @@ struct AgentBells {
                 await photoFiler?.wake()
             }
         }
+        library.vectorBell.listen { [weak localQueue] in Task { await localQueue?.moved() } }
         library.photoBell.listen { [weak photoFiler] in Task { await photoFiler?.wake() } }
         library.knowledgeBell.listen { [weak knowledgeFinder] in Task { await knowledgeFinder?.wake() } }
         library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }

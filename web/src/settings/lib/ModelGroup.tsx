@@ -1,4 +1,5 @@
-// 设置「模型」里一组自己填地址和密钥的模型：接口模型（第 1 段第 22 张）、决策模型（快速决策和技能第 10 张）、图片生成模型（GitHub这条线第 09 张）各一组，样子和做法一样。
+// 设置「模型」里一组自己填地址和密钥的模型：接口模型（第 1 段第 22 张）、决策模型（快速决策和技能第 10 张）、图片生成模型（GitHub这条线第 09 张）、
+// 向量模型（待定第 303 张）各一组，样子和做法一样。
 // 一个一行，只写好认的——名字、「OpenRouter · 用于翻译」；悬停这一行出「测试」，点了原地转圈，通了写多快，不通在这一行下面说原因；
 // 图片生成模型试一下要花一张图的钱，这一行不放「测试」，多写一张多少钱，要试在编辑窗口里画。
 // 「管理」里编辑、创建副本、删除（由外面做）。最后一行是添加。模型代号、接口地址、密钥收在编辑窗口里。
@@ -59,7 +60,7 @@ function ModelRow({ model, uses, shell, disabled, onMore }: {
   disabled: boolean;
   onMore(at: HTMLElement): void;
 }) {
-  const check = useModelTest(shell, { url: model.url, model: model.model, id: model.id, format: model.format });
+  const check = useModelTest(shell, { url: model.url, model: model.model, id: model.id, format: model.format, embedding: model.embedding });
   const price = model.image?.price === undefined ? [] : [`每张约 ${model.image.price} 元`];
   return (
     <div className="set-row" data-two="" data-model={model.id} data-tested={check.tested}>

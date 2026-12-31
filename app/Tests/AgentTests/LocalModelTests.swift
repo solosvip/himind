@@ -246,9 +246,12 @@ import Testing
         #expect(states.map(\.state) == [.none, .downloading, .paused, .failed, .ready, .downloading] && states.last?.updating == true, "最后一种是正在更新库")
         // 防：后台改了字段名、没有的写不写，网页读不出下到哪了
         #expect(try JSONSerialization.jsonObject(with: WindowAPI.encoder.encode(states)) as? NSArray == written as NSArray)
-        let all = try #require(samples["localModels"])
-        let decoded = try WindowAPI.decoder.decode(LocalModelAPI.State.self, from: JSONSerialization.data(withJSONObject: all))
-        #expect(try JSONSerialization.jsonObject(with: WindowAPI.encoder.encode(decoded)) as? NSDictionary == all as? NSDictionary)
+        // 后一份是语义搜索用着接口的向量模型（待定第 303 张）：排着的写停在哪、几点再试
+        for name in ["localModels", "onlineVectors"] {
+            let all = try #require(samples[name])
+            let decoded = try WindowAPI.decoder.decode(LocalModelAPI.State.self, from: JSONSerialization.data(withJSONObject: all))
+            #expect(try JSONSerialization.jsonObject(with: WindowAPI.encoder.encode(decoded)) as? NSDictionary == all as? NSDictionary, "\(name)")
+        }
 
         let agent = try await TestAgent.start()
         defer { agent.stop() }

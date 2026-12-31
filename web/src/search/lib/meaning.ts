@@ -24,6 +24,9 @@ export interface MediaHint {
   tab: 'AI 功能' | '收集';
 }
 
+/** 用着接口的向量模型：只搜得了字 */
+export const WORDS_ONLY: MediaHint = { text: '使用本地模型时，可搜索图片和视频画面', action: '更换模型', tab: 'AI 功能' };
+
 /** 要数的两种：后面数的是哪个、还排着的是哪个、没下载时搜不到的是什么 */
 const KINDS = [
   { name: '图片', count: 'images', waiting: 'waitingImages', inside: '图片中的内容' },

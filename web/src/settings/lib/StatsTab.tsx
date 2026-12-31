@@ -116,7 +116,7 @@ function Processing({ stats }: { stats: LibraryStats | null }) {
       <Row label="翻译" data-row="翻译">
         <span className="set-val">{count(ai?.translated, '条')}</span>
       </Row>
-      <Row label="语义搜索索引" desc={semantic ? indexNote(semantic) : ai ? '在「模型」中打开语义搜索后开始建立' : null} data-row="语义搜索索引">
+      <Row label="语义搜索索引" desc={semantic ? indexNote(semantic) : ai ? '在「AI 功能」中为语义搜索选择模型后开始建立' : null} data-row="语义搜索索引">
         <span className="set-val">{semantic ? count(semantic.indexed, '条') : ai ? '未打开' : NONE}</span>
       </Row>
     </Group>
