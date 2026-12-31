@@ -95,6 +95,7 @@ extension AgyAcp {
         if ["dial tcp", "no such host", "network is unreachable", "connection refused"].contains(where: lower.contains) {
             return LocalExchangeWords.offline(name)
         }
+        if ["unavailable", "overloaded", "high demand"].contains(where: lower.contains) { return LocalExchangeWords.trouble(name) }
         return nil
     }
 }

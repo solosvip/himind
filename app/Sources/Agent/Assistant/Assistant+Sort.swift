@@ -109,22 +109,18 @@ extension Assistant {
         return failure
     }
 
-    /// 问一趟，记一笔。暂时不通的等一会儿再来，最多三回
+    /// 问一趟，记一笔
     private func ask(_ messages: [AIClient.Message], _ did: AssistantHands.Did, for line: AssistantRecords.Line,
                      _ asker: any AIAsker) async -> Result<String, AIClient.Failure> {
-        for turn in 1... {
-            let began = ContinuousClock.now, result = await asker.askLong(messages)
-            var round = AssistantRecords.Round(line: line.id, model: asker.name, sent: messages.reduce(0) { $0 + $1.content.count }, got: 0,
-                                               milliseconds: Int((ContinuousClock.now - began) / .milliseconds(1)), did: [did])
-            switch result {
-            case .success(let reply): (round.got, round.cost) = (reply.text.count, reply.cost)
-            case .failure(let failure): round.problem = failure.message
-            }
-            do { try await library.noteAssistant(round, in: line.talk) } catch { AgentLog.write("助手：归类这一问没记上：\(error)") }
-            guard case .failure(let failure) = result, failure.temporary != nil, turn < 3, !Task.isCancelled else { return result.map(\.text) }
-            try? await Task.sleep(for: limits.pause * turn)
+        let began = ContinuousClock.now, result = await asker.askLong(messages)
+        var round = AssistantRecords.Round(line: line.id, model: asker.name, sent: messages.reduce(0) { $0 + $1.content.count }, got: 0,
+                                           milliseconds: Int((ContinuousClock.now - began) / .milliseconds(1)), did: [did])
+        switch result {
+        case .success(let reply): (round.got, round.cost) = (reply.text.count, reply.cost)
+        case .failure(let failure): round.problem = failure.message
         }
-        return .failure(LocalTalk.cancelled)
+        do { try await library.noteAssistant(round, in: line.talk) } catch { AgentLog.write("助手：归类这一问没记上：\(error)") }
+        return result.map(\.text)
     }
 
     /// 聊天里答的那句：数都是 himind 数的

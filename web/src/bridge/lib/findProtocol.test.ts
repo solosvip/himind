@@ -8,7 +8,7 @@ describe('新建分类以后找一遍（FindAPI，快速决策和技能第 15 �
     const finds = parseFinds(samples.finds);
     expect(finds?.map((one) => one.state)).toEqual(['offered', 'finding', 'stopped', 'done']);
     expect(finds?.[1]).toMatchObject({ category: 4, asked: 40, total: 134, found: [], problem: '' });
-    expect(finds?.[2]?.problem).toBe('所选模型的密钥不对或没有权限，请到设置的「模型」里检查');
+    expect(finds?.[2]?.problem).toBe('所选模型的密钥不对，请到设置的「模型」里检查');
     expect(finds?.[1]?.waiting).toEqual({ until: new Date('2026-12-15T08:00:00Z'), why: 'busy' });
     expect(finds?.[0]?.waiting).toBeNull();
     expect(finds?.[3]?.found.map((one) => one.id)).toEqual([7]);

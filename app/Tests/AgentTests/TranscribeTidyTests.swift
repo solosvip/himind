@@ -215,7 +215,7 @@ import Testing
         let ai = try FakeAIServer.start()
         defer { ai.stop() }
         let tidier = TranscriptTidier()
-        let asker = OnlineAsker(client: AIClient(network: .ephemeral), name: "假模型", url: ai.base, model: FakeAIServer.model, key: FakeAIServer.key)
+        let asker = OnlineAsker(client: AIClient(network: .ephemeral, pace: .once), name: "假模型", url: ai.base, model: FakeAIServer.model, key: FakeAIServer.key)
         let post = TranscriptTidier.Post(author: "甲（@a）", text: "", title: nil)
         // 分两回问：第一回整段 batchChars 个字，第二回 100 个字
         let segments = [String(repeating: "字", count: TranscriptTidier.batchChars), String(repeating: "话", count: 100)]

@@ -111,7 +111,7 @@ import Testing
         let done = try #require(try await row(desk, camping))
         #expect(done["state"].string == "done" && done["found"].array?.compactMap { $0["id"].int } == [tent])
         let said = await waits.seconds
-        #expect(desk.fake.refused == 2 && said == [8, 8], "接口说 7 秒，多等一秒；不停下")
+        #expect(desk.fake.refused == 2 && said == [8, 61], "接口说 7 秒，多等一秒；等了又说 7 秒，就等久一点；不停下")
 
         // 没说等多久：30 秒、1 分、2 分……
         desk.fake.busyWait = nil
@@ -172,7 +172,7 @@ import Testing
     }
 
     @Test("哪些算暂时不通、给用户的那句不带原话") func failures() {
-        #expect(AIClient.brief(status: 401) == "所选模型的密钥不对或没有权限，请到设置的「模型」里检查")
+        #expect(AIClient.brief(status: 401) == "所选模型的密钥不对，请到设置的「模型」里检查")
         #expect(AIClient.brief(status: 503) == "所选模型的服务暂时出错")
         #expect(AIClient.offline.contains(.notConnectedToInternet) && !AIClient.offline.contains(.cannotFindHost), "找不到地址多半是写错了，不算暂时的")
         let said = AIClient.Failure(message: "请求过于频繁或额度已用完（429）。接口返回：Rate limit", brief: "所选模型的额度用完了", temporary: .busy, wait: 7)

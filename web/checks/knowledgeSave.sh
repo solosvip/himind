@@ -111,7 +111,7 @@ expect "方向没要到：小窗写为什么、有「重试」，「开始」是
 ab eval "window.__fakeShell.setOnline(true); $S.\$('.sheet .save-why button').click()" >/dev/null
 expect "点「重试」：方向列出来了，能开始" "$K.checks().length === 5 && !$K.start().disabled"
 
-for why in '所选模型的密钥不对或没有权限，请到设置的「模型」里检查|模型' '所选模型的账户余额不足|AI 功能' '读不出所选模型的密钥|AI 功能'; do
+for why in '所选模型的密钥不对，请到设置的「模型」里检查|模型' '所选模型的账户余额不足|AI 功能' '读不出所选模型的密钥|AI 功能'; do
   open_save
   ab eval "$K.fake().cannot = '${why%|*}'; $S.hit('KeyL', 'l')" >/dev/null
   ab wait --fn "!!document.querySelector('.sheet .save-why button')" >/dev/null 2>&1 || true
@@ -466,7 +466,7 @@ ab eval "$S.\$('.sb-task').click()" >/dev/null
 expect "菜单里写着为什么，能去「AI 功能设置」" "$K.menu().includes('AI 功能设置') && document.querySelector('.menu').textContent.includes('余额不足')"
 ab eval "$K.esc()" >/dev/null
 
-ab eval "const key = '所选模型的密钥不对或没有权限，请到设置的「模型」里检查'; \
+ab eval "const key = '所选模型的密钥不对，请到设置的「模型」里检查'; \
   $K.fake().put(window.__many.many(80, 3, 'queued', { why: key })); true" >/dev/null
 expect "整队停住：侧栏写「拆解已暂停」" "$K.tasks() === '拆解已暂停'"
 ab eval "$S.\$('.sb-task').click()" >/dev/null

@@ -44,7 +44,7 @@ extension WindowMessageSamplesTests {
     @Test("AI 模型（第 22 张工单）：后台写出来的名单、测试结果和样例一样；网页发的几条外框读得懂、转得过去") func aiModels() throws {
         #expect(try written(Self.aiModels) == json(sample("aiModels")))
         #expect(try written(AIModelAPI.Tested(ok: true, seconds: 0.8, message: "")) == json(sample("tested")))
-        #expect(try written(AIModelAPI.Tested(ok: false, seconds: 0.25, message: "密钥无效或没有权限（401）。接口返回：Incorrect API key provided"))
+        #expect(try written(AIModelAPI.Tested(ok: false, seconds: 0.25, message: "密钥无效（401）。接口返回：Incorrect API key provided"))
                 == json(sample("testFailed")))
         #expect(try written(AIModelAPI.Drawn(ok: true, seconds: 23.5, message: "",
                                              picture: .init(src: "data:image/webp;base64,UklGRg==", width: 1536, height: 768))) == json(sample("drawn")))

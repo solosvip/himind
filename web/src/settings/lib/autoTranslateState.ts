@@ -3,7 +3,7 @@
 import type { AutoTranslate, AutoTranslateAction } from '../../bridge';
 import type { MarkState } from '../../parts';
 import { countText } from '../../shared';
-import { heldText } from './introsState';
+import { heldText, stoppedText } from './introsState';
 
 export interface TranslateRow {
   key: 'now' | 'failed' | 'left';
@@ -36,7 +36,7 @@ export function translateRows(state: AutoTranslate, subscribed: boolean, now: Da
   const rows: TranslateRow[] = [];
   const rest = `还剩 ${countText(state.waiting, ' ')} 条`;
   if (state.waiting && state.stopped) {
-    rows.push({ key: 'now', label: `自动翻译已停止，${rest}`, desc: state.stopped, tone: 'error', mark: 'failed', action: 'retry' });
+    rows.push({ key: 'now', label: `自动翻译已停止，${rest}`, desc: stoppedText(state.stopped, state.until, now), tone: 'error', mark: 'failed', action: 'retry' });
   } else if (state.waiting) {
     const action = state.filling ? 'stop' : null;
     rows.push(state.held

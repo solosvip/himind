@@ -247,7 +247,7 @@
       { "category": 3, "state": "offered", "asked": 0, "total": 134, "found": [] },
       { "category": 4, "state": "finding", "asked": 40, "total": 134, "found": [],
         "waiting": { "until": "2026-12-15T08:00:00Z", "why": "busy" } },
-      { "category": 5, "state": "stopped", "asked": 12, "total": 134, "found": [], "problem": "所选模型的密钥不对或没有权限，请到设置的「模型」里检查" },
+      { "category": 5, "state": "stopped", "asked": 12, "total": 134, "found": [], "problem": "所选模型的密钥不对，请到设置的「模型」里检查" },
       {
         "category": 6,
         "state": "done",
@@ -3532,7 +3532,7 @@
     "seconds": 23.5
   },
   "testFailed": {
-    "message": "密钥无效或没有权限（401）。接口返回：Incorrect API key provided",
+    "message": "密钥无效（401）。接口返回：Incorrect API key provided",
     "ok": false,
     "seconds": 0.25
   },
@@ -4934,7 +4934,7 @@
   },
   "transcribeTestFailed": {
     "field": "key",
-    "message": "密钥无效或没有权限（401）。接口返回：Incorrect API key provided",
+    "message": "密钥无效（401）。接口返回：Incorrect API key provided",
     "ok": false,
     "seconds": 0.5
   },

@@ -177,7 +177,7 @@ export function fakeAI(onUse: (feature: AIFeature) => void): {
     if (/:9(\/|$)/.test(url)) return fail(`无法连接 ${host}，该服务可能未启动（本机模型需先打开）`);
     const typed = typeof fields.key === 'string' ? fields.key.trim() : '';
     const key = typed || (typeof fields.id === 'string' ? controls.keys[fields.id] : undefined);
-    if (!isLocal(url) && (!key || key.includes('wrong'))) return fail('密钥无效或没有权限（401）。接口返回：Incorrect API key provided');
+    if (!isLocal(url) && (!key || key.includes('wrong'))) return fail('密钥无效（401）。接口返回：Incorrect API key provided');
     if (model.includes('missing')) return fail(`接口地址或模型名有误（404）。接口返回：The model \`${model}\` does not exist`);
     return { status: 200, body: { ok: true, seconds: 0.8, message: '' } };
   }

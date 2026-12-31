@@ -67,7 +67,7 @@ enum ClaudePrint {
     struct Reply: Sendable, Equatable {
         var text: String?
         var failed = false
-        /// assistant 那一行的 error：authentication_failed、rate_limit、billing_error、max_output_tokens、model_not_found、invalid_request……
+        /// assistant 那一行的 error：authentication_failed、rate_limit、overloaded、server_error、billing_error、max_output_tokens、model_not_found、invalid_request……
         var error: String?
         /// 出错时它说的原话
         var said: String?
@@ -195,6 +195,11 @@ enum ClaudePrint {
         }
         if ["connection error", "network", "enotfound", "econnrefused", "econnreset", "fetch failed", "socket hang up"].contains(where: lower.contains) {
             return LocalExchangeWords.offline("Claude")
+        }
+        // 太忙、服务出错：Claude Code 自己渐进着再问过 10 回了
+        let busy = ["overloaded", "internal server error", "no response from api"].contains(where: lower.contains)
+        if busy || heard.error == "overloaded" || heard.error == "server_error" {
+            return LocalExchangeWords.trouble("Claude Code")
         }
         let error = output.err.lowercased()
         if error.contains("unknown option") || error.contains("unknown argument") { return .init(message: "Claude Code 版本过旧，请在终端中运行 claude update") }

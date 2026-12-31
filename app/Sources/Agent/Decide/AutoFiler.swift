@@ -37,7 +37,7 @@ actor AutoFiler {
             again = true
             return
         }
-        job = Task { await run() }
+        job = Task { await AskAgain.$queued.withValue(true) { await run() } }
     }
 
     /// 后台停了：手上那条不问了，它还排着，下回开后台接着问

@@ -13,6 +13,8 @@ actor ChatGPTAccount {
 
     nonisolated let session: URLSession
     nonisolated let endpoints: ChatGPTEndpoints
+    /// 一时不通的自己再问
+    nonisolated let again: AskAgain
     private let vault: ChatGPTVault
     private let tokens: ChatGPTTokens
     private let now: @Sendable () -> Date
@@ -27,7 +29,8 @@ actor ChatGPTAccount {
 
     /// patience 是一回登录最多等多久（检查调短）
     init(secrets: any AISecrets, endpoints: ChatGPTEndpoints, network: URLSessionConfiguration, now: @escaping @Sendable () -> Date = { Date() },
-         patience: Duration = .seconds(600)) {
+         patience: Duration = .seconds(600), pace: AskPace = AskPace()) {
+        again = AskAgain(pace)
         let configuration = network.copy() as? URLSessionConfiguration ?? network
         // 一个字一个字往回送（stream 开着）：两个字之间等 60 秒算断了；整段回话多长见下面
         configuration.timeoutIntervalForRequest = TimeInterval(AIModelAPI.timeoutSeconds)

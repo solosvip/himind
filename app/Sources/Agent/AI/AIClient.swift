@@ -7,12 +7,14 @@ import Shared
 // 检查里后台带 --offline 启动，只连得上本机（检查自己开的假 AI 服务）。
 struct AIClient: Sendable {
     let sessions: [Patience: URLSession]
+    /// 一时不通的自己再问
+    private(set) var again: AskAgain
 
     /// 一回最多等多久
     enum Patience: CaseIterable, Sendable {
         /// 平常问一句
         case short
-        /// 画一张图：当场画完才回话的，要等到画完（ImageClient）
+        /// 画一张图：当场画完才回话的，要等到画完（ImageClient）。单子可能已经收下的不再下，画一张付一次钱
         case drawing
         /// 长活（拆一条收藏）：长文拆成好几份，会想的模型要写好几分钟；和本机 AI 工具起步等的一样（LocalAsk.Limits）
         case long
@@ -32,7 +34,8 @@ struct AIClient: Sendable {
         var plain: String { self == .short || self == .flowing ? "\(seconds) 秒" : "\(seconds / 60) 分钟" }
     }
 
-    init(network: URLSessionConfiguration) {
+    init(network: URLSessionConfiguration, pace: AskPace = AskPace()) {
+        again = AskAgain(pace)
         func session(_ patience: Patience) -> URLSession {
             let configuration = network.copy() as? URLSessionConfiguration ?? network
             // 不一句一句往回送（stream 关着）：模型想得久，回话前一直没有字节，不能照下载图片那样 30 秒没动静就算断了
@@ -43,6 +46,13 @@ struct AIClient: Sendable {
         sessions = Dictionary(uniqueKeysWithValues: Patience.allCases.map { ($0, session($0)) })
     }
 
+    /// 一样的问法，换个再问的快慢
+    func paced(_ pace: AskPace) -> AIClient {
+        var client = self
+        client.again = AskAgain(pace)
+        return client
+    }
+
     struct Failure: Error, Equatable {
         /// 给设置里「测试」看的：原因加上接口自己说的那句
         let message: String
@@ -50,10 +60,12 @@ struct AIClient: Sendable {
         var brief: String?
         /// 暂时不通、过一会儿多半就好：太频繁或额度满了（429）、服务出错（5xx）、网断了或连不上
         var temporary: Temporary?
-        /// 429 时接口说过几秒再试（RetryAfter）、订阅说几点恢复；没说是 nil
+        /// 接口说过几秒再试（RetryAfter）、订阅说几点恢复；没说是 nil
         var wait: Double?
         /// 换一件事问，还行不行。暂时不通的里只有等满了没回话的写它（说不准，AIClient+Stream）
         var reach = Reach.everything
+        /// 暂时不通，可当场再问也没用（AskAgain 开头写了是哪几种）：排着队的过一会儿再来
+        var later = false
 
         enum Reach: Sendable {
             /// 都不行：密钥、余额、没这个模型、没登录
@@ -81,6 +93,20 @@ struct AIClient: Sendable {
 
         /// 给用户看的那句
         var plain: String { brief ?? message }
+
+        /// 排着队的活等它好的时候写的那句：要等很久的是额度用完了，不是忙
+        var waits: String? {
+            if temporary == .busy, let wait, wait > 1800 { return "模型的额度已用完，稍后自动继续" }
+            return temporary?.waits
+        }
+
+        /// 排着队的活第几回（从 1 起）碰上暂时不通，歇多少秒再来：接口说了的照它说的，老是说几秒又不通的一回比一回久；没说的照 delays。
+        /// 连不上的最多歇两分钟：没连上就没问出去，网一好就该接上
+        func rests(_ turn: Int, _ delays: [TimeInterval]) -> TimeInterval {
+            let own = delays[min(max(turn, 1), delays.count) - 1]
+            guard let wait else { return temporary == .offline ? min(own, 120) : own }
+            return turn > 1 ? max(wait, own) : wait
+        }
     }
 
     struct Message: Sendable {
@@ -163,10 +189,14 @@ struct AIClient: Sendable {
 
     /// 一次回完的那份：回的话、花了多少
     static func reply(_ reply: JSONValue?, long: Bool) -> Result<Reply, Failure> {
+        if let failure = wrapped(reply) { return .failure(failure) }
         guard let first = reply?["choices"].array?.first else {
             return .failure(Failure(message: "接口返回的内容不是 OpenAI 兼容格式（缺少 choices），接口地址通常以 /v1 结尾"))
         }
         if long, first["finish_reason"].string == "length" { return .failure(Failure(message: "回复过长，超出了所选模型单次回复的上限", reach: .shorter)) }
+        if first["finish_reason"].string == "content_filter", first["message"]["content"].string?.isEmpty != false {
+            return .failure(Failure(message: reviewed, reach: .thisOne))
+        }
         // OpenRouter 这几家在 usage.cost 里报这一问花了多少美元；不像个价钱的当没报（太大的数换成整数时后台会退出）
         let cost = (reply?["usage"]["cost"].number).flatMap { $0 >= 0 && $0 <= 1000 ? Int64(($0 * 1_000_000).rounded()) : nil }
         return .success(Reply(text: first["message"]["content"].string ?? "", cost: cost))
@@ -207,13 +237,24 @@ struct AIClient: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? body.encoded()
-        return await load(request, headers: headers, patience: patience).map { try? JSONValue.parse($0) }
+        let door = AskAgain.door(endpoint.host, headers.values.sorted().joined(), body["model"].string)
+        return await again(door) {
+            await load(request, headers: headers, patience: patience).flatMap { data in
+                let reply = try? JSONValue.parse(data)
+                guard var failure = Self.wrapped(reply) else { return .success(reply) }
+                if patience == .drawing, failure.temporary == .server { failure.later = true }
+                return .failure(failure)
+            }
+        }
     }
 
-    /// 问一个网址要东西（画图的问画到哪了、取画好的图）：原样回来
+    /// 问一个网址要东西（画图的问画到哪了），原样回来；没成的由叫它的隔一会儿再看
     func get(_ endpoint: URL, headers: [String: String] = [:]) async -> Result<Data, Failure> {
         await load(URLRequest(url: endpoint), headers: headers, patience: .short)
     }
+
+    /// 取一样只此一份的东西（画好的图，钱已经花了）：断了自己再取
+    func fetch(_ endpoint: URL) async -> Result<Data, Failure> { await again(AskAgain.door(endpoint.host)) { await get(endpoint) } }
 
     private func load(_ plain: URLRequest, headers: [String: String], patience: Patience) async -> Result<Data, Failure> {
         var request = plain
@@ -223,40 +264,25 @@ struct AIClient: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await Self.connecting { try await sessions[patience]!.data(for: request) }
+            (data, response) = try await sessions[patience]!.data(for: request)
         } catch let error as URLError {
             // 长活、画图等满了：不是断网，是这一件做不完，等一等再问还是这样，白花钱
             let full = patience != .short && error.code == .timedOut && Date().timeIntervalSince(began) > Double(patience.seconds) * 0.9
             let offline = Self.offline.contains(error.code) && !full
             return .failure(Failure(message: Self.reason(error, host: host, waited: patience.plain), temporary: offline ? .offline : nil,
-                                    reach: full ? .unsure : .everything))
+                                    reach: full ? .unsure : .everything,
+                                    later: error.code == .timedOut || patience == .drawing && !Self.unsent.contains(error.code)))
         } catch {
             return .failure(Failure(message: error.localizedDescription))
         }
         let http = response as? HTTPURLResponse
-        return http?.statusCode == 200 ? .success(data) : .failure(Self.refused(http, data))
+        guard http?.statusCode != 200 else { return .success(data) }
+        var failure = Self.refused(http, data)
+        if patience == .drawing, failure.temporary == .server { failure.later = true }
+        return .failure(failure)
     }
 
-    /// 加密连接偶尔握不上手（中转站常见）：话还没发出去，不花钱，隔一会儿再连；连着几回都不成的才报
-    static func connecting<Got>(again pauses: [Duration] = [.seconds(1), .seconds(2)], _ work: () async throws -> Got) async throws -> Got {
-        for pause in pauses {
-            do { return try await work() } catch let error as URLError where error.code == .secureConnectionFailed { try await Task.sleep(for: pause) }
-        }
-        return try await work()
-    }
-
-    // MARK: - 不通的原因
-
-    /// 接口没收（不是 200）
-    static func refused(_ response: HTTPURLResponse?, _ data: Data) -> Failure {
-        let status = response?.statusCode ?? 0
-        let reply = try? JSONValue.parse(data)
-        let said = Self.said(reply, data)
-        let temporary: Failure.Temporary? = status == 429 ? .busy : (500...599).contains(status) ? .server : nil
-        let wait = status == 429 ? RetryAfter.seconds(response, reply, body: data) : nil
-        return Failure(message: reason(status: status, said: said), brief: brief(status: status), temporary: temporary, wait: wait,
-                       reach: reach(status: status, said: said))
-    }
+    // MARK: - 不通的原因（是哪一种在 AIClient+Refused 里认）
 
     /// 接口不收的：说太长了就是这一件的事；别的 400、422 说不准（也可能这个模型根本不认我们的写法），剩下的（密钥、余额、地址）换一件也一样
     static func reach(status: Int, said: String) -> Failure.Reach {
@@ -283,11 +309,14 @@ struct AIClient: Sendable {
     /// 网断了、连不上、握不上手、超时：过一会儿多半就好（找不到地址的多半是地址写错了，不算）
     static let offline: Set<URLError.Code> = [.timedOut, .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost,
                                               .secureConnectionFailed, .dataNotAllowed]
+    /// 里面一定还没发出去的
+    static let unsent: Set<URLError.Code> = [.notConnectedToInternet, .cannotConnectToHost, .secureConnectionFailed, .dataNotAllowed]
 
     /// 包装过的一句，不带接口的原话、不带状态码
     static func brief(status: Int) -> String {
         switch status {
-        case 401, 403: "所选模型的密钥不对或没有权限，请到设置的「模型」里检查"
+        case 401: "所选模型的密钥不对，请到设置的「模型」里检查"
+        case 403: "所选模型的接口拒绝了请求，可能是密钥、余额或权限的问题，请到设置的「模型」里测试"
         case 404: "所选模型的接口地址或模型名不对，请到设置的「模型」里检查"
         case 400, 422: "所选模型不接受这次的请求，请到设置的「模型」里检查模型名"
         case 402: "所选模型的账户余额不足"
@@ -300,7 +329,8 @@ struct AIClient: Sendable {
     static func reason(status: Int, said: String) -> String {
         let tail = said.isEmpty ? "" : "。接口返回：\(said)"
         return switch status {
-        case 401, 403: "密钥无效或没有权限（\(status)）\(tail)"
+        case 401: "密钥无效（401）\(tail)"
+        case 403: "接口拒绝了请求（403），可能是密钥、余额或权限的问题\(tail)"
         case 404: "接口地址或模型名有误（404）\(tail)"
         case 400, 422: "接口无法处理此请求（\(status)），请检查模型名\(tail)"
         case 402: "账户余额不足（402）\(tail)"

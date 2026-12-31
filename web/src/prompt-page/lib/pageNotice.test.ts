@@ -8,7 +8,7 @@ const none = { unset: false, stopped: null, coming: [], manual: false };
 test('都好好的不说话；先说要用户动手的那件', () => {
   expect(noticeOf({ ...none, coming: [coming(1, 'finding'), coming(2, 'waiting', '稍后自动重试')] })).toBeNull();
   expect(noticeOf({ unset: true, stopped: '余额不足', coming: [coming(1, 'failed')], manual: true })).toMatchObject({ pick: 'promptGather' });
-  expect(noticeOf({ ...none, stopped: '余额不足', coming: [coming(1, 'failed')], manual: true })).toMatchObject({ pick: null, text: '提示词整理已暂停：余额不足' });
+  expect(noticeOf({ ...none, stopped: '余额不足', coming: [coming(1, 'failed')], manual: true })).toMatchObject({ pick: null, text: '提示词整理已暂停：余额不足（稍后自动重试）' });
 });
 
 test('没给「自动归类」选模型的说一声，按钮选的是它；有没成的先说没成的', () => {

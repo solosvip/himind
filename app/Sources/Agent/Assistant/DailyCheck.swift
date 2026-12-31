@@ -9,8 +9,6 @@ actor DailyCheck {
         var items = 240, prompts = 120, claims = 120
         /// 一趟交给它几条
         var sorting = 24, reading = 20, checking = 12
-        /// 暂时不通的，等多久再来
-        var pause: Duration = .seconds(5)
     }
 
     /// 最多歇多久就再看一眼到没到时候：用户改了电脑的时间，睡着的那会儿也算不准
@@ -156,15 +154,9 @@ actor DailyCheck {
         return nil
     }
 
-    /// 暂时不通的等一会儿再来，最多三回
     private func ask(_ messages: [AIClient.Message], _ asker: any AIAsker) async -> Result<String, AIClient.Failure> {
-        for turn in 1... {
-            sent = (sent.asks + 1, sent.length + messages.reduce(0) { $0 + $1.content.count })
-            let result = await asker.askLong(messages)
-            guard case .failure(let failure) = result, failure.temporary != nil, turn < 3, !Task.isCancelled else { return result.map(\.text) }
-            try? await Task.sleep(for: limits.pause * turn)
-        }
-        return .failure(LocalTalk.cancelled)
+        sent = (sent.asks + 1, sent.length + messages.reduce(0) { $0 + $1.content.count })
+        return await asker.askLong(messages).map(\.text)
     }
 }
 

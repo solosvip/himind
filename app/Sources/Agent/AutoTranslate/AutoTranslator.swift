@@ -5,7 +5,7 @@ import Shared
 /// - 没翻成的过 5 分钟、1 小时、6 小时各再来，往后等用户点。
 /// - 模型忙、连不上：整队等着，自己会好。同一条连着两回都这样，先让开、换下一条试：下一条翻得成，就是让开的自己的事，记成没翻成，不让它挡着后面的；
 ///   连着几条都不通，才是模型的事，接着等。
-/// - 密钥不对、余额不足、连着几条都没成：整队停住写清原因，改了模型设置、点了重试、自己点「翻译」翻成了再接上。
+/// - 密钥不对、余额不足、连着几条都没成：整队停住写清原因，隔一会儿自己放一条出去试（Comeback）；改了模型设置、点了重试、自己点「翻译」翻成了马上接上。
 /// - 用户关掉开关、停下补翻：手上那条马上停，翻好的几段留着。
 /// - 没有要翻的时候，把以前存的看一遍有没有外文（Library.scanForeign），设置里好写还有几条没翻。
 actor AutoTranslator {
@@ -18,6 +18,8 @@ actor AutoTranslator {
         var most = 3
         /// 读不出密钥时隔多久再试；用户自己正在翻的那条隔多久再看
         var keyless: TimeInterval = 600, look: TimeInterval = 5
+        /// 整队停住以后多久自己再试
+        var comeback = ComebackPace()
     }
 
     /// 提示词的那一份归它翻：用户点的「中文」和自己翻的是同一回，同一条不会翻两遍
@@ -30,6 +32,7 @@ actor AutoTranslator {
     private var pause: (until: Date, why: String)?
     private var busy = 0
     private var missed: Set<TranslateJobs.Target> = []
+    private var comeback: Comeback<TranslateJobs.Job>
     /// 没通、还不知道是模型的事还是它自己的事的几条：aside 的先让开，换下一条试
     private var doubts: [(job: TranslateJobs.Job, failure: AIClient.Failure, aside: Bool)] = []
     private var working: (target: TranslateJobs.Target, task: Task<Void, any Error>)?
@@ -39,6 +42,7 @@ actor AutoTranslator {
         self.models = models
         self.translator = translator
         self.pace = pace
+        comeback = Comeback(pace.comeback)
         prompts = PromptTranslator(library: library, models: models)
     }
 
@@ -56,6 +60,7 @@ actor AutoTranslator {
     /// 换了模型、点了重试：停住的、在等的接上
     func carryOn() async {
         (busy, missed, pause, doubts) = (0, [], nil, [])
+        comeback.reset()
         do { try await library.setTranslatingStopped(nil) } catch { AgentLog.write("自动翻译：没接上：\(error)") }
         await loop.wake()
     }
@@ -63,6 +68,7 @@ actor AutoTranslator {
     func state() async throws -> TranslateAPI.Auto {
         var state = try await library.translatingState()
         if state.waiting > 0, state.stopped == nil, let pause, pause.until > Date() { (state.held, state.until) = (pause.why, pause.until) }
+        if state.stopped != nil { state.until = comeback.next(library.now()) }
         return state
     }
 
@@ -99,8 +105,13 @@ actor AutoTranslator {
         do {
             if let left = pause?.until.timeIntervalSinceNow, left > 0 { return try await library.scanForeign() ? .more : .rest(left) }
             pause = nil
+            // 停住了，到时候放一条出去试
+            if try await library.translatingStopped() != nil, case let left = comeback.left(library.now()), left > 0 {
+                return try await library.scanForeign() ? .more : .rest(left)
+            }
             let aside = doubts.filter(\.aside)
-            if let job = try await library.nextTranslation(besides: aside.map(\.job.id)) { return try await work(job) }
+            if let job = try await library.nextTranslation(besides: aside.map(\.job.id) + comeback.aside) { return try await work(job) }
+            if comeback.takesBack() { return .more }
             if !aside.isEmpty {
                 // 没有别的可以试：等满了没回话的记在它头上，免得一遍遍白花钱；断网、模型忙的接着等
                 doubts = []
@@ -125,7 +136,10 @@ actor AutoTranslator {
         }
         guard let asker else {
             // 拿起这一条以后用户刚好选了「不使用」：换模型那一下已经放回去了，不是模型坏了
-            if try await library.chosenModel(for: .translate) == chosen { try await library.setTranslatingStopped("所选的模型不可用，请在设置的「AI 功能」中重新选择") }
+            if try await library.chosenModel(for: .translate) == chosen {
+                comeback.stopped(library.now())
+                try await library.setTranslatingStopped("所选的模型不可用，请在设置的「AI 功能」中重新选择")
+            }
             return .more
         }
         let task = Task { try await translate(job.target, with: asker) }
@@ -141,6 +155,7 @@ actor AutoTranslator {
             // 这一条翻得成，模型没事：让开的那几条是自己的事
             for one in doubts where one.aside { try await miss(one.job, one.failure) }
             (busy, missed, doubts) = (0, [], [])
+            try await over()
         } catch let failure as AIClient.Failure {
             // 问到一半用户换了模型：是原来那个模型的事，不拿它停住新选的
             guard try await library.chosenModel(for: .translate) == chosen else { return .more }
@@ -165,37 +180,51 @@ actor AutoTranslator {
         }
     }
 
-    /// 正文那一回，接着评论一组组的
+    /// 正文那一回，接着评论一组组的。接口按内容不让过的那一回跳过，后面的照翻；正文就这样的，最后记在这一条上
     private func carry(_ id: Int64, with asker: any AIAsker) async throws {
+        var refused: AIClient.Failure?
         for asked in try await library.autoRequests(id) ?? [] {
             try Task.checkCancellation()
             let pieces = try await library.translationPieces(asked)
-            if !pieces.isEmpty { _ = try await translator.carry(asked, pieces, in: library, with: asker) }
+            guard !pieces.isEmpty else { continue }
+            do {
+                _ = try await translator.carry(asked, pieces, in: library, with: asker)
+            } catch let failure as AIClient.Failure where failure.reach == .thisOne {
+                AgentLog.write("自动翻译：第 \(id) 条的 \(asked.part) 接口不处理，跳过：\(failure.message)")
+                if asked.part == TranslateAPI.Request.main { refused = failure }
+            }
         }
+        if let refused { throw refused }
     }
 
     /// 没翻成：等一等再来、整队停住，还是记在这一条上
     private func settle(_ job: TranslateJobs.Job, _ failure: AIClient.Failure) async throws {
-        if let temporary = failure.temporary {
+        if let waits = failure.waits {
             busy += 1
-            pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
+            pause = (Date().addingTimeInterval(failure.rests(busy, pace.delays)), waits)
             // 头一条再给一回；以前就没翻成过的、已经有让开的，这一回不通就让开
             let again = doubts.contains { $0.job.id == job.id }
             doubts.removeAll { !$0.aside }
             doubts.append((job, failure, again || job.tries > 0 || !doubts.isEmpty))
             if doubts.count >= pace.most { doubts = [] }
-        } else if failure.reach == .everything {
+        } else if failure.reach == .everything, !comeback.blames(job.id) {
             AgentLog.write("自动翻译停住了：\(failure.message)")
+            comeback.stopped(on: job, job.id, failure, library.now())
             try await library.setTranslatingStopped(failure.plain)
         } else {
             try await miss(job, failure)
-            guard failure.reach != .thisOne else { return }
-            missed.insert(job.target)
-            if missed.count >= pace.most {
-                missed = []
-                try await library.setTranslatingStopped("连续 \(pace.most) 条未能翻译：\(failure.plain)")
-            }
+            if failure.reach == .unsure || failure.reach == .shorter { missed.insert(job.target) }
+            guard missed.count >= pace.most else { return try await over() }
+            comeback.stopped(costly: true, library.now())
+            try await library.setTranslatingStopped("连续 \(pace.most) 条未能翻译：\(failure.plain)")
         }
+    }
+
+    /// 模型答话了：停着的接上；为它们停过整队的几条，记在它们自己头上
+    private func over() async throws {
+        let guilty = comeback.over()
+        if try await library.translatingStopped() != nil { try await library.setTranslatingStopped(nil) }
+        for one in guilty { try await miss(one.job, one.failure) }
     }
 
     /// 记在这一条上，过一会儿再来；来满几回的等用户点

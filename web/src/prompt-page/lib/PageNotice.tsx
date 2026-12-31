@@ -26,7 +26,7 @@ export function noticeOf(state: Pick<PromptsState, 'unset' | 'stopped' | 'coming
 
 function noticesOf({ unset, stopped, coming, manual }: Parameters<typeof noticeOf>[0]): Notice[] {
   if (unset) return [{ mark: 'unset', text: '未选择整理提示词的模型，暂时无法整理收藏中的提示词', pick: 'promptGather' }];
-  if (stopped) return [{ mark: `stopped:${stopped}`, text: `提示词整理已暂停：${stopped}`, pick: null }];
+  if (stopped) return [{ mark: `stopped:${stopped}`, text: `提示词整理已暂停：${stopped}（稍后自动重试）`, pick: null }];
   const failed = coming.filter((one) => one.phase === 'failed'), some: Notice[] = [];
   if (failed.length) {
     // 都是同一个原因才写出来

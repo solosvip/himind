@@ -80,9 +80,11 @@ ab eval "$(auto_row 保存后自动翻译).querySelector('[role=switch]').click(
 expect "关掉开关：后台记下了（防：看着关了，新存的还在花钱）" "$auto_posts === 'fill,stop,off' && $AT.on === false \
   && $(auto_row 保存后自动翻译).querySelector('[role=switch]').getAttribute('aria-checked') === 'false' || $auto_posts"
 to_tab 模型
-ab eval "Object.assign($AT, { on: true, waiting: 12, filling: 0, failed: 0, stopped: '余额不足' })" >/dev/null
+ab eval "Object.assign($AT, { on: true, waiting: 12, filling: 0, failed: 0, stopped: '余额不足', \
+  until: new Date(new Date().setHours(23, 20)).toISOString() })" >/dev/null
 to_tab 'AI 功能'
-expect "停住了：红字写原因，能重试（防：半天不动，不知道要做什么）" "$(auto_label 自动翻译-now) === '自动翻译已停止，还剩 12 条' && $(auto_desc 自动翻译-now) === '余额不足' \
+expect "停住了：红字写原因、几点自己再试，也能马上重试（防：半天不动，不知道要做什么）" "$(auto_label 自动翻译-now) === '自动翻译已停止，还剩 12 条' \
+  && $(auto_desc 自动翻译-now) === '余额不足（23:20 自动重试）' \
   && !!$(auto_row 自动翻译-now).querySelector('[data-tone=error]') && $(auto_row 自动翻译-now).querySelector('button').textContent === '重试'"
 # 断开画出来了再连上：写在同一下里，页面偶尔把两下并成一下，没有重新去读选了哪个模型
 ab eval "window.__fakeShell.ai.uses.translate = undefined; window.__fakeShell.setOnline(false)" >/dev/null

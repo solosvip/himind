@@ -36,6 +36,7 @@ describe('自动读取那几行写什么', () => {
     expect(said({ waiting: 3, paused: '模型繁忙，稍后自动继续', until: '2026-11-10T09:05:00+08:00' })[0]!.slice(1, 3)).toEqual(
       ['等待读取，还剩 3 条', expect.stringMatching(/^模型繁忙，.*:05 自动继续$/)]);
     expect(said({ waiting: 3, failed: 2, stopped: '余额不足' })).toEqual([['now', '自动读取已停止，还剩 3 条', '余额不足', 'retry']]);
+    expect(said({ waiting: 3, stopped: '余额不足', until: '2026-11-10T09:05:00+08:00' })[0]![2]).toMatch(/^余额不足（.*:05 自动重试）$/);
     expect(said({ failed: 2 })).toEqual([['failed', '2 条收藏未能读取', '多次尝试仍未成功', 'retry']]);
   });
 

@@ -121,7 +121,7 @@ import Testing
 
         let wrongKey = try await test(["url": .string(ai.base), "model": .string(FakeAIServer.model), "key": .string("sk-wrong")])
         #expect(wrongKey["ok"] == .bool(false))
-        #expect(wrongKey["message"].string == "密钥无效或没有权限（401）。接口返回：Incorrect API key provided")
+        #expect(wrongKey["message"].string == "密钥无效（401）。接口返回：Incorrect API key provided")
         let wrongModel = try await test(["url": .string(ai.base), "model": .string("gpt-9"), "key": .string(FakeAIServer.key)])
         #expect(wrongModel["message"].string == "接口地址或模型名有误（404）。接口返回：The model `gpt-9` does not exist")
         let broken = try await test(["url": .string("http://127.0.0.1:\(ai.port)/broken/v1"), "model": .string(FakeAIServer.model)])
@@ -194,19 +194,19 @@ import Testing
         #expect(try await agent.get(AIModelAPI.models).body["models"].array?.map { $0["name"].string } == ["Gemini 轻量 副本"])
     }
 
-    @Test("加密连接偶尔握不上手的自己再连，连着三回才算不通，那也只是暂时的；别的错不重来") func connects() async throws {
+    @Test("换登录凭证时加密连接偶尔握不上手的自己再连，连着三回才算不通，那也只是暂时的；别的错不重来（凭证只能用一回）") func connects() async throws {
         func tries(_ codes: URLError.Code...) async -> (got: String?, times: Int) {
             var times = 0
-            let got = try? await AIClient.connecting(again: [.zero, .zero]) {
+            let got = try? await ChatGPTTokens.connecting(again: [.zero, .zero]) {
                 times += 1
                 guard times > codes.count else { throw URLError(codes[times - 1]) }
                 return "好"
             }
             return (got, times)
         }
-        #expect(await tries(.secureConnectionFailed, .secureConnectionFailed) == ("好", 3), "防：中转站偶尔一回没连上，整队就停下来等人点")
+        #expect(await tries(.secureConnectionFailed, .secureConnectionFailed) == ("好", 3), "防：偶尔一回没连上就被退出登录")
         #expect(await tries(.secureConnectionFailed, .secureConnectionFailed, .secureConnectionFailed) == (nil, 3))
-        #expect(await tries(.timedOut) == (nil, 1), "防：等满了的又问一遍，花两份钱")
+        #expect(await tries(.timedOut) == (nil, 1), "防：可能已经换过的凭证又交一遍")
         #expect(AIClient.offline.contains(.secureConnectionFailed) && !AIClient.offline.contains(.serverCertificateUntrusted))
     }
 

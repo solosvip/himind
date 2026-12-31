@@ -27,14 +27,20 @@ struct ChatGPTAsker: AIAsker {
             var chosen = model
             if chosen == nil { chosen = await account.defaultModel() }
             guard let chosen else { return .failure(.init(message: "没读到这个 ChatGPT 账号能用的模型，请到设置「模型」里看看登录")) }
-            switch await Self.stream(session: account.session, endpoints: account.endpoints, token: token, model: chosen, effort: effort,
-                                     messages: messages, heard: heard) {
-            case .reply(let text): return .success(text)
-            case .failed(let failure): return .failure(AIClient.refusedEffort(failure, effort))
-            case .unauthorized where !retried:
+            let outcome = await account.again(AskAgain.door("chatgpt", chosen)) {
+                switch await Self.stream(session: account.session, endpoints: account.endpoints, token: token, model: chosen, effort: effort,
+                                         messages: messages, heard: heard) {
+                case .failed(let failure): Result<Outcome, AIClient.Failure>.failure(failure)
+                case let other: .success(other)
+                }
+            }
+            switch outcome {
+            case .failure(let failure), .success(.failed(let failure)): return .failure(AIClient.refusedEffort(failure, effort))
+            case .success(.reply(let text)): return .success(text)
+            case .success(.unauthorized) where !retried:
                 retried = true
                 await account.expire()
-            case .unauthorized:
+            case .success(.unauthorized):
                 await account.revoke()
                 return .failure(.init(message: ChatGPTAccount.revoked))
             }
@@ -49,8 +55,8 @@ struct ChatGPTAsker: AIAsker {
         /// 登录、模型不对，换一件事问也一样；别的写 reach
         static func failed(_ message: String, _ reach: AIClient.Failure.Reach = .everything) -> Outcome { .failed(.init(message: message, reach: reach)) }
         /// 额度用完、太频繁、服务出错：等一等就好
-        static func busy(_ message: String, _ kind: AIClient.Failure.Temporary = .busy, wait: Double? = nil) -> Outcome {
-            .failed(.init(message: message, temporary: kind, wait: wait))
+        static func busy(_ message: String, _ kind: AIClient.Failure.Temporary = .busy, wait: Double? = nil, later: Bool = false) -> Outcome {
+            .failed(.init(message: message, temporary: kind, wait: wait, later: later))
         }
     }
 
@@ -65,8 +71,15 @@ struct ChatGPTAsker: AIAsker {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.httpBody = try? body(model: model, effort: effort, messages: messages).encoded()
         let host = url.host ?? endpoints.api
+        var text = ""
+        // 字已经出来了的断在半路，不当场再问：听着的那头已经收下前半截
+        func broke(_ outcome: Outcome) -> Outcome {
+            guard !text.isEmpty, case .failed(var failure) = outcome else { return outcome }
+            failure.later = true
+            return .failed(failure)
+        }
         do {
-            let (bytes, response) = try await AIClient.connecting { try await session.bytes(for: request) }
+            let (bytes, response) = try await session.bytes(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard status == 200 else {
                 var data = Data()
@@ -76,7 +89,6 @@ struct ChatGPTAsker: AIAsker {
                 }
                 return refused(status: status, reply: try? JSONValue.parse(data), data: data, model: model, response: response as? HTTPURLResponse)
             }
-            var text = ""
             for try await line in bytes.lines {
                 guard line.hasPrefix("data:") else { continue }
                 let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
@@ -90,20 +102,21 @@ struct ChatGPTAsker: AIAsker {
                 case "response.completed": return text.isEmpty ? .failed("ChatGPT 没回内容", .unsure) : .reply(text)
                 case "response.failed":
                     let error = event["response"]["error"]
-                    return said(code: error["code"].string, message: error["message"].string, model: model)
+                    return broke(said(code: error["code"].string, message: error["message"].string, model: model))
                 case "response.incomplete":
                     let reason = event["response"]["incomplete_details"]["reason"].string ?? "没说原因"
                     return .failed("ChatGPT 的回话没写完（\(reason)）", reason == "max_output_tokens" ? .shorter : .thisOne)
                 case "error":
-                    return said(code: event["code"].string ?? event["error"]["code"].string,
-                                message: event["message"].string ?? event["error"]["message"].string, model: model)
+                    return broke(said(code: event["code"].string ?? event["error"]["code"].string,
+                                      message: event["message"].string ?? event["error"]["message"].string, model: model))
                 default: continue
                 }
             }
-            return .busy("ChatGPT 的回话断在半路，请重试", .offline)
+            return broke(.busy("ChatGPT 的回话断在半路，请重试", .offline))
         } catch let error as URLError {
             let why = AIClient.reason(error, host: host)
-            return AIClient.offline.contains(error.code) ? .busy(why, .offline) : .failed(why)
+            guard AIClient.offline.contains(error.code) else { return .failed(why) }
+            return broke(.busy(why, .offline, later: error.code == .timedOut))
         } catch {
             return .failed("问 ChatGPT 没成：\(error.localizedDescription)", .unsure)
         }
@@ -133,12 +146,15 @@ struct ChatGPTAsker: AIAsker {
         if status == 404 || code == "model_not_found" { return .failed("ChatGPT 里没有所选模型「\(model)」\(tail)") }
         return switch status {
         case 403: .failed("这个 ChatGPT 账号不能给 himind 用订阅额度（403）\(tail)")
-        case 429: .busy("ChatGPT 订阅的额度用完了，或者问得太频繁（429）\(tail)", wait: RetryAfter.seconds(response, reply, body: data))
+        case 429: .busy("ChatGPT 订阅的额度用完了，或者问得太频繁（429）\(tail)", wait: RetryAfter.seconds(response, reply, body: data), later: isUsedUp(code))
         case 400, 413, 422: .failed("ChatGPT 的接口不收这一问（\(status)）\(tail)", AIClient.reach(status: status, said: words))
         case 500...599: .busy("ChatGPT 的接口出错（\(status)），请稍后重试\(tail)", .server)
         default: .failed("ChatGPT 的接口回了错（\(status)）\(tail)")
         }
     }
+
+    /// 订阅的额度用完了：几秒几秒再问没用
+    private static func isUsedUp(_ code: String?) -> Bool { code == "insufficient_quota" || code == "usage_limit_reached" }
 
     /// 回到一半出的错
     static func said(code: String?, message: String?, model: String) -> Outcome {
@@ -146,7 +162,7 @@ struct ChatGPTAsker: AIAsker {
         return switch code {
         case "model_not_found": .failed("ChatGPT 里没有所选模型「\(model)」\(tail)")
         case "rate_limit_exceeded", "insufficient_quota", "usage_limit_reached":
-            .busy("ChatGPT 订阅的额度用完了，或者问得太频繁\(tail)", wait: message.flatMap(RetryAfter.inWords))
+            .busy("ChatGPT 订阅的额度用完了，或者问得太频繁\(tail)", wait: message.flatMap(RetryAfter.inWords), later: isUsedUp(code))
         case "server_error": .busy("ChatGPT 没回成（server_error）\(tail)", .server)
         case let code?: .failed("ChatGPT 没回成（\(code)）\(tail)", code.contains("context_length") ? .shorter : .unsure)
         case nil: .failed("ChatGPT 没回成\(tail)", .unsure)

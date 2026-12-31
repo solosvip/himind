@@ -8,7 +8,7 @@ import Testing
 @Suite struct DecisionModelTests {
     private static let formats: [AIModelAPI.DecisionFormat] = [.typesafe, .google, .openai]
 
-    private func client() -> DecisionClient { DecisionClient(client: AIClient(network: .ephemeral)) }
+    private func client() -> DecisionClient { DecisionClient(client: AIClient(network: .ephemeral, pace: .once)) }
 
     private func url(_ fake: FakeDecisionServer, _ format: AIModelAPI.DecisionFormat) -> String {
         switch format {

@@ -40,8 +40,8 @@ export function fakeIntroWriting(around: Around, deliver: (message: unknown) => 
   };
   const ok = () => {
     const { missing, waiting, filling, failed, stopped, held, until } = controls;
-    const holding = waiting > 0 && !stopped && held;
-    const why = { ...(stopped ? { stopped } : {}), ...(holding ? { held, ...(until ? { until } : {}) } : {}) };
+    const stuck = stopped ? { stopped } : waiting > 0 && held ? { held } : null;
+    const why = stuck && { ...stuck, ...(until ? { until } : {}) };
     return { status: 200, body: { missing, waiting, filling, failed, ...why } };
   };
   const no = (status: number, error: string) => ({ status, body: { error } });

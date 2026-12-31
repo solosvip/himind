@@ -181,7 +181,8 @@ import Testing
         let second = try await Self.save(agent, 2)
         await Self.settle(agent)
         #expect(broken.asked.count == 1, "停住了，第二个没问")
-        #expect(try await Self.state(agent) == API.State(waiting: 2, stopped: "密钥不对"))
+        let stopped = try await Self.state(agent)
+        #expect(stopped.waiting == 2 && stopped.stopped == "密钥不对" && stopped.until != nil, "写着几点自己再试：\(stopped)")
         #expect(try await Self.project(agent, second).introState == .init(phase: .failed, problem: "密钥不对"))
         #expect(try await Self.found(agent, "编出来的小台灯") == [second, first])
 

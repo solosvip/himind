@@ -174,9 +174,9 @@ actor AIModelBook {
             case .success(let read): filled = read
             }
             if let format = trial.format {
-                return await DecisionClient(client: client).tryOut(.init(format: format, url: filled.url, model: filled.model, key: filled.key))
+                return await DecisionClient(client: client.paced(.test)).tryOut(.init(format: format, url: filled.url, model: filled.model, key: filled.key))
             }
-            asker = OnlineAsker(client: client, name: filled.model, url: filled.url, model: filled.model, key: filled.key)
+            asker = OnlineAsker(client: client.paced(.test), name: filled.model, url: filled.url, model: filled.model, key: filled.key)
         }
         let start = ContinuousClock.now
         let result = await asker.ask([.init(role: "user", content: Self.testQuestion)])

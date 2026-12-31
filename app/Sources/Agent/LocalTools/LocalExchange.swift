@@ -37,6 +37,9 @@ enum LocalExchangeWords {
 
     static func offline(_ name: String) -> AIClient.Failure { .init(message: "无法连接 \(name)，请检查网络", temporary: .offline) }
 
+    /// 它那边太忙、出错：它自己已经再问过好几回了，过一会儿再来
+    static func trouble(_ name: String) -> AIClient.Failure { .init(message: "\(name) 的服务暂时繁忙或出错，请稍后重试", temporary: .server) }
+
     /// 选的模型它没有（换了名、下架了）或者这个账号用不了（第 07 张）
     static func noModel(_ name: String) -> String { "\(name) 中没有所选模型，或无权使用此模型" }
 

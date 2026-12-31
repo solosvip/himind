@@ -219,7 +219,7 @@ import Testing
         let written = try #require(samples["finds"])
         let decoded = try WindowAPI.decoder.decode(FindAPI.Finds.self, from: JSONSerialization.data(withJSONObject: written))
         #expect(decoded.finds.map(\.state) == [.offered, .finding, .stopped, .done])
-        #expect(decoded.finds[2].problem == "所选模型的密钥不对或没有权限，请到设置的「模型」里检查" && decoded.finds[3].found.first?.id == 7)
+        #expect(decoded.finds[2].problem == "所选模型的密钥不对，请到设置的「模型」里检查" && decoded.finds[3].found.first?.id == 7)
         #expect(decoded.finds[1].waiting == FindAPI.Waiting(until: Date(timeIntervalSince1970: 1_797_321_600), why: .busy))
         let again = try WindowAPI.decoder.decode(FindAPI.Finds.self, from: WindowAPI.encoder.encode(decoded))
         #expect(again == decoded, "防：后台写出来的字段名和读的对不上")

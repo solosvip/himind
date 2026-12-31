@@ -146,7 +146,7 @@ struct AgentService: Sendable {
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
                       insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace, translatePace: AutoTranslator.Pace = .init(),
                       promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil,
-                      assistantLimits: Assistant.Limits = .init()) throws -> AgentService {
+                      assistantLimits: Assistant.Limits = .init(), askPace: AskPace = AskPace()) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
@@ -166,8 +166,8 @@ struct AgentService: Sendable {
             LocalAsk(stored: { id in try await library.localToolInUse(id) }, home: FileManager.default.homeDirectoryForCurrentUser)
         }
         // 用 ChatGPT 订阅（第 05 张）：登录存在钥匙串，问的时候直接问 OpenAI 的接口
-        let chatgpt = ChatGPTAccount(secrets: chatgptSecrets, endpoints: endpoints, network: network, now: now)
-        let ai = AIModelBook(library: library, secrets: secrets, client: AIClient(network: network), localTools: localAsk?.askers ?? localAskers,
+        let chatgpt = ChatGPTAccount(secrets: chatgptSecrets, endpoints: endpoints, network: network, now: now, pace: askPace)
+        let ai = AIModelBook(library: library, secrets: secrets, client: AIClient(network: network, pace: askPace), localTools: localAsk?.askers ?? localAskers,
                              localSearch: localTools.map { LocalToolSearch(library: library, tools: $0) }, accounts: { chatgpt.askers($0, $1) })
         // 手机发来的公众号链接、拿不全的推文：快捷指令、Telegram 记进收件箱的名单，插件存下那一条就划掉（公众号这条线第 09、17 张）
         // GitHub 的项目 himind 自己去收（GitHub这条线第 05 张）
@@ -199,7 +199,7 @@ struct AgentService: Sendable {
         let memoryGate = MemoryGate(memory, hold: searchHold)
         let speech = SpeechSetup(library: library, downloads: speechSources, download: modelDownload, turns: runtimeTurns, idle: speechIdle, script: speechScript,
                                  memory: memoryGate)
-        let speechSettings = SpeechSettings(library: library, secrets: speechSecrets, network: network, local: speech)
+        let speechSettings = SpeechSettings(library: library, secrets: speechSecrets, network: network, local: speech, pace: askPace)
         let translator = Translator()
         let transcriber = Transcriber(library: library, settings: speechSettings, fetcher: downloads.fetcher, tidier: TranscriptTidier(),
                                       translator: translator,

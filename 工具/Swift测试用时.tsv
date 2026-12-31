@@ -385,3 +385,6 @@ AgentTests.SettleSectionTests	15	2.72	3/7
 AgentTests.StuckSocketTests	2	0.02	2/7
 AgentTests.TranslateStreamTests	8	0.53	2/7
 SharedTests.BiliEmbedTests	2	0.00	1/7
+AgentTests.AskAgainTests	9	4.20	1/7
+AgentTests.AskRefusedTests	7	0.01	7/7
+AgentTests.ComebackTests	7	1.60	4/7

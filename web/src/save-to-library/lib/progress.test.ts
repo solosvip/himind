@@ -175,7 +175,7 @@ describe('整队停住时去设置哪一页', () => {
     expect(settingsFor('未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择')).toBe('AI 功能');
     expect(settingsFor('所选模型的账户余额不足')).toBe('AI 功能');
     expect(settingsFor('读不出所选模型的密钥')).toBe('AI 功能');
-    expect(settingsFor('所选模型的密钥不对或没有权限，请到设置的「模型」里检查')).toBe('模型');
+    expect(settingsFor('所选模型的密钥不对，请到设置的「模型」里检查')).toBe('模型');
     expect(settingsFor('所选模型的接口地址或模型名不对，请到设置的「模型」里检查')).toBe('模型');
   });
 });

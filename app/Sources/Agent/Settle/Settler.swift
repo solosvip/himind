@@ -5,7 +5,7 @@ import Foundation
 // - 先归后写：一批几十条一起拆的，归完再写，一页不反复写；等了半小时还没轮到的先写。用户正改着知识树时也先不写。
 // - 没成的先放着，不拦后面的：过一小时、过一天自己各再来一回，往后等用户点重试（SettleStuck）。
 // - 模型忙、连不上：整队等着，这一件问成过的几问记着，接上时不重问。密钥不对、余额不足、连着三件一样都没做成：整队停住，写清原因，
-//   改了模型设置、点重试、又点了开始，接上。
+//   隔一会儿自己放一件出去试（Comeback），做成了接上；改了模型设置、点重试、又点了开始，马上接上。
 actor Settler {
     /// 存到知识库以后上不上网：查证时去找出处、找别人试过没有，写正文时去官网补缺。2026-12-30 用户定先不做，只在用户自己的收藏里比。
     /// 再开只改这一处：怎么查、怎么核、怎么写都还在；窗口里说这几步做什么的几句（FirstTree、firstSteps、aiFeatures、labelOf）跟着写会上网
@@ -26,6 +26,8 @@ actor Settler {
         var retries: [TimeInterval] = [3600, 86400]
         /// 读不出密钥时隔多久再试
         var keyless: TimeInterval = 600
+        /// 整队停住以后多久自己再试
+        var comeback = ComebackPace()
         /// 刚存进来的歇多久再自己读
         var calm: TimeInterval = Library.studyCalm
     }
@@ -78,6 +80,7 @@ actor Settler {
     private var busy = 0
     private var unsure = 0
     private var pause: (until: Date, why: String)?
+    private var comeback: Comeback<Never>
     /// 用户在主题那一页点了重试的：先写
     private var wanted: [String] = []
     /// 写着的时候又动过的几页，到什么时候再写
@@ -96,6 +99,7 @@ actor Settler {
         (self.finder, self.pictures) = (finder, pictures)
         self.online = online
         self.pace = pace
+        comeback = Comeback(pace.comeback)
     }
 
     // MARK: - 叫它、停它
@@ -116,6 +120,7 @@ actor Settler {
     /// 用户改了模型设置、点了重试、又点了开始：停住的整队接上
     func carryOn() async {
         (busy, unsure, pause) = (0, 0, nil)
+        comeback.reset()
         do { try await library.setSettleStopped(nil) } catch { AgentLog.write("沉淀：没接上：\(error)") }
         await loop.wake()
     }
@@ -149,14 +154,16 @@ actor Settler {
 
     var status: Status {
         let pause = pause.flatMap { $0.until > Date() ? $0 : nil }
-        return .init(doing: hand?.what, waits: pause?.why, until: pause?.until)
+        return .init(doing: hand?.what, waits: pause?.why, until: pause?.until ?? comeback.next(library.now()))
     }
 
     // MARK: - 一步
 
     private func step() async -> StepLoop.Next {
         do {
-            guard try await library.settles(), try await library.settleStopped() == nil else { return .rest(nil) }
+            guard try await library.settles() else { return .rest(nil) }
+            // 停住了，到时候放一件出去试
+            if try await library.settleStopped() != nil, case let left = comeback.left(library.now()), left > 0 { return .rest(left) }
             if let left = pause?.until.timeIntervalSinceNow, left > 0 { return .rest(left) }
             pause = nil
             switch try await pick() {
@@ -273,14 +280,15 @@ actor Settler {
         switch result {
         case .success:
             (busy, unsure, answered, moved[what]) = (0, 0, [:], nil)
+            try await goesOn()
             wanted.removeAll { $0 == what }
             try await library.settleDone(what)
         case .failure(let failure as AIClient.Failure):
-            if let temporary = failure.temporary {
+            if let waits = failure.waits {
                 busy += 1
-                pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
+                pause = (Date().addingTimeInterval(failure.rests(busy, pace.delays)), waits)
             } else if failure.reach == .everything {
-                try await library.setSettleStopped(failure.plain)
+                try await halt(failure.plain, costly: false)
             } else {
                 try await miss(work, failure.plain, unsure: failure.reach == .unsure)
             }
@@ -311,9 +319,20 @@ actor Settler {
         if case .place(let one) = work { seen = one.seen }
         if case .study(let one) = work { seen = one.seen }
         try await library.settleMissed(work.what, seen: seen, why, retries: pace.retries)
-        guard isUnsure else { return }
+        guard isUnsure else { return try await goesOn() }
         unsure += 1
-        if unsure >= pace.most { try await library.setSettleStopped("连续 \(pace.most) 次\(work.what.hasPrefix(SettleStuck.item) ? "读取" : "沉淀")失败：\(why)") }
+        if unsure >= pace.most { try await halt("连续 \(pace.most) 次\(work.what.hasPrefix(SettleStuck.item) ? "读取" : "沉淀")失败：\(why)", costly: true) }
+    }
+
+    private func halt(_ why: String, costly: Bool) async throws {
+        comeback.stopped(costly: costly, library.now())
+        try await library.setSettleStopped(why)
+    }
+
+    /// 模型答话了：停着的接上
+    private func goesOn() async throws {
+        _ = comeback.over()
+        if try await library.settleStopped() != nil { try await library.setSettleStopped(nil) }
     }
 
     /// 跟窗口说一声做到哪了；没说成不耽误干活

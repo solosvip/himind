@@ -85,7 +85,7 @@ import Testing
         let ai = try FakeAIServer.start()
         defer { ai.stop() }
         func ask(_ effort: AIModelAPI.Effort?) async -> Result<String, AIClient.Failure> {
-            await OnlineAsker(client: AIClient(network: .ephemeral), name: "假模型", url: ai.base, model: FakeAIServer.model, key: FakeAIServer.key,
+            await OnlineAsker(client: AIClient(network: .ephemeral, pace: .once), name: "假模型", url: ai.base, model: FakeAIServer.model, key: FakeAIServer.key,
                               effort: effort).ask(hi)
         }
         #expect(await ask(nil) == .success("好"))

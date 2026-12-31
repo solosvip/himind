@@ -31,11 +31,14 @@ export const costText = (count: number, subscribed: boolean) => feeText(count * 
 export const heldText = (held: string, until: Date | null, now: Date) =>
   until ? held.replace('稍后自动继续', `${nextTimeText(until, now)} 自动继续`).replace('恢复后自动继续', `${nextTimeText(until, now)} 重试`) : held;
 
+/** 停住了的为什么，后面带上几点自己再试：「余额不足（15:20 自动重试）」 */
+export const stoppedText = (why: string, until: Date | null, now: Date) => (until ? `${why}（${nextTimeText(until, now)} 自动重试）` : why);
+
 export function introLines(state: ProjectIntros, subscribed: boolean, now: Date): IntroLine[] {
   const lines: IntroLine[] = [];
   const rest = `还剩 ${countText(state.waiting, ' ')} 个`;
   if (state.waiting && state.stopped) {
-    lines.push({ key: 'now', label: `中文介绍已停止生成，${rest}`, desc: state.stopped, tone: 'error', mark: 'failed', action: 'retry' });
+    lines.push({ key: 'now', label: `中文介绍已停止生成，${rest}`, desc: stoppedText(state.stopped, state.until, now), tone: 'error', mark: 'failed', action: 'retry' });
   } else if (state.waiting) {
     const action = state.filling ? 'stop' : null;
     lines.push(state.held

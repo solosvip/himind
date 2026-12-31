@@ -168,7 +168,8 @@ import Testing
         server.start()
         defer { server.stop() }
         let messages = [AIClient.Message(role: "user", content: "问")]
-        let reply = await AIClient(network: .ephemeral).ask(url: "http://127.0.0.1:\(server.port)/v1", model: "m", key: nil, messages: messages, long: true)
+        let client = AIClient(network: .ephemeral, pace: .once), url = "http://127.0.0.1:\(server.port)/v1"
+        let reply = await client.ask(url: url, model: "m", key: nil, messages: messages, long: true)
         guard case .failure(let failure) = reply else { throw Rejection(status: 500, message: "半截的不能算问成") }
         #expect(failure.reach == .shorter)
     }
@@ -187,7 +188,7 @@ import Testing
         }
         server.start()
         defer { server.stop() }
-        let client = AIClient(network: .ephemeral)
+        let client = AIClient(network: .ephemeral, pace: .once)
         var costs: [Int64?] = []
         for _ in replies {
             let url = "http://127.0.0.1:\(server.port)/v1"

@@ -52,6 +52,14 @@ struct ChatGPTTokens: Sendable {
         await post(["grant_type": "refresh_token", "client_id": clientID, "refresh_token": refreshToken, "resource": endpoints.api])
     }
 
+    /// 登录码、续期凭证都只能用一回：只有一定还没发出去的（加密连接握不上手）隔一会儿再连，断在半路的不再发
+    static func connecting<Got>(again pauses: [Duration] = [.seconds(1), .seconds(2)], _ work: () async throws -> Got) async throws -> Got {
+        for pause in pauses {
+            do { return try await work() } catch let error as URLError where error.code == .secureConnectionFailed { try await Task.sleep(for: pause) }
+        }
+        return try await work()
+    }
+
     private func post(_ form: [String: String]) async -> Result<Grant, Failure> {
         guard let url = endpoints.token else { return .failure(Failure(error: nil, said: "登录服务的地址不对")) }
         var request = URLRequest(url: url)
@@ -60,7 +68,7 @@ struct ChatGPTTokens: Sendable {
         request.httpBody = Data(Self.formEncoded(form).utf8)
         let data: Data, response: URLResponse
         do {
-            (data, response) = try await AIClient.connecting { try await session.data(for: request) }
+            (data, response) = try await Self.connecting { try await session.data(for: request) }
         } catch let error as URLError {
             return .failure(Failure(error: nil, said: AIClient.reason(error, host: url.host ?? endpoints.issuer)))
         } catch {

@@ -6,7 +6,7 @@ import Testing
 // 图片生成模型（GitHub这条线第 09 张）：各家画图接口的几种回法都拿得到图；一张只下一单，没成的不自己再下（那是花钱的）；
 // 没成的各有各的说法；登记、修改、试画走窗口的接口。全对着本机的假接口（FakeDrawServer），不调真的。
 @Suite struct ImageModelTests {
-    private func client() -> ImageClient { ImageClient(client: AIClient(network: .ephemeral), pause: .milliseconds(5)) }
+    private func client() -> ImageClient { ImageClient(client: AIClient(network: .ephemeral, pace: .once), pause: .milliseconds(5)) }
     private func target(_ fake: FakeDrawServer, key: String = FakeDrawServer.key) -> ImageClient.Target { .init(url: fake.base, model: "draw-1", key: key) }
     private func failure<T>(_ result: Result<T, AIClient.Failure>) -> String? { if case .failure(let failure) = result { failure.message } else { nil } }
 
@@ -73,7 +73,7 @@ import Testing
             #expect(fake.orders.count <= before + 1, "\(said)")
         }
         let wrong = failure(await client().draw("画", target(fake, key: "made-up-wrong-key")))
-        #expect(wrong == "密钥无效或没有权限（401）。接口返回：Incorrect API key provided: ***")
+        #expect(wrong == "密钥无效（401）。接口返回：Incorrect API key provided: ***")
         let closed = try FakeDrawServer.start()
         closed.stop()
         #expect(failure(await client().draw("画", target(closed))) == "无法连接 127.0.0.1，该服务可能未启动（本机模型需先打开）")

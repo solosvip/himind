@@ -41,7 +41,7 @@ struct TestAgent {
     /// bili：假的哔哩哔哩视频服务器和接口（FakeBiliServer）；biliPages、biliPace：手机发来的哔哩哔哩链接去哪问（FakeBiliPages）、歇多久；
     /// insPages、insPace：Instagram 的（FakeInsPages）
     /// translates：新的临时资料库开着「自动翻译」（待定第 274 张）。默认关着：选了翻译模型的检查各查各的，不多出几问来；translatePace 隔多久再来；
-    /// assistantLimits：助手的原话攒到多长就压（助手第 02 张）
+    /// assistantLimits：助手的原话攒到多长就压（助手第 02 张）；askPace：问模型一时不通隔多久再问，默认不再问，几问就是几问（AskAgain）
     static func start(library: URL? = nil, clock: TestClock? = nil, eventsHold: Duration = .milliseconds(300),
                       linkEndpoints: XLinkClient.Endpoints = .live, wechatEndpoints: WechatVideos.Endpoints = .live,
                       shortLinks: ShortLinks.Endpoints = .live, gitHub: GitHubClient.Endpoints = .nobody,
@@ -75,7 +75,7 @@ struct TestAgent {
                       insPace: CollectQueue.Pace = .init(gap: 0, tooFast: [1], offline: [0.2]),
                       promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil,
                       translates: Bool = false, translatePace: AutoTranslator.Pace = .init(),
-                      assistantLimits: Assistant.Limits = .init()) async throws -> TestAgent {
+                      assistantLimits: Assistant.Limits = .init(), askPace: AskPace = .once) async throws -> TestAgent {
         let fresh = library == nil
         if let library { try await waitForLast(on: library) }
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
@@ -112,7 +112,7 @@ struct TestAgent {
                                            biliPlays: bili?.plays(now: { clock.date }), biliAPI: bili?.api ?? URL(string: "http://127.0.0.1:9")!,
                                            biliPages: biliPages, biliPace: biliPace, insPages: insPages, insPace: insPace,
                                            translatePace: translatePace, promptPace: promptPace, promptEyes: promptEyes,
-                                           assistantLimits: assistantLimits)
+                                           assistantLimits: assistantLimits, askPace: askPace)
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
         if fresh, !translates { try await agent.library.setTranslatesNew(false) }

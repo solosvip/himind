@@ -3,8 +3,9 @@ import Foundation
 // 拆的那件活（知识库第 02 张）：照队伍一件一件做（Library+Extract），一个方向问一回，问完一个存一个，后台半路重开只重问手上那一个。
 // - 先认图里的字，再照勾的方向一个个问。视频没转过文字的先让它转；还在下载、在转的让后面的先做。
 // - 模型忙、连不上：接口说等几秒等几秒，没说的 30 秒、1 分、2 分、5 分，往后 10 分钟一回；整队等着。
-// - 没选模型、密钥不对、余额不足：整队停住，写清原因；改了模型设置、点重试、又点了开始，接上。
-// - 说不准的（接口不收、没回内容、读不懂）连着三回也停，免得后面一百条白花钱。
+// - 没选模型：整队停住，选了接上。密钥不对、余额不足：整队停住，写清原因，隔一会儿自己放一问出去试（Comeback），问成了接上；
+//   改了模型设置、点重试、又点了开始，马上接上。
+// - 说不准的（接口不收、没回内容、读不懂）连着三回也停，免得后面一百条白花钱；自己再试得更稀。
 actor Extractor {
     struct Pace: Sendable {
         /// 接口没说等多久时，头几回各等多少秒
@@ -13,6 +14,8 @@ actor Extractor {
         var look: TimeInterval = 5
         /// 说不准的连着几回就停
         var most = 3
+        /// 整队停住以后多久自己再试
+        var comeback = ComebackPace()
     }
 
     static let noModel = "未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择"
@@ -38,6 +41,7 @@ actor Extractor {
     /// 模型忙了几回、说不准了几回；问成一回清零
     private var busy = 0
     private var unsure = 0
+    private var comeback: Comeback<Never>
 
     init(library: Library, models: AIModelBook, reader: any PictureReading = PictureReader(),
          transcribe: @escaping @Sendable ([Int64]) async throws -> Void, pace: Pace = Pace()) {
@@ -46,6 +50,7 @@ actor Extractor {
         self.reader = reader
         self.transcribe = transcribe
         self.pace = pace
+        comeback = Comeback(pace.comeback)
     }
 
     /// 后台启动：上回在做的改回排着
@@ -62,12 +67,13 @@ actor Extractor {
             again = true
             return
         }
-        job = Task(priority: .utility) { await run() }
+        job = Task(priority: .utility) { await AskAgain.$queued.withValue(true) { await run() } }
     }
 
     /// 用户改了模型设置、点了重试、又点了开始：停住的整队接上
     func carryOn() async {
         (busy, unsure) = (0, 0)
+        comeback.reset()
         do {
             try await library.setExtractStopped(nil)
             for one in try await library.openExtracts() where one.until != nil {
@@ -140,7 +146,8 @@ actor Extractor {
 
     /// 还有排着的：多少秒以后再看；没有是 nil，等人叫
     private func nextLook() async -> TimeInterval? {
-        guard (try? await library.extractStopped()) == nil, let open = try? await library.openExtracts(), !open.isEmpty else { return nil }
+        guard let open = try? await library.openExtracts(), !open.isEmpty else { return nil }
+        if let why = try? await library.extractStopped() { return why == Self.noModel ? nil : max(comeback.left(library.now()), 0.05) }
         return open.compactMap(\.until).first.map { max($0.timeIntervalSinceNow, 0.05) } ?? pace.look
     }
 
@@ -156,7 +163,8 @@ actor Extractor {
     /// 挑能做的头一件做掉；没有能做的回 false
     private func step() async -> Bool {
         do {
-            guard try await library.extractStopped() == nil else { return false }
+            // 停住了：没选模型的等他选，别的到时候放一问出去试
+            if let why = try await library.extractStopped(), why == Self.noModel || comeback.left(library.now()) > 0 { return false }
             for one in try await library.openExtracts() {
                 // 模型忙、连不上：整队等到时候
                 if let until = one.until, until > Date() { return false }
@@ -297,6 +305,7 @@ actor Extractor {
         switch outcome {
         case .answer(let answer):
             (busy, unsure, answered[mark]) = (0, 0, nil)
+            try await goesOn()
             try await keep(answer, id, onTree: file.onTree, Knowledge.Split(
                 item: source.key, textVersion: source.version, direction: direction, directionVersion: file.version, model: asker.name,
                 entries: answer.entries, none: answer.none
@@ -306,12 +315,13 @@ actor Extractor {
             answered[mark] = nil
             try await miss(id, direction, "无法识别 AI 的回复", heard: heard)
         case .failed(let failure):
-            if let temporary = failure.temporary {
-                try await pause(id, temporary, failure.wait)
+            if let waits = failure.waits {
+                try await pause(id, failure, waits)
                 return false
             }
             switch failure.reach {
             case .everything:
+                comeback.stopped(library.now())
                 try await halt(id, failure.plain)
                 return false
             case .unsure:
@@ -320,11 +330,13 @@ actor Extractor {
                 try await miss(id, direction, failure.plain)
             case .thisOne, .shorter:
                 answered[mark] = nil
+                try await goesOn()
                 try await miss(id, direction, failure.plain)
             }
         }
         guard unsure < pace.most else {
             let why = try await library.extractJob(id)?.report.missed.last?.why ?? "没问成"
+            comeback.stopped(costly: true, library.now())
             try await library.setExtractStopped("连续 \(pace.most) 次拆解失败：\(why)")
             try await library.changeExtract(id) { job in
                 guard job.state == .running, !job.todo.isEmpty else { return }
@@ -363,14 +375,19 @@ actor Extractor {
     }
 
     /// 暂时不通：整队等着，到时候自己接着
-    private func pause(_ id: Int64, _ temporary: AIClient.Failure.Temporary, _ wait: Double?) async throws {
+    private func pause(_ id: Int64, _ failure: AIClient.Failure, _ waits: String) async throws {
         busy += 1
-        let delay = wait ?? pace.delays[min(busy, pace.delays.count) - 1]
-        let until = Date().addingTimeInterval(delay)
+        let until = Date().addingTimeInterval(failure.rests(busy, pace.delays))
         try await library.changeExtract(id) { job in
             guard job.state == .running else { return }
-            (job.state, job.stage, job.waits, job.until) = (.queued, nil, temporary.waits, until)
+            (job.state, job.stage, job.waits, job.until) = (.queued, nil, waits, until)
         }
+    }
+
+    /// 模型答话了：停着的接上
+    private func goesOn() async throws {
+        _ = comeback.over()
+        if try await library.extractStopped() != nil { try await library.setExtractStopped(nil) }
     }
 
     /// 要用户去改的：整队停在这里

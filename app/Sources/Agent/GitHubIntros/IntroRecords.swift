@@ -41,11 +41,12 @@ struct IntroRecords {
     func clear() throws { try database.execute("DELETE FROM github_intros") }
 
     /// 到时候了的下一个：用户点的、新收的、补写的；一样的墙上靠前的先写
-    func next(at time: Date) throws -> Job? {
+    func next(at time: Date, besides skipped: [Int64] = []) throws -> Job? {
         try database.rows("""
             SELECT item_id, rank, tries \(Self.from) AND \(Self.ready) AND (problem IS NULL OR again_at <= ?)
+              AND item_id NOT IN (SELECT value FROM json_each(?))
             ORDER BY rank, saved_at DESC, id DESC LIMIT 1
-            """, [.text(CoreDatabase.timestamp(time))]).first.flatMap { row in
+            """, [.text(CoreDatabase.timestamp(time)), .text("\(skipped)")]).first.flatMap { row in
             guard let item = row[0].integer, let rank = row[1].integer else { return nil }
             return Job(item: item, rank: rank, tries: Int(row[2].integer ?? 0))
         }

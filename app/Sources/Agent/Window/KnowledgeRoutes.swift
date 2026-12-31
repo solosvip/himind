@@ -50,7 +50,7 @@ struct KnowledgeRoutes: Sendable {
     private func study() async throws -> Response {
         var state = try await library.studyState()
         let now = await settler.status
-        if state.on, state.stopped == nil { (state.paused, state.until) = (now.waits, now.until) }
+        if state.on { (state.paused, state.until) = (state.stopped == nil ? now.waits : nil, now.until) }
         return .encoded(state)
     }
 
