@@ -113,3 +113,19 @@ export function agreement(ai: AIModels, id: string): ConfirmOptions {
     initial: 'no',
   };
 }
+
+/** 选给每日检查以前弹的那一句（助手第 09 张）：多发知识库里的句子，和自动归类各问各的 */
+export function checkAgreement(ai: AIModels, id: string): ConfirmOptions {
+  return {
+    title: `允许将新存的内容发送给「${recipientOf(ai, id)}」？`,
+    facts: [
+      ['发送', '新存的收藏、新整理的提示词、知识库新写的句子和对应的原文片段'],
+      ['一同发送', '分类的名称和说明'],
+      ['不发送', '图片、视频，和设为不给其他 AI 看的内容'],
+    ],
+    detail: '选择后先检查最近 24 小时新增的内容，以后每天晚上 9 点检查一次，只发送新增的，每次最多 240 条收藏、120 条提示词、120 句知识库内容；没有新增时不发送。可随时停用。',
+    confirmLabel: '允许并使用',
+    tone: 'choice',
+    initial: 'no',
+  };
+}

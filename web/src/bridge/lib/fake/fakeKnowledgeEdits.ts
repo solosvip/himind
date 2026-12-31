@@ -86,8 +86,10 @@ export function fakeKnowledgeEdits({ items, prompted, kb }: KnowledgeEditsAround
   function turnPrompt(row: WireRow, forward: boolean): boolean {
     const id = row.prompt!.id!, one = prompted().list.find((had) => had.id === id);
     const [now, next] = forward ? [row.was, row.text] : [row.text, row.was];
-    if (!one || (row.kind === 'renamed' ? one.title !== now : one.starred !== (forward ? !row.on : row.on))) return false;
-    const put = row.kind === 'renamed' ? { title: next! } : { starred: forward === !!row.on };
+    const on = row.kind === 'trashed' ? !!one?.trashed : one?.starred;
+    if (!one || (row.kind === 'renamed' ? one.title !== now : on !== (forward ? !row.on : row.on))) return false;
+    const set = forward === !!row.on;
+    const put = row.kind === 'renamed' ? { title: next! } : row.kind === 'trashed' ? { trashed: set ? new Date().toISOString() : undefined } : { starred: set };
     prompted().change([id], (all) => all.map((had) => (had.id === id ? { ...had, ...put } : had)));
     return true;
   }

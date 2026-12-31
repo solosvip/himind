@@ -2,6 +2,7 @@
 // 平常有编好的三批（editSamples.ts）；什么都没收过时一批都没有。撤、再改、点放哪，编的收藏和分类真的跟着变；用户后来又动过的不撤，写在 kept 里。
 // 在聊天里说「归一下」就现场归一批（begin，一步看几条），说「标星」「放进」就点名改一批（change），都在 fakeAssistant.ts 里叫。
 // 指着几处写的标注照字改（redo）：写了分类名字的换到那一类，写「拿出来」的拿出来，别的看不懂、不动。改知识库、提示词的（edit）在 fakeKnowledgeEdits.ts。
+// 每日检查那张单子（fakeCheck.ts）也是这里的一批：不进名单，点「改」真的改过去，撤了又等着点。
 // 检查经 window.__fakeShell.edits 摆布。
 import type { Category } from '../categoryProtocol';
 import { categorySet } from '../categoryProtocol';
@@ -9,6 +10,7 @@ import { EDIT_PATH, EDIT_PATHS, EDIT_PICK_PATH, EDIT_REDO_PATH, EDITS_PATH } fro
 import type { AssistantPlace } from '../assistantProtocol';
 import type { WireItem } from '../protocol';
 import { editSamples, placeOf, type WireBatch, type WirePlace, type WireRow } from './editSamples';
+import { fakeCheck, type FakeCheckControls } from './fakeCheck';
 import { fakeKnowledgeEdits, type KnowledgeEditsAround } from './fakeKnowledgeEdits';
 
 export interface FakeEditsControls {
@@ -16,6 +18,8 @@ export interface FakeEditsControls {
   list: WireBatch[];
   /** 换成这样，说变了 */
   change(id: number, next: (was: WireBatch) => WireBatch): void;
+  /** 每日检查 */
+  check: FakeCheckControls;
 }
 
 export interface FakeEditsAround extends KnowledgeEditsAround {
@@ -23,13 +27,15 @@ export interface FakeEditsAround extends KnowledgeEditsAround {
   /** 收藏、分类换成这样，说这几条变了 */
   put(next: { items?: WireItem[]; categories?: Category[] }, ids: number[]): void;
   moved(): void;
+  /** 各功能选了哪个模型 */
+  uses(): Record<string, string | undefined>;
 }
 
 /** 现场归类：一步看几条 */
 const TRIP = 6;
 const without = <T>(all: readonly T[], gone: readonly T[]) => all.filter((one) => !gone.includes(one));
 
-export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeEditsAround) {
+export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }: FakeEditsAround) {
   let list: WireBatch[] | null = null, nextRow = 10_000;
   const spots = fakeKnowledgeEdits({ items, prompted, kb });
   const empty = () => new URLSearchParams(globalThis.location?.search ?? '').has('empty');
@@ -43,6 +49,9 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeE
     change(id, next) {
       controls.list = controls.list.map((one) => (one.id === id ? next(one) : one));
       moved();
+    },
+    get check() {
+      return check.controls;
     },
   };
   const yes = (body: unknown) => ({ status: 200, body }), no = (status: number, error: string) => ({ status, body: { error } });
@@ -87,15 +96,17 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeE
   function turn(id: number, rows: number[] | undefined, forward: boolean) {
     const batch = controls.list.find((one) => one.id === id), kept: number[] = [];
     if (!batch) return no(404, '找不到这一批改动');
-    if (batch.state === 'running') return no(409, '这一批还在整理，请先停止');
-    const from = forward ? 'undone' : 'done', wanted = batch.rows.filter((one) => one.state === from && (!rows || rows.includes(one.id)));
+    if (batch.state === 'running' && batch.kind !== 'check') return no(409, '这一批还在整理，请先停止');
+    // 每日检查列的：没点过的也能改，撤了又等着点
+    const onSheet = id === check.controls.sheet, from = !forward ? 'done' : onSheet ? 'asked' : 'undone', back_to = onSheet ? 'asked' : 'undone';
+    const wanted = batch.rows.filter((one) => one.state === from && (!rows || rows.includes(one.id)));
     const next = new Map(batch.rows.map((one) => [one.id, one]));
     // 要放进去的那一类跟着撤掉了的，先放回来
     const asked = (one: WireRow) => wanted.some((had) => idsOf(had.to).includes(one.place!.id!));
     const back = forward ? batch.rows.filter((one) => one.kind === 'made' && one.state === 'undone' && asked(one)) : [];
     const order = forward ? [...new Set([...back, ...wanted])] : wanted.toReversed();
     const done = (row: WireRow) =>
-      next.set(row.id, row.options.length && !forward ? { ...row, state: 'unsure', to: [] } : { ...row, state: forward ? 'done' : 'undone' });
+      next.set(row.id, row.options.length && !forward ? { ...row, state: 'unsure', to: [] } : { ...row, state: forward ? 'done' : back_to });
     for (const row of order) {
       if (apply(row, forward)) done(row);
       else kept.push(row.id);
@@ -124,7 +135,10 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeE
   }
 
   async function answer(method: string, path: string, raw: string | undefined, params = new URLSearchParams()) {
-    if (path === EDITS_PATH) return yes({ batches: controls.list.map(summary) });
+    if (check.paths.includes(path)) return check.answer(method, path, raw);
+    // 眼下这张检查单不列；以前的几张，改过的才列
+    const listed = (one: WireBatch) => one.kind !== 'check' || (one.id !== check.controls.sheet && count(one, 'done') > 0);
+    if (path === EDITS_PATH) return yes({ batches: controls.list.filter(listed).map(summary) });
     if (path === EDIT_PATH) return yesOr(controls.list.find((one) => one.id === Number(params.get('id'))));
     if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
     const { batch, rows, row, category } = JSON.parse(raw ?? '{}') as { batch: number; rows?: number[]; row: number; category?: number };
@@ -133,9 +147,9 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeE
   }
   const yesOr = (batch: WireBatch | undefined) => (batch ? yes(batch) : no(404, '找不到这一批改动'));
 
-  const add = (batch: Omit<WireBatch, 'id' | 'began_at'>) => {
+  const add = (batch: Omit<WireBatch, 'id' | 'began_at'>, at = new Date().toISOString()) => {
     const id = Math.max(0, ...controls.list.map((one) => one.id)) + 1;
-    controls.list = [{ ...batch, id, began_at: new Date().toISOString() }, ...controls.list];
+    controls.list = [{ ...batch, id, began_at: at }, ...controls.list];
     return id;
   };
   const filed = (item: WireItem, to: WirePlace[], from: WirePlace[] = [], more: Partial<WireRow> = {}): WireRow =>
@@ -144,6 +158,11 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeE
     for (const row of rows) if (row.state === 'done') apply(row, true);
     set(id, { rows: [...controls.list.find((one) => one.id === id)!.rows, ...rows] });
   };
+
+  const check = fakeCheck({
+    ...{ items, categories, prompted, moved, add, set, on: () => !!uses().dailyCheck, nextRow: () => nextRow++ },
+    one: (id) => controls.list.find((had) => had.id === id),
+  });
 
   /** 把没分类的归一遍：一步看几条，最后建一个新分类 */
   function begin() {
@@ -244,5 +263,6 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeE
   /** 凭着原话改的 */
   const quotes = (id: number) => controls.list.find((one) => one.id === id)?.rows.some((one) => one.quote) ?? false;
   const undo = (id: number) => turn(id, undefined, false);
-  return { controls, paths: EDIT_PATHS as readonly string[], answer, begin, change, edit, asks, redo, unredo, nameOf, summaryOf, quotes, undo };
+  const paths: readonly string[] = [...EDIT_PATHS, ...check.paths];
+  return { controls, paths, answer, begin, change, edit, asks, redo, unredo, nameOf, summaryOf, quotes, undo };
 }

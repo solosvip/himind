@@ -1,6 +1,6 @@
 // 一批改动的底子：改了哪几处，和说到的那几条收藏。那几条对外就是一张列表（ItemsFeed）：在右边打开、标星、放进分类、移到废纸篓都照旧用。
 // 正在归类的，后台看完一趟推一声，再要一遍；新说到的收藏拿齐了，和改动一起换上。撤、再改、点放哪都在这里做，没动成的几处提示条说一声。
-// 一批一直是同一个底子：停在哪一格、展开了哪几组也记在这儿，退回来还是原样。
+// 一批一直是同一个底子：停在哪一格、展开了哪几组也记在这儿，退回来还是原样。每日检查那张单子（checkFeed.ts）每回都先问一声是哪一批：换了新的一批，底子还是这一个。
 import type { EditBatch, EditDone, Item, Result, WindowShell } from '../../bridge';
 import { createFeedCore, type ItemsFeed } from '../../item-list';
 import { createStore, showToast } from '../../parts';
@@ -14,6 +14,7 @@ export interface EditView {
 }
 
 export interface EditFeed extends ItemsFeed {
+  /** 哪一批；一张检查单都还没有的是 0 */
   readonly id: number;
   /** 还没要到、没有这一批的是 null（snapshot 的 status、message 说为什么） */
   batch(): EditBatch | null;
@@ -22,6 +23,8 @@ export interface EditFeed extends ItemsFeed {
   /** 撤掉、撤了的再改一次；rows 不写是整批 */
   undo(rows?: readonly number[]): Promise<void>;
   redo(rows?: readonly number[]): Promise<void>;
+  /** 每日检查列的：这几处不改，以后也不再提；on 写 false 是又放回单子 */
+  decline(rows: readonly number[], on: boolean): Promise<void>;
   /** 拿不准的放进哪一类；null 是又不放了 */
   pick(row: number, category: number | null): Promise<void>;
   readonly view: ReturnType<typeof createStore<EditView>>;
@@ -33,7 +36,9 @@ export interface EditFeed extends ItemsFeed {
   reveal: ((id: number) => void) | null;
 }
 
-type FeedShell = Pick<WindowShell, 'edits' | 'lookup' | 'subscribe'>;
+export type FeedShell = Pick<WindowShell, 'edits' | 'check' | 'lookup' | 'subscribe'>;
+/** 是哪一批；还没有的是 null */
+type Which = () => Promise<Result<number | null>>;
 
 const made = new WeakMap<WindowShell['edits'], Map<number, EditFeed>>();
 
@@ -48,7 +53,8 @@ export function editFeed(shell: WindowShell, id: number): EditFeed {
 /** 按编号要收藏，一次最多这么多（后台的上限） */
 const MOST = 3000;
 
-export function createEditFeed(shell: FeedShell, id: number): EditFeed {
+export function createEditFeed(shell: FeedShell, of: number | Which): EditFeed {
+  const which: Which = typeof of === 'number' ? async () => ({ ok: true, value: of }) : of;
   let batch: EditBatch | null = null, asking = false, again = false, whole = false, watching = false, live = false, off: (() => void) | undefined;
   const known = new Map<number, Item>(), met = createStore<readonly number[]>([]);
   const core = createFeedCore(shell as WindowShell, { items: [], start: 0, total: 0, counted: true, status: 'loading', held: null }, {
@@ -81,8 +87,8 @@ export function createEditFeed(shell: FeedShell, id: number): EditFeed {
     asking = true;
     do {
       again = false;
-      const reply = await shell.edits.one(id);
-      if (reply.ok) await take(reply.value);
+      const at = await which(), reply = at.ok && at.value !== null ? await shell.edits.one(at.value) : at;
+      if (reply.ok) await take(reply.value as EditBatch | null);
       else {
         if (reply.reason === 'gone') batch = null;
         core.failed(reply);
@@ -91,7 +97,8 @@ export function createEditFeed(shell: FeedShell, id: number): EditFeed {
     asking = false;
   }
 
-  async function take(now: EditBatch) {
+  async function take(now: EditBatch | null) {
+    if (!now) return show(now);
     const missing = wanted(now).filter((one) => whole || !known.has(one));
     whole = false;
     if (missing.length) await look(missing);
@@ -100,10 +107,10 @@ export function createEditFeed(shell: FeedShell, id: number): EditFeed {
     if (done.length) met.set(done);
   }
 
-  function show(now: EditBatch) {
+  function show(now: EditBatch | null) {
     batch = now;
-    live ||= now.state === 'running';
-    const items = wanted(now).flatMap((one) => known.get(one) ?? []);
+    live ||= now?.state === 'running';
+    const items = now ? wanted(now).flatMap((one) => known.get(one) ?? []) : [];
     core.set({ items, start: 0, total: items.length, counted: true, status: 'ready' });
   }
 
@@ -115,13 +122,15 @@ export function createEditFeed(shell: FeedShell, id: number): EditFeed {
     if (length) showToast(`${length} 处后来又有改动，保持原样`, { icon: 'info' });
   }
 
+  const id = () => (typeof of === 'number' ? of : (batch?.id ?? 0));
   const feed: EditFeed = {
-    id,
+    get id() { return id(); },
     batch: () => batch,
     item: (one) => known.get(one),
     again: () => void ask(true),
-    undo: (rows) => turn(shell.edits.undo(id, rows), '撤销'),
-    redo: (rows) => turn(shell.edits.redo(id, rows), '再改一次'),
+    undo: (rows) => turn(shell.edits.undo(id(), rows), '撤销'),
+    redo: (rows) => turn(shell.edits.redo(id(), rows), batch?.kind === 'check' ? '修改' : '再改一次'),
+    decline: (rows, on) => turn(shell.check.decline(id(), rows, on), on ? '保存' : '放回单子'),
     pick: (row, category) => turn(shell.edits.pick(row, category), '放进分类'),
     view: createStore<EditView>({ tab: 'fit', open: new Set() }),
     live: () => live,

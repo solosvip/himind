@@ -8,6 +8,7 @@ export { TopicTools } from './lib/TopicTools';
 export { TopicView } from './lib/TopicView';
 export type { Edited } from './lib/edited/placeEdited';
 export { usePicked } from './lib/edited/picked';
+export { SaidChange } from './lib/edited/SaidChange';
 export { stepBack } from './lib/steps/useSteps';
 export { Editor } from './lib/Editor';
 export { startEditing, stopEditing, useEditing } from './lib/editing';

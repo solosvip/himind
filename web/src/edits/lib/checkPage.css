@@ -1,0 +1,43 @@
+/* 每日检查那张单子：一条三行字（叫什么、为什么说它不对、从什么改成什么），后面两颗按钮。只引用令牌（styles/editPage.css 和 tokens.css） */
+.ck-day { margin: 0; font: var(--type-title); font-variant-numeric: tabular-nums; }
+.ck > section { margin-top: var(--sp-16); }
+.ck > section + section { margin-top: var(--sp-24); }
+.ck .ed-h { margin: 0 0 var(--sp-4); }
+.ck-row {
+  position: relative; display: flex; align-items: center; gap: var(--sp-16); min-height: var(--edit-check); margin: 0 calc(-1 * var(--sp-12));
+  padding: 0 var(--sp-12); border-radius: var(--r-side);
+}
+.ck-row:hover { background: var(--c-row-hover); }
+.ck-row[data-selected] { background: var(--c-row-select); }
+.ck-row + .ck-row::before, .ed-note + .ck-row::before {
+  content: ''; position: absolute; inset: 0 var(--sp-12) auto calc(var(--sp-12) + var(--edit-check-face) + var(--sp-12)); height: var(--line-box);
+  box-shadow: var(--sh-line-top); pointer-events: none;
+}
+.ck-row .ed-open { gap: var(--sp-12); padding: var(--sp-8) 0; }
+.ck-row .ed-open > .avatar[data-size] { --avatar-size: var(--edit-check-face); }
+.ck-face { display: grid; flex: none; place-items: center; width: var(--edit-check-face); height: var(--edit-check-face); color: var(--c-icon); }
+.ck-row [data-content] { flex: 1; min-width: 0; }
+.ck-row b { display: block; font: var(--type-ui-strong); }
+.ck-row small { display: block; margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.ck-way { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; margin-top: var(--sp-4); font: var(--type-caption); color: var(--c-text); }
+.ck-way > .icon { flex: none; color: var(--c-icon); }
+.ck-way > :is(s, i, span) { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.ck-way > i { flex: none; font-style: normal; }
+.ck-way > :is(s, i) { color: var(--c-text-2); }
+.ck-way s { text-decoration-color: var(--c-text-3); }
+.ck-way > .ck-said { font: var(--type-ui); line-height: var(--edit-check-line); white-space: normal; overflow-wrap: anywhere; }
+.ed-item .ck-quote { white-space: normal; }
+.ck-row[data-off] .ck-way, .ck-row[data-off] .ck-face { opacity: var(--edit-off); }
+.ck-row :is(.ck-way, .ck-face) { transition: opacity var(--dur-fast); }
+/* 几种按钮换着出，占的地方一样宽：换的时候左边的字不挪 */
+.ck-acts { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--sp-6); width: var(--edit-check-acts); }
+
+/* 工具栏上那一颗比旁边的圆按钮矮，和它齐中线 */
+.tb-right > .ck-all { align-self: center; }
+
+/* 窄了，按钮落到字的下面 */
+@container edits (max-width: 459px) {
+  .ck-row { flex-wrap: wrap; gap: 0; padding-bottom: var(--sp-12); }
+  .ck-row .ed-open { flex-basis: 100%; padding-bottom: var(--sp-6); }
+  .ck-acts { justify-content: flex-start; width: auto; padding-left: calc(var(--edit-check-face) + var(--sp-12)); }
+}

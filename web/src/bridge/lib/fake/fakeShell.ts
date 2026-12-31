@@ -105,7 +105,7 @@ export function fakeTransport(): Transport {
   let waiting: WireItem[] = [];
   // 「视频转写」选了本机模型时，设好没有看本地语音识别下好、开着没有（models 在下面才有，问的时候才读）
   const settings = fakeSettings(() => models.controls.models.asr);
-  const ai = fakeAI(() => deliver({ type: 'prompts', ids: [] }));
+  const ai = fakeAI((feature) => deliver(feature === 'dailyCheck' ? { type: 'assistant' } : { type: 'prompts', ids: [] }));
   const phone = fakePhone(), telegram = fakeTelegram(), stars = fakeStars(), higithub = fakeHiGitHub(), intros = fakeIntroWriting(() => controls, deliver);
   // 整理备份那边动了：详情里「从备份恢复」跟着换（detailBackups 在下面才有，动的时候才读）
   const backup = fakeBackup({ touched: (folders) => detailBackups.touched(folders) });
@@ -154,7 +154,7 @@ export function fakeTransport(): Transport {
   const models = fakeLocal(), comments = fakeComments(), translating = fakeAutoTranslate(() => ai.translator());
   const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator(), changed });
   const { assistant, reports, edits } = fakeAssistant({ items: () => controls.items, categories: () => controls.categories,
-    prompted: () => prompts.controls, ready: () => !!ai.controls.uses.assistant, kb: kbChanged, moved: () => deliver({ type: 'assistant' }),
+    prompted: () => prompts.controls, uses: () => ai.controls.uses, kb: kbChanged, moved: () => deliver({ type: 'assistant' }),
     put: (next, ids) => void (Object.assign(controls, next), next.categories && deliver({ type: 'categories' }), ids.length && changed(ids)) });
   const saves = fakeSaves((folder) => settings.controls.exports.placed.includes(folder));
   // 一条的详情（删过的评论拿掉），和回给窗口的一样

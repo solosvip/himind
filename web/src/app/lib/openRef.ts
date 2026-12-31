@@ -1,8 +1,8 @@
 // 助手指着的一样东西，点了去哪看：主题、条目、报告、改过的一批到它自己那一页；提示词到提示词那一页打开它；收藏到它那个来源的列表里打开，标出抄的那句原话。
 import type { AssistantRef, EditRow, WindowShell } from '../../bridge';
-import { walkTo } from '../../edits';
+import { checkFeed, walkTo } from '../../edits';
 import { markSource } from '../../library';
-import { editPage, kbPage, navGo, pageKey, promptsPage, reportPage } from '../../nav';
+import { checkPage, editPage, kbPage, navGo, pageKey, promptsPage, reportPage } from '../../nav';
 import { showToast } from '../../parts';
 import { promptData, promptView } from '../../prompts';
 import { openTopic } from '../../topic-page';
@@ -19,7 +19,7 @@ export function openRef(shell: WindowShell, reach: (page: string, id: number) =>
   if (kind === 'topic') return openTopic(key);
   if (kind === 'entry') return navGo(kbPage(['entry', key]));
   if (kind === 'report') return navGo(reportPage(id!));
-  if (kind === 'edit') return navGo(editPage(id!));
+  if (kind === 'edit') return navGo(checkFeed(shell).sheet.get()?.batch === id ? checkPage() : editPage(id!));
   if (kind === 'item') {
     const to = { source: source!, path: [] };
     markSource(id!, quote);

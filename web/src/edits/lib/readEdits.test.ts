@@ -12,7 +12,7 @@ const [cook, photo, camp] = [place(1, '做菜'), place(2, '影像'), place(9, '�
 const made = (change: Partial<EditRow> = {}) => row(null, { kind: 'made', place: camp, ...change });
 const batch = (rows: EditRow[], change: Partial<EditBatch> = {}): EditBatch => ({
   id: 3, kind: 'sort', title: '整理尚未归类的', state: 'done', problem: null, beganAt: new Date(0), total: 20, seen: 20, unsorted: 10,
-  counts: new Map([[1, 4], [2, 8]]), rows, ...change,
+  counts: new Map([[1, 4], [2, 8]]), looked: null, rows, ...change,
 });
 const order = ({ id }: EditPlace) => [2, 1, 9].indexOf(id ?? 0);
 

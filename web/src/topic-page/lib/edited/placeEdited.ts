@@ -113,6 +113,9 @@ function slice(all: readonly Piece[], from: number, to: number): Piece[] {
   });
 }
 
+/** 一整句从 was 改成 now，不在页上也能画（SaidChange.tsx） */
+export const redline = (was: string, now: string): Piece[] => redrawn([{ style: 'text', text: now }], 0, was, now, true);
+
 /** at 起写着 now 的那几个字，原来是 was：画成旧的划掉、新的挨着写。whole：说的是一整句，差得太多就整句换 */
 function redrawn(all: readonly Piece[], at: number, was: string, now: string, whole: boolean): Piece[] {
   const text = textOf(all), after = text.length - at - now.length, old = text.slice(0, at) + was + text.slice(at + now.length);

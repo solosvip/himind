@@ -53,7 +53,7 @@ import Testing
         }.joined(separator: "\n"))
     }
 
-    @Test("选好模型马上看最近一天的：没分类的、AI 放错的列上来，什么都没动；他自己放的、不给看的、更早的不问。到晚上 9 点才又看一回，没有新的一次都不问")
+    @Test("选好模型马上看最近一天的：没分类的、AI 放错的列上来，什么都没动；他自己放的、不给看的、更早的不问。到晚上 9 点才又看一回，没有新的一次都不问；停用了不再动")
     func looks() async throws {
         let model = Desk.Listener("甲"), desk = try await Self.desk(model)
         defer { desk.agent.stop() }
@@ -92,7 +92,15 @@ import Testing
         desk.clock.advance(days: 1)
         await Self.look(desk)
         #expect(model.asked.count == 2)
-        #expect(try await Self.sheet(desk) == .init(on: true, batch: 2, left: 3, checkedAt: desk.clock.date))
+        let seen = desk.clock.date
+        #expect(try await Self.sheet(desk) == .init(on: true, batch: 2, left: 3, checkedAt: seen))
+        // 不用了：到点、有新的都不问，列着的还在
+        try await Self.choose(desk, nil)
+        _ = try await KnowledgeLibraryTests.keep(desk.agent.agent.library, "9907", "海报的字距怎么调")
+        desk.clock.advance(days: 2)
+        await Self.look(desk)
+        #expect(model.asked.count == 2)
+        #expect(try await Self.sheet(desk) == .init(on: false, batch: 2, left: 3, checkedAt: seen))
     }
 
     @Test("点改就改、算他定的，撤了又等他点；点不改的还能放回；点过不改的、撤过的以后不再列；他自己后来放好了的，单子上跟着没了")
@@ -148,12 +156,12 @@ import Testing
         model.answer = { given in
             if given.contains("句，回") {
                 return .success(given.matches(of: /【(\d+)】「[^」]*」里的一句：([^\n]+)/).map { match in
-                    if match.2.contains("磨细") { return "\(match.1)｜错｜滴得太快的磨细一格｜两分钟就滴完的磨细一格｜少说了是什么时候" }
-                    if match.2.contains("滤纸") { return "\(match.1)｜错｜滤纸冲两遍｜滤纸要冲两遍才行｜编的原话" }
-                    return "\(match.1)｜没说｜原文没讲"
+                    if match.2.contains("磨细") { return "\(match.1)｜两分钟就滴完的磨细一格｜条件：少说了是什么时候｜滴得太快的磨细一格" }
+                    if match.2.contains("滤纸") { return "\(match.1)｜滤纸要冲两遍才行｜数：编的原话｜滤纸冲两遍" }
+                    return "\(match.1)｜没有｜原文没讲｜没说"
                 }.joined(separator: "\n"))
             }
-            return .success(given.contains("蓝色的船") ? "1｜题目：窗台上的纸船｜说的不是船\n2｜不是｜作者在介绍文章\n3｜题目：别的｜换一个\n4｜放：图片 › \(shelf)｜放错了" : "")
+            return .success(given.contains("蓝色的船") ? "1｜纸船的图片｜题目：窗台上的纸船｜说的不是船\n2｜一段介绍｜不是｜作者在介绍文章\n3｜一张图｜题目：别的｜换一个\n4｜雪夜的图片｜放：图片 › \(shelf)｜放错了" : "")
         }
         let before = try await scene.snapshot(), prompts = try AssistantPromptTests.state(desk)
         try await Self.choose(desk, "甲")
@@ -277,13 +285,14 @@ import Testing
         #expect(moved.status == 200 && moved.body["uses"]["dailyCheck"] == .null)
     }
 
-    @Test("认它回的几行：多了空格、少了为什么、写成中文冒号都认；认不出来的、编号不对的当没说") func reads() {
-        let faults = CheckScript.faults("1｜对\n2 | 不是 | 作者的介绍\n【3】｜题目：「夜里的纸船」\n4｜放到：图片 › 人像｜是人\n5｜说不好\n9｜不是", 5)
+    @Test("认它回的几行：多了空格、少了为什么、写成中文冒号都认；认不出来的、编号不对的、写不出错在哪一样的当没说") func reads() {
+        let faults = CheckScript.faults("1｜码头的图片｜对\n2 | 一段介绍 | 不是 | 作者的介绍\n【3】｜纸船的图片｜题目：「夜里的纸船」\n4｜女孩的图片｜放到：图片 › 人像｜是人\n5｜说不好\n9｜目录｜不是", 5)
         #expect(faults.keys.sorted() == [1, 2, 3])
         #expect(faults[1]?.fault == .notPrompt && faults[1]?.why == "作者的介绍")
         #expect(faults[2]?.fault == .title("夜里的纸船") && faults[2]?.why == nil && faults[3]?.fault == .shelf("图片 › 人像"))
-        let verdicts = CheckScript.verdicts("1｜对\n2｜错｜改好的｜「原话」｜数写错了\n3｜错｜只写了改好的\n4｜没说", 4)
+        let verdicts = CheckScript.verdicts("1｜原话｜一样｜对\n2｜「原话」｜数字：数写错了｜改好的\n3｜原话｜数：没写改成什么\n4｜没有｜没提｜没说\n5｜「原话」｜说得不够准确｜换个说法", 5)
         #expect(verdicts.keys.sorted() == [1, 3])
-        #expect(verdicts[1]?.verdict == .wrong(text: "改好的", quote: "原话") && verdicts[1]?.why == "数写错了" && verdicts[3]?.verdict == .unsaid)
+        #expect(verdicts[1]?.verdict == .wrong(text: "改好的", quote: "原话") && verdicts[1]?.why == "数写错了")
+        #expect(verdicts[3]?.verdict == .unsaid && verdicts[3]?.why == "没提")
     }
 }

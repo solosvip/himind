@@ -53,14 +53,11 @@ export interface FakeAssistantControls {
   places: AssistantPlace[];
 }
 
-export interface FakeAssistantAround extends Omit<FakeReportsAround, 'prompts'>, FakeEditsAround {
-  /** 给「助手」选了模型没有 */
-  ready(): boolean;
-}
+export type FakeAssistantAround = Omit<FakeReportsAround, 'prompts'> & FakeEditsAround;
 
 const CLIP = 24;
 
-export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
+export function fakeAssistant(around: FakeAssistantAround) {
   const { items, moved } = around, reports = fakeReports({ ...around, prompts: () => around.prompted().list }), edits = fakeEdits(around);
   let nextLine = 1, nextTalk = 1;
   const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [] };
@@ -259,7 +256,7 @@ export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
       const notes = body.notes?.map((one) => ({ ...one, title: edits.nameOf(one.row) ?? '' }));
       if (!body.text?.trim() && !notes?.length) return no(400, 'text 不能是空的');
       if (running()) return no(409, '上一句还没有答完');
-      if (!ready()) return no(428, '未选择模型，请在设置的「AI 功能」中为「助手」选择');
+      if (!around.uses().assistant) return no(428, '未选择模型，请在设置的「AI 功能」中为「助手」选择');
       const place = body.place ?? {}, asked_at = new Date().toISOString();
       const line: WireLine = { id: nextLine++, said: body.text?.trim() ?? '', asked_at, state: 'running', answer: '', doing: { kind: 'think' }, refs: [] };
       if (place.quote) line.quote = place.quote;

@@ -13,7 +13,8 @@ export interface TurnProps {
 }
 
 export function Turn({ feed, rows, title }: TurnProps) {
-  if (feed.batch()?.state === 'running') return <span className="ed-acts"><i /><i /></span>;
+  const batch = feed.batch();
+  if (batch?.state === 'running' && batch.kind !== 'check') return <span className="ed-acts"><i /><i /></span>;
   const back = rows.filter((one) => one.state === 'done'), ids = (back.length ? back : rows).map((one) => one.id);
   // 改了几样的，多半是说放得不对
   const about = back.find((one) => one.kind === 'filed') ?? back[0];

@@ -12,6 +12,8 @@ export interface EditPageProps extends Pick<ItemListProps, 'actions' | 'width' |
   onOpen(item: Item): void;
   /** 去看改的是知识库哪一页、哪条提示词 */
   onSpot(row: EditRow): void;
+  /** 给每日检查选模型 */
+  onModel(at: HTMLElement): void;
   onMenu(item: Item, at: { x: number; y: number }, ring: HTMLElement | undefined): void;
 }
 

@@ -25,7 +25,7 @@ export interface PaperSideInput {
 }
 
 export function usePaperSide({ shell, paper, detail, beside, categories, motion, reach }: PaperSideInput) {
-  const report = paper?.kind === 'report' ? paper.feed : null, edit = paper?.kind === 'edit' ? paper.feed : null;
+  const report = paper?.kind === 'report' ? paper.feed : null, edit = paper && paper.kind !== 'report' ? paper.feed : null;
   const show = (item: Item, dir = 0) => {
     paper?.feed.hold(item.id, item);
     if (detail !== null && detail !== item.id) motion.swap(dir);
