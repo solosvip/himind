@@ -27,7 +27,21 @@ window.__verdict = (() => {
         !near(middle(line), middle(pick), 1.5) && `线在 ${middle(line).toFixed(1)}，字的正中在 ${middle(pick).toFixed(1)}`,
       ].filter(Boolean).map((said) => `第 ${i + 1} 条${said}`);
     });
+    const ends = new Set(all('.tp-choices .tp-when i').map((one) => box(one).right.toFixed(1)));
+    if (ends.size > 1) wrong.push(`点不在一条竖线上：${[...ends].join('、')}`);
     return wrong.length === 0 || wrong.join('；');
+  };
+  /** 出处的名字太长：标记和出处各占一行，前头没有「·」（剪在左边界外面）；名字截断，日子写全 */
+  const longName = () => {
+    const small = q('.tp-basis small'), [mark, who] = all(':scope > span', small), one = q('.tp-who', who), name = q('span', one);
+    const left = (el) => el.getBoundingClientRect().left, start = left(q('.tp-basis button > span:last-child'));
+    const cut = getComputedStyle(small).clipPath, dotEnd = left(who) + parseFloat(cut.split(' ').at(-1)), day = document.createRange();
+    day.selectNodeContents(one.lastChild);
+    return [
+      box(who).top <= box(mark).top && '没换行', !near(left(one), start, 0.6) && '换行以后没对齐',
+      (!cut.startsWith('inset(') || dotEnd > start + 0.6) && '「·」露着', name.scrollWidth <= name.clientWidth && '名字没截',
+      day.getBoundingClientRect().right > box(small).right + 0.6 && '日子被截了', !/ · .*\d+月\d+日$/.test(one.textContent) && one.textContent,
+    ].filter(Boolean).join('、') || true;
   };
   const headed = (at) => q(`${at} header`)?.textContent.replace('综合', '综合 ');
   /** 旁边列的：由几句得来，那几句各是什么 */
@@ -124,7 +138,7 @@ window.__verdict = (() => {
   };
   const come = () => `${all('.tp-choices > li').length} 条结论，${all('.tp-myths li').length} 条误解，收着 ${written().length} 节`;
   return {
-    order, choice, lined, strings, panel, people, into, back, leaf, under, narrow, come,
+    order, choice, lined, strings, longName, panel, people, into, back, leaf, under, narrow, come,
     section: fold, rows, opened, toggle, byKey, pairs, twice, bylines, sprouts, everything, leave,
   };
 })();

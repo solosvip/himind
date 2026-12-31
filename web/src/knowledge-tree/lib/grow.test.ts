@@ -15,6 +15,8 @@ const SPECS: Record<string, TreeSpec> = {
   几十个主题: { trunks: [3, 3, 2], topics: [6, 4, 8], heaps: 6 },
   分支里挤: { trunks: [4, 4, 4], topics: [18], twigs: 4, items: 9, heaps: 8 },
   主题太多只给数: { trunks: [5, 6, 5], topics: [40], unlisted: true, items: 12, heaps: 8, grain: 'month' },
+  没有分支: { trunks: [17, 10, 9, 14, 8, 4, 7, 10, 3, 6, 5, 2, 3, 1], direct: true, heaps: 8 },
+  没有分支只给数: { trunks: [170, 90, 60, 1, 140], direct: true, unlisted: true, heaps: 8 },
 };
 
 const numbers = (out: Grown) => [
@@ -38,6 +40,13 @@ const names = (out: Grown): Span[] => [
   })),
   ...out.trunkNames.map((name) => ({ left: name.x - out.trunkSize * 0.56, right: name.x + out.trunkSize * 0.56, top: name.top, bottom: name.bottom })),
 ];
+
+/** 哪根主干的名字上有线穿过去 */
+const crossed = (out: Grown) => out.trunkNames.filter((name) => {
+  const [left, right] = [name.x - out.trunkSize * 0.5, name.x + out.trunkSize * 0.5];
+  const inside = ([x, y]: readonly [number, number]) => x > left && x < right && y > name.top && y < name.bottom;
+  return out.strands.some(({ path }) => Array.from({ length: 56 }, (_, n) => pointOn(path, 7 + (n >> 3), (n % 8) / 8)).some(inside));
+}).map((name) => name.name);
 
 describe.each(Object.entries(SPECS))('%s', (_label, spec) => {
   const out = grow(spec);
@@ -82,17 +91,37 @@ describe.each(Object.entries(SPECS))('%s', (_label, spec) => {
   });
 
   it('主干的名字底下不穿线', () => {
+    expect(crossed(out)).toEqual([]);
+  });
+});
+
+describe('没有分支的主干，名字写在自己那一枝顶上', () => {
+  const LONG = '家里的电子设备和网络怎么摆';
+  const made = testTree(SPECS.没有分支!);
+  const tree = { ...made, trunks: made.trunks.map((trunk, i) => (i === 6 ? { ...trunk, name: LONG } : trunk)) };
+
+  it.each([[1144, 830], [804, 690], [504, 570]])('%i×%i：正对着那一枝，不压别的，也没有线穿过去（防：名字另排一行，和自己那一枝错开）', (width, height) => {
+    const out = growTree(tree, { width, height }, measure, SINCE);
+    expect(out.width).toBe(width);
+    expect(out.trunkNames.map((name) => name.trunk)).toEqual(tree.trunks.map((_, i) => i));
     for (const name of out.trunkNames) {
-      const span = { left: name.x - out.trunkSize * 0.5, right: name.x + out.trunkSize * 0.5, top: name.top, bottom: name.bottom };
-      for (const strand of out.strands) {
-        for (let i = 7; i < 14; i++) {
-          for (let q = 0; q < 8; q++) {
-            const [x, y] = pointOn(strand.path, i, q / 8);
-            expect(x > span.left && x < span.right && y > span.top && y < span.bottom).toBe(false);
-          }
-        }
-      }
+      const stem = out.stems.find((one) => one.trunk === name.trunk)!;
+      expect([name.x, name.bottom, name.lift]).toEqual([stem.x, stem.nameY, 0]);
     }
+    const spans = names(out);
+    for (let i = 0; i < spans.length; i++) for (let j = i + 1; j < spans.length; j++) expect(overlap(spans[i]!, spans[j]!), `${i} 压着 ${j}`).toBe(false);
+    expect(crossed(out)).toEqual([]);
+    // 上头不够高的截短，不伸出画布
+    expect(out.trunkNames.every((name) => name.top >= 0)).toBe(true);
+    expect(out.trunkNames.filter((name) => name.cut).map((name) => name.name)).toEqual(height < 600 ? [LONG] : []);
+  });
+
+  it('中间的能长高，两边的矮一点（防：最边上一根又细又高）', () => {
+    const { stems, width } = growTree(tree, DESK, measure, SINCE);
+    const high = (stem: (typeof stems)[number]) => 900 - 176 - 226 - stem.y;
+    const edge = stems.filter((stem) => Math.abs(stem.x - width / 2) > width * 0.42);
+    expect(edge.length).toBeGreaterThan(1);
+    expect(Math.max(...edge.map(high))).toBeLessThan(90);
   });
 });
 

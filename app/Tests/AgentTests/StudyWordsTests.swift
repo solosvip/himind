@@ -37,6 +37,7 @@ import Testing
         #expect(kept.since == "2026-07" && kept.until.isEmpty && kept.who.isEmpty && kept.holds.isEmpty, "\(kept)")
         let fine = try check("2026-07", "2026-07-20", "老周")
         #expect(fine.troubles.isEmpty && fine.kept.claims.first?.until == "2026-07-20" && fine.kept.claims.first?.who == "老周")
+        #expect(try check("", "", "老周（camp.example.org转述）").kept.claims.first?.who == "老周（camp.example.org 转述）", "英文和「转述」之间空一格")
     }
 
     // MARK: - 跟着改的把关

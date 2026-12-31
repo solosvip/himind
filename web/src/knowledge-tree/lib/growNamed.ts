@@ -1,7 +1,7 @@
 // 最近更新那一页的树：只写亮着的那几处的名字，别的叶子可以缩小让地方。摆得下就把这一屏几回要写的名字都先留好位置，
 // 换着点时树不挪；留不下只给点中的这一回留。只有计算。
 import type { KnowledgeTree } from '../../bridge';
-import type { Measure, Squeeze } from './arrange';
+import { crownOf, type Measure, type Squeeze } from './arrange';
 import { boxOf, lay, type Grown, type Size } from './grow';
 import { grainsFor, planOf, type Grain, type Plan } from './plan';
 import { roomFor, titlesOf, type Chains } from './titles';
@@ -35,8 +35,18 @@ export function growNamed(tree: KnowledgeTree, shown: Size, measure: Measure, si
   const plans = new Map<Grain, Plan>();
   const planFor = (grain: Grain): Plan => plans.get(grain) ?? plans.set(grain, planOf(tree, grain, since)).get(grain)!;
   const written = (grown: Grown): Grown => {
-    const says = titlesOf(grown.plan, now);
-    return { ...grown, stems: grown.stems.map((stem) => ({ ...stem, says: says.get(stem.key) ?? '' })) };
+    const titles = titlesOf(grown.plan, now);
+    const stems = grown.stems.map((stem) => {
+      const says = titles.get(stem.key) ?? '';
+      return { ...stem, says, length: says ? measure(says, grown.nameSize, false) : 0 };
+    });
+    // 写在一枝顶上的主干名字：挨着这一回真写出来的小字，没写小字的落到叶子上头
+    const trunkNames = grown.trunkNames.flatMap((name) => {
+      if (name.lift === undefined) return name;
+      const long = measure(name.name, grown.trunkSize, true);
+      return crownOf(stems.find((stem) => stem.trunk === name.trunk)!, name.name, long, grown.trunkSize) ?? [];
+    });
+    return { ...grown, stems, trunkNames };
   };
   const attempt = ({ grain, squeeze }: Way, entries: readonly Chains[], width = box.width): Grown | null => {
     const plan = planFor(grain);
@@ -44,8 +54,9 @@ export function growNamed(tree: KnowledgeTree, shown: Size, measure: Measure, si
     return 'needs' in out ? null : written(out);
   };
   // 「一根主干一根茎」只剩几根光杆，看不出长到哪个主题上：叶子缩到头还摆不下才用它
-  const fine = grainsFor(tree).filter((grain) => grain !== 'branch');
-  for (const grains of [fine, ['branch'] as const]) {
+  const grains = grainsFor(tree);
+  const [fine, coarse] = [grains.filter((grain) => grain !== 'branch'), grains.filter((grain) => grain === 'branch')];
+  for (const grains of [fine, coarse].filter((some) => some.length > 0)) {
     for (const [entries, squeezes] of [[all, SHRINK], [[now], TIGHTER]] as const) {
       for (const way of waysOf(grains, squeezes)) {
         const out = attempt(way, entries);
@@ -53,7 +64,7 @@ export function growNamed(tree: KnowledgeTree, shown: Size, measure: Measure, si
       }
     }
   }
-  const last: Way = { grain: 'branch', squeeze: TIGHTER.at(-1)! };
+  const last: Way = { grain: grains.at(-1)!, squeeze: TIGHTER.at(-1)! };
   for (let width = Math.ceil(box.width * 1.15); ; width = Math.ceil(width * 1.15)) {
     const out = attempt(last, [now], width);
     if (out) return out;

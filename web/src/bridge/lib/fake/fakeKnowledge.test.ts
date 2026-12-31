@@ -55,6 +55,14 @@ describe('假外框的知识树', () => {
     expect(huge.made.river.flows.length).toBeGreaterThan(36);
   });
 
+  it('每根主干都没有分支的那棵：十四根，主题全直接挂着，最少的一根只有一个；每根从哪几组点来的也给', () => {
+    const made = tree(fakeTree('bare'))!;
+    expect(made.trunks).toHaveLength(14);
+    expect(made.trunks.every((trunk) => !trunk.children.length && trunk.topicList!.length === trunk.topics)).toBe(true);
+    expect(Math.min(...made.trunks.map((trunk) => trunk.topics))).toBe(1);
+    expect(new Set(made.river.flows.map((flow) => flow.node))).toEqual(new Set(made.trunks.map((trunk) => trunk.id)));
+  });
+
   it('一页三百行的那棵：走进那根主干，六十处、每处五个全列着', () => {
     const [trunk] = tree(fakeTree('long'))!.trunks;
     expect(trunk!.children).toHaveLength(60);

@@ -3,10 +3,11 @@ import type { KnowledgeTree, TreeNode, TreeTopic } from '../../bridge';
 import { seeded } from './seeded';
 
 export interface TreeSpec {
-  /** 每根主干有几个分支 */
+  /** 每根主干有几个分支；direct 的没有分支，写的是直接挂着几个主题 */
   trunks: readonly number[];
+  direct?: boolean;
   /** 每个分支几个主题（从这几个数里轮着取） */
-  topics: readonly number[];
+  topics?: readonly number[];
   /** 每个分支再分几个下级分支（0 是不分） */
   twigs?: number;
   /** 每个主题最多几条收藏 */
@@ -29,7 +30,9 @@ const TOPICS = ['手冲发酸怎么调', '水温多少合适', '闷蒸要不要�
 
 const day = (back: number) => new Date(Date.parse(TODAY) - back * 86400000).toISOString().replace(/\.\d+Z$/, 'Z');
 
-export function testTree({ trunks, topics, twigs = 0, items = 6, heaps = 6, grain = 'week', unlisted = false, seed = 7 }: TreeSpec): KnowledgeTree {
+export function testTree({
+  trunks, direct = false, topics = [1], twigs = 0, items = 6, heaps = 6, grain = 'week', unlisted = false, seed = 7,
+}: TreeSpec): KnowledgeTree {
   const random = seeded(seed);
   const upTo = (most: number) => 1 + Math.floor(random() * most);
   let made = 0;
@@ -59,8 +62,20 @@ export function testTree({ trunks, topics, twigs = 0, items = 6, heaps = 6, grai
     return { id, kind, name, takes: null, excludes: null, topics: all.length, items: from, updatedAt, children: below, topicList: own };
   };
 
+  const flowsInto = (id: string, own: readonly TreeTopic[]) => {
+    const flow = new Map<number, number>();
+    for (const one of own) for (const [heap, many] of one.heaps) flow.set(heap, (flow.get(heap) ?? 0) + many);
+    flows.set(id, flow);
+  };
+
   let turn = 0;
   const grown = trunks.map((branches, t) => {
+    const name = TRUNKS[t % TRUNKS.length]!;
+    if (direct) {
+      const own = Array.from({ length: branches }, topic);
+      flowsInto(`n0${t}`, own);
+      return node(`n0${t}`, 'trunk', name, [], own);
+    }
     const children = Array.from({ length: branches }, (_, b) => {
       const id = `n1${t}${String(b).padStart(3, '0')}`;
       const own = Array.from({ length: topics[turn++ % topics.length]! }, topic);
@@ -70,12 +85,10 @@ export function testTree({ trunks, topics, twigs = 0, items = 6, heaps = 6, grai
             return node(`${id}${s}`, 'twig', BRANCHES[(s * 5 + 3) % BRANCHES.length]!, [], mine);
           })
         : [];
-      const flow = new Map<number, number>();
-      for (const one of own) for (const [heap, many] of one.heaps) flow.set(heap, (flow.get(heap) ?? 0) + many);
-      flows.set(id, flow);
+      flowsInto(id, own);
       return node(id, 'branch', BRANCHES[(t * 3 + b) % BRANCHES.length]!, below, twigs ? [] : own);
     });
-    return node(`n0${t}`, 'trunk', TRUNKS[t % TRUNKS.length]!, children, []);
+    return node(`n0${t}`, 'trunk', name, children, []);
   });
   const bare = (one: TreeNode): TreeNode => ({ ...one, topicList: null, children: one.children.map(bare) });
   const total = grown.reduce((sum, one) => sum + one.topics, 0);
