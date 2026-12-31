@@ -12,7 +12,8 @@ struct LocalFileRecord: Codable, Sendable, Equatable {
     var reading: LocalFileReading
 
     /// 记下载、转文字时认它用的地址（收藏的链接也是它）
-    var address: String { "himind-local:" + id }
+    var address: String { Self.scheme + id }
+    static let scheme = "himind-local:"
 
     /// 标题：文件名去掉后缀
     var title: String {

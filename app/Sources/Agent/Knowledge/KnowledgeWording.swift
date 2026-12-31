@@ -97,6 +97,9 @@ extension KnowledgeWording {
         return amid("仅", name, hazy ? "一处写明是谁说的" : "一处来源")
     }
 
+    /// 是上面 hazy 的那两种：不止一处这么说，有的没写是谁，认不出是不是同一个人
+    static func isHazy(_ why: String) -> Bool { why == alone(nil, hazy: true) || (why.hasPrefix("仅") && why.hasSuffix("一处写明是谁说的")) }
+
     /// 没有一处直接这么说，是照别的一条推出来的：why 是推的理由
     static func derived(_ why: String) -> String {
         let why = ended(why)

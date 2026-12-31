@@ -77,6 +77,20 @@ import Testing
         #expect(await !Self.search(run.agent, "手冲磨多细").hasPrefix("# 手冲咖啡"))
     }
 
+    @Test("自己存的文件没有网址：凭什么那几行、搜到的，写它叫什么，不写内部的编号；有网址的照写网址") func ownFile() async throws {
+        let run = try await S.start()
+        defer { run.agent.stop() }
+        run.clock.advance(hours: 1)
+        try await Rows.keep(run, "101", [S.warm])
+        try await Rows.keep(run, "102", [S.finer])
+        try run.agent.sql("UPDATE items SET url = 'himind-local:ab12', lead = '冲煮笔记' WHERE source_id = '101'")
+        let proof = Self.section(await Self.read(run.agent, "手冲咖啡").text, "## 每句说法凭什么")
+        #expect(proof.contains(" · 自己存的文件《冲煮笔记》　编号 x/101") && proof.contains("/status/102　编号 x/102"), "\(proof)")
+        let found = await Self.search(run.agent, S.warm.says)
+        #expect(!proof.contains("himind-local") && !found.contains("himind-local"), "\(found)")
+        #expect(ReaderPages.origin("himind-local:ab12", "冲煮笔记") == "自己存的文件《冲煮笔记》")
+    }
+
     @Test("一页一次给不完：断在一行的末尾，写着一共几条、给到第几条、从哪接着读；接起来一个字不少；问话里写着它的名字，只先给开头一截，接得上")
     func long() async throws {
         let agent = try await TestAgent.start()

@@ -26,8 +26,8 @@ extension ReaderPages {
         let prompt = one.prompt
         let author = prompt.author + (prompt.handle.map { "（@\($0)）" } ?? "")
         let published = prompt.published.map { "发布 " + LocalTime.day($0, timeZone) } ?? ""
-        var parts = ["# \(prompt.title)", "\(sort(one)) 的提示词", prompt.line ?? "",
-                     "出自 " + facts([author, published, "存于 " + LocalTime.day(prompt.saved, timeZone), prompt.url]) + (item.map { "　收藏的编号 \($0)" } ?? "")]
+        let from = facts([author, published, "存于 " + LocalTime.day(prompt.saved, timeZone), origin(prompt.url)])
+        var parts = ["# \(prompt.title)", "\(sort(one)) 的提示词", prompt.line ?? "", "出自 " + from + (item.map { "　收藏的编号 \($0)" } ?? "")]
         if !steps.isEmpty { parts.append("要先照这几条把图做出来，再喂给它：" + steps.map { "\($0.title)（编号 p\($0.id)）" }.joined(separator: "、")) }
         let slots = Self.slots(prompt)
         if !slots.isEmpty { parts.append("留给人换的几处：" + slots.map { "「\($0)」" }.joined()) }

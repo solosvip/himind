@@ -74,7 +74,8 @@ struct TopReader {
     init(_ answer: TopAnswer, for question: TopQuestion) {
         (self.answer, self.question) = (answer, question)
         myths = answer.bodies[WriteQuestion.myths.code].map { TopMyths.kept($0, question.page) }
-        let proof = SettleProof(question.evidence, counts: [question.page.voices]), people = Set(question.page.rows.flatMap(\.who))
+        let proof = SettleProof(question.evidence, counts: [question.page.voices] + question.page.rows.compactMap(\.spots))
+        let people = Set(question.page.rows.flatMap(\.who))
         for (code, _, now) in question.page.sections { read(code, now, proof, people) }
         for index in question.page.facets.indices { brief("F\(index + 1)", proof) }
         for code in question.nameless { label(code) }
@@ -99,9 +100,19 @@ struct TopReader {
         let missing = proof.missing(in: text)
         if !missing.isEmpty { wrong.append("材料里找不到这几样：\(missing.joined(separator: "、"))。数、命令、网址照 S 里的原样写，没有的去掉") }
         wrong += form.must
-        let nicer = form.better + WriteReader.wording(WriteReader.plain(text), question.numbers, question.evidence, people: people)
+        var nicer = form.better + WriteReader.wording(WriteReader.plain(text), question.numbers, question.evidence, people: people)
+        if isVerdict { nicer += alone(text) }
         if !wrong.isEmpty { must[code] = wrong }
         if !nicer.isEmpty { better[code] = nicer }
+    }
+
+    /// 写着「只有一处这么说」的一行，标的几句其实都不止一处这么写
+    private func alone(_ text: String) -> [String] {
+        text.split(separator: "\n").compactMap { line in
+            let cited = KnowledgePage.cited(String(line)), rows = cited.compactMap(question.row)
+            guard !rows.isEmpty, rows.allSatisfy({ $0.spots != nil }), line.contains(/(?:只有|仅)一(?:处|个来源)/) else { return nil }
+            return "\(cited.joined(separator: "、")) 不止一处这么写，「只有一处」这句去掉"
+        }
     }
 
     private mutating func brief(_ code: String, _ proof: SettleProof) {

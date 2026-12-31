@@ -204,6 +204,23 @@ import Testing
         #expect(left.failed == ["结论"] && !left.hasVerdict && left.steps.map(\.op) == [.facet, .write, .brief, .label, .gap], "\(left)")
     }
 
+    @Test("几处都这么写、只是没写全是谁：材料里写清几处，不写「单一来源」；交回来写「只有一处」的退回去，真只有一处的不管") func spots() {
+        var page = Self.sample
+        (page.facets[0].rows[1].spots, page.facets[0].rows[1].who, page.facets[0].rows[1].why) = (2, [], "几处都没写是谁说的")
+        let question = TopQuestion(page, today: "2026-12-23")
+        #expect(question.material.contains("\nS2［上限］水温别超过 96 度，会发苦［2 处这么写，没写全是谁，也许是同一个人］2025-03-02\n"), "\(question.material)")
+        func trouble(_ row: String) -> String? {
+            let answer = "J0\n| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n\(row)\n\nF1：别过 96 度\nF2：滴得快就磨细\n\n补 S3｜滴得太快｜两分钟就滴完的，磨细一格"
+            let read = TopReader(.read(answer, names: question.names), for: question)
+            #expect(read.must.isEmpty, "\(read.must)")
+            return read.better["J0"]?.first { $0.contains("不止一处") }
+        }
+        #expect(trouble("| 水太烫 | 别过 96 度[^S2] | 只有一处这么写 |") == "S2 不止一处这么写，「只有一处」这句去掉")
+        #expect(trouble("| 水太烫 | 别过 96 度[^S2] | 2 处这么写，没写是谁 |") == nil)
+        #expect(trouble("| 滴得太快 | 磨细一格[^S3] | 只有一个人这么试过 |") == nil)
+        #expect(trouble("| 滴得太快 | 磨细一格[^S2][^S3] | 只有一个人这么试过 |") == nil, "标的几句里有真只有一处的，说的可能是那一句")
+    }
+
     @Test("补的小名字太长、短句里有这一行没有的数，不收；写了没让写的一节、材料里没有的号也不收") func refused() {
         let question = TopQuestion(Self.sample, today: "2026-12-23")
         func read(_ old: String, _ new: String) -> TopReader {
