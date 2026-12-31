@@ -67,7 +67,7 @@ describe('助手答的一段话怎么排', () => {
 
   test('改了收藏、分类的：在归类写看到第几条；做到一半的说改好了几处，话长的只写改好了几处（后面还有一颗「撤销」）', () => {
     expect(doingText({ doing: { kind: 'sort', what: '整理尚未归类的', report: null, sort: { edit: 7, seen: 24, total: 159 } } })).toBe('正在整理，看了 24 / 159 条');
-    const edit = { id: 7, kind: 'sort' as const, title: '整理尚未归类的', state: 'done' as const, beganAt: new Date(0), done: 23, undone: 0, unsure: 4 };
+    const edit = { id: 7, kind: 'sort' as const, title: '整理尚未归类的', state: 'done' as const, said: null, beganAt: new Date(0), done: 23, undone: 0, unsure: 4 };
     const line = { state: 'done' as const, answer: '标好了。', problem: null, refs: [], undo: 'can' as const, edit };
     expect(endText(line)).toBe('标好了。');
     expect(endText({ ...line, answer: '没分类的 27 条，放好了 23 条；4 条拿不准，没有动。' })).toBe('改好了 23 处');

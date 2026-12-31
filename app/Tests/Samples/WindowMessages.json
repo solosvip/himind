@@ -1585,6 +1585,14 @@
     "requestReport": { "type": "request", "id": 1048, "method": "GET", "path": "/v1/assistant/report?id=4" },
     "removeReport": { "type": "request", "id": 1049, "method": "POST", "path": "/v1/assistant/report/remove", "body": "{\"id\":4}" },
     "restoreReport": { "type": "request", "id": 1050, "method": "POST", "path": "/v1/assistant/report/restore", "body": "{\"id\":4}" },
+    "renameReport": {
+      "type": "request",
+      "id": 1068,
+      "method": "POST",
+      "path": "/v1/assistant/report/rename",
+      "body": "{\"id\":4,\"title\":\"纸船折法\"}"
+    },
+    "purgeReports": { "type": "request", "id": 1069, "method": "POST", "path": "/v1/assistant/report/purge", "body": "{\"ids\":[3]}" },
     "undoReport": { "type": "request", "id": 1051, "method": "POST", "path": "/v1/assistant/report/undo", "body": "{\"id\":4}" },
     "undoAssistantLine": { "type": "request", "id": 1052, "method": "POST", "path": "/v1/assistant/undo", "body": "{\"id\":14}" },
     "sayAboutReport": {
@@ -1596,6 +1604,7 @@
     },
     "revealReport": { "type": "reveal", "id": 1054, "what": "report", "item": 4 },
     "requestEdits": { "type": "request", "id": 1055, "method": "GET", "path": "/v1/assistant/edits" },
+    "requestAllEdits": { "type": "request", "id": 1070, "method": "GET", "path": "/v1/assistant/edits?limit=2000" },
     "requestEdit": { "type": "request", "id": 1056, "method": "GET", "path": "/v1/assistant/edit?id=8" },
     "undoEdits": { "type": "request", "id": 1057, "method": "POST", "path": "/v1/assistant/edit/undo", "body": "{\"batch\":8}" },
     "undoEdit": { "type": "request", "id": 1058, "method": "POST", "path": "/v1/assistant/edit/undo", "body": "{\"batch\":8,\"rows\":[81]}" },
@@ -3925,9 +3934,20 @@
   },
   "assistantEdits": {
     "batches": [
-      { "id": 9, "kind": "change", "title": "标星", "state": "done", "began_at": "2026-11-10T01:09:00Z", "done": 2, "undone": 0, "unsure": 0 },
+      {
+        "id": 9,
+        "kind": "change",
+        "title": "标星",
+        "said": "讲折纸的都标星",
+        "state": "done",
+        "began_at": "2026-11-10T01:09:00Z",
+        "done": 2,
+        "undone": 0,
+        "unsure": 0
+      },
       { "id": 8, "kind": "sort", "title": "整理尚未归类的", "state": "stopped", "began_at": "2026-11-10T01:08:00Z", "done": 20, "undone": 1, "unsure": 4 }
-    ]
+    ],
+    "total": 60
   },
   "assistantKnown": {
     "id": 18,
@@ -4100,6 +4120,9 @@
     "reports": [
       { "id": 5, "title": "纸鲸有几种", "state": "writing", "began_at": "2026-11-10T01:05:00Z", "used": 0 },
       { "id": 4, "title": "纸船怎么折", "state": "done", "began_at": "2026-11-10T01:03:00Z", "lead": "两种折法，差在底。", "used": 3 }
+    ],
+    "trashed": [
+      { "id": 3, "title": "纸船怎么折不沉", "state": "stopped", "began_at": "2026-11-10T01:01:00Z", "lead": "写到一半的。", "used": 1 }
     ]
   },
   "assistantReport": {

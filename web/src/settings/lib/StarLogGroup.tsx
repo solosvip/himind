@@ -3,9 +3,8 @@
 import { useState } from 'react';
 import type { StarLogEntry, WindowShell } from '../../bridge';
 import { Button, showToast, StatusMark, useNow } from '../../parts';
-import { countText } from '../../shared';
+import { countText, dayText } from '../../shared';
 import { Group, Row } from './Group';
-import { dayText } from './scheduleText';
 import { logRows, projectName } from './starLog';
 import { useRemote, valueOf } from './useRemote';
 import './projectTags.css';

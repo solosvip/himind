@@ -1,7 +1,7 @@
 // 设置「备份」里「备份方式」那一组（第 1 段第 29 张工单）：下拉里有哪几种、选了哪种、下次大约几点、留几份历史版本，历史版本那一行的时间。
 // 只算字，不碰页面，好单独测。规矩在后台（app/Sources/Agent/Backup/BackupSchedule.swift），这里照后台回的下次时间写。
 import type { Backup, BackupSchedule } from '../../bridge';
-import { dateText, daysFrom, hourText, nextTimeText } from '../../shared';
+import { dayText, hourText, nextTimeText } from '../../shared';
 import type { Line } from './backupState';
 
 /** 下拉里的一种：每隔几小时的几种、每天一次、电脑空闲时、只手动 */
@@ -35,9 +35,6 @@ export function withChoice(schedule: BackupSchedule, choice: Choice): BackupSche
 /** 留几份（后台的 BackupAPI.keep，这一版不能改） */
 export const KEEP_TEXT = '保留最近 24 小时、30 天、12 周和 24 个月的版本';
 export const KEEP_NOTE = '历史版本：24 小时内每小时保留一份，30 天内每天一份，12 周内每周一份，24 个月内每月一份，更早的每周清理一次。';
-
-/** 哪一天：「今天」「昨天」「11月15日」，不是今年的带年份 */
-export const dayText = (at: Date, now: Date) => ({ 0: '今天', [-1]: '昨天' })[daysFrom(at, now)] ?? dateText(at, now);
 
 /** 历史版本那一行：「今天 10:00」「昨天 9:05」「11月15日 10:00」「2025年11月15日 10:00」 */
 export const versionText = (at: Date, now: Date) => `${dayText(at, now)} ${hourText(at)}`;

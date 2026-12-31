@@ -50,11 +50,10 @@ struct ReportRecords {
 
     let database: SQLite
 
-    /// 开始写一份。还记着「正在写」的是上回写到一半 himind 关了的；一个字都没写出来的、删了够久的，趁这时候清掉
+    /// 开始写一份。还记着「正在写」的是上回写到一半 himind 关了的；一个字都没写出来的，趁这时候清掉
     func begin(_ title: String, asked: String, line: Int64, model: String, _ sources: [Source], at time: Date) throws -> Int64 {
         try database.execute("UPDATE assistant_reports SET state = 'stopped', ended_at = ? WHERE state = 'writing'", [Self.stamp(time)])
-        try database.execute("DELETE FROM assistant_reports WHERE body = '' OR trashed_at < ?",
-                             [Self.stamp(time.addingTimeInterval(-Double(ReportAPI.keptDays) * 86_400))])
+        try database.execute("DELETE FROM assistant_reports WHERE body = ''")
         try database.execute("""
             INSERT INTO assistant_reports (line_id, title, asked, state, sources, model, began_at) VALUES (?, ?, ?, 'writing', ?, ?, ?)
             """, [.integer(line), .text(title), .text(asked), try KnowledgeStore.json(sources), .text(model), Self.stamp(time)])
@@ -104,22 +103,35 @@ struct ReportRecords {
         try database.execute("UPDATE assistant_reports SET file = ? WHERE id = ?", [.optional(file), .integer(id)])
     }
 
+    func setTitle(_ title: String, of id: Int64) throws {
+        try database.execute("UPDATE assistant_reports SET title = ? WHERE id = ?", [.text(title), .integer(id)])
+    }
+
+    /// 只删废纸篓里的
+    func purge(_ ids: [Int64]) throws {
+        for id in ids { try database.execute("DELETE FROM assistant_reports WHERE id = ? AND trashed_at IS NOT NULL", [.integer(id)]) }
+    }
+
     func setTrashed(_ time: Date?, _ id: Int64) throws {
         try database.execute("UPDATE assistant_reports SET trashed_at = ? WHERE id = ?", [.optional(time.map(CoreDatabase.timestamp)), .integer(id)])
     }
 
-    /// 删了的也回，看 trashed
+    /// 废纸篓里的也回，看 trashed
     func row(_ id: Int64) throws -> Row? { try rows("id = ?", [.integer(id)]).first }
 
-    /// 列出来的：新的在前。一个字都没写出来的不列，正在写的列
-    func list() throws -> [ReportAPI.Summary] {
-        try rows("trashed_at IS NULL AND (body != '' OR state = 'writing') ORDER BY id DESC", []).map { row in
-            let text = ReportText(row.body)
-            return .init(id: row.id, title: row.title, state: row.state, beganAt: row.beganAt, lead: text.lead, used: text.keys.count)
+    /// 列出来的：新的在前；废纸篓里的，刚移进去的在前。一个字都没写出来的不列，正在写的列
+    func list() throws -> ReportAPI.List {
+        func listed(_ which: String) throws -> [ReportAPI.Summary] {
+            try rows(which, []).map { row in
+                let text = ReportText(row.body)
+                return .init(id: row.id, title: row.title, state: row.state, beganAt: row.beganAt, lead: text.lead, used: text.keys.count)
+            }
         }
+        return .init(reports: try listed("trashed_at IS NULL AND (body != '' OR state = 'writing') ORDER BY id DESC"),
+                     trashed: try listed("trashed_at IS NOT NULL AND body != '' ORDER BY trashed_at DESC, id DESC"))
     }
 
-    /// 这几份现在叫什么；删了的不在里面
+    /// 这几份现在叫什么；废纸篓里的不在里面
     func titles(_ ids: [Int64]) throws -> [Int64: String] {
         try ids.reduce(into: [:]) { found, id in
             found[id] = try database.rows("SELECT title FROM assistant_reports WHERE id = ? AND trashed_at IS NULL", [.integer(id)]).first?[0].text

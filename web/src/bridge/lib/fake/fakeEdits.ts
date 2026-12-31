@@ -39,9 +39,16 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }:
   let list: WireBatch[] | null = null, nextRow = 10_000;
   const spots = fakeKnowledgeEdits({ items, prompted, kb });
   const empty = () => new URLSearchParams(globalThis.location?.search ?? '').has('empty');
+  /** 网址带 ?edits=100 的，照编好的几批往前编够这么多，一天两批 */
+  function older(all: WireBatch[]): WireBatch[] {
+    const asked = Number(new URLSearchParams(globalThis.location?.search ?? '').get('edits') ?? 0);
+    const more = Array.from({ length: Math.max(asked - all.length, 0) }, (_, at): WireBatch =>
+      ({ ...all[1 + (at % 2)]!, id: 1000 + at, began_at: new Date(Date.now() - (4 + at / 2) * 86_400_000).toISOString() }));
+    return [...all, ...more];
+  }
   const controls: FakeEditsControls = {
     get list() {
-      return (list ??= empty() ? [] : editSamples(items(), categories()));
+      return (list ??= empty() ? [] : older(editSamples(items(), categories())));
     },
     set list(now) {
       list = now;
@@ -59,7 +66,7 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }:
   const summary = (one: WireBatch) => {
     const [only] = one.rows, { topic, claim } = only?.known ?? {}, at = topic && one.rows.length === 1 && only!.state === 'done' && { topic, claim };
     return {
-      id: one.id, kind: one.kind, title: one.title, state: one.state, began_at: one.began_at,
+      id: one.id, kind: one.kind, title: one.title, said: one.said, state: one.state, began_at: one.began_at,
       done: count(one, 'done'), undone: count(one, 'undone'), unsure: count(one, 'unsure'), ...(at && only!.kind !== 'removed' && { at }),
     };
   };
@@ -138,7 +145,10 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }:
     if (check.paths.includes(path)) return check.answer(method, path, raw);
     // 眼下这张检查单不列；以前的几张，改过的才列
     const listed = (one: WireBatch) => one.kind !== 'check' || (one.id !== check.controls.sheet && count(one, 'done') > 0);
-    if (path === EDITS_PATH) return yes({ batches: controls.list.filter(listed).map(summary) });
+    if (path === EDITS_PATH) {
+      const all = controls.list.filter(listed);
+      return yes({ batches: all.slice(0, Number(params.get('limit') ?? 50)).map(summary), total: all.length });
+    }
     if (path === EDIT_PATH) return yesOr(controls.list.find((one) => one.id === Number(params.get('id'))));
     if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
     const { batch, rows, row, category } = JSON.parse(raw ?? '{}') as { batch: number; rows?: number[]; row: number; category?: number };
@@ -165,13 +175,13 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }:
   });
 
   /** 把没分类的归一遍：一步看几条，最后建一个新分类 */
-  function begin() {
+  function begin(said: string) {
     const all = categories().filter((one) => !one.source);
     const open = items().filter((one) => !one.trashed && categorySet(one.source) === null && !one.categories?.length);
     const countOf = (id: number) => items().filter((item) => item.categories?.includes(id)).length;
     const counts = all.map(({ id }) => ({ category: id, count: countOf(id) })).filter((one) => one.count);
     const title = '整理尚未归类的', fresh = open.filter((_, at) => at % 5 === 4);
-    const id = add({ kind: 'sort', title, state: 'running', total: open.length, seen: 0, unsorted: open.length, counts, rows: [] });
+    const id = add({ kind: 'sort', title, said, state: 'running', total: open.length, seen: 0, unsorted: open.length, counts, rows: [] });
     const steps = Array.from({ length: Math.ceil(open.length / TRIP) }, (_, at) => () => {
       const some = open.slice(at * TRIP, (at + 1) * TRIP).filter((one) => !fresh.includes(one));
       take(id, some.map((item, n) => (n === 3
@@ -195,7 +205,7 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }:
     const all = categories(), star = said.includes('标星'), shelf = all[0]!, place = placeOf(shelf, all);
     const fits = (one: WireItem) => one.source === 'x' && !one.trashed && (star ? !one.starred : !one.categories?.includes(shelf.id));
     const some = items().filter(fits).slice(0, said.includes('这条') ? 1 : 4);
-    const id = add({ kind: 'change', title: star ? '标星' : `放进「${shelf.name}」`, state: 'done', total: 0, seen: 0, unsorted: 0, counts: [], rows: [] });
+    const id = add({ kind: 'change', title: star ? '标星' : `放进「${shelf.name}」`, said, state: 'done', total: 0, seen: 0, unsorted: 0, counts: [], rows: [] });
     take(id, some.map((item) => (star ? { ...filed(item, []), kind: 'starred', on: true } : filed(item, [place]))));
     return id;
   }
@@ -203,7 +213,7 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }:
   function edit(said: string, place: AssistantPlace) {
     const rows = spots.ask(said, place).map((one): WireRow => ({ ...one, id: nextRow++ })), first = rows[0]!;
     const title = `修改「${first.known?.name ?? first.prompt!.title}」`;
-    const id = add({ kind: 'change', title, state: 'done', total: 0, seen: 0, unsorted: 0, counts: [], rows: [] });
+    const id = add({ kind: 'change', title, said, state: 'done', total: 0, seen: 0, unsorted: 0, counts: [], rows: [] });
     take(id, rows);
     return id;
   }

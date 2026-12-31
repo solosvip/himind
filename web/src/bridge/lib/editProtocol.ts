@@ -10,6 +10,8 @@ export const EDIT_PATH = '/v1/assistant/edit';
 export const EDIT_UNDO_PATH = '/v1/assistant/edit/undo';
 export const EDIT_REDO_PATH = '/v1/assistant/edit/redo';
 export const EDIT_PICK_PATH = '/v1/assistant/edit/pick';
+/** 一回最多要几批（后台的 EditAPI.mostListed） */
+export const MOST_EDITS = 2000;
 export const EDIT_PATHS = [EDITS_PATH, EDIT_PATH, EDIT_UNDO_PATH, EDIT_REDO_PATH, EDIT_PICK_PATH];
 
 /** sort 是把一片收藏归一遍类；change 是点名改的；check 是每日检查列的（checkProtocol.ts） */
@@ -23,6 +25,8 @@ export interface EditSummary {
   id: number;
   kind: (typeof KINDS)[number];
   title: string;
+  /** 用户说的哪一句叫它改的；每日检查的、那段聊天没有了的是 null */
+  said: string | null;
   state: EditState;
   beganAt: Date;
   /** 改了几处；撤了几处；拿不准、没动的几处 */
@@ -31,6 +35,12 @@ export interface EditSummary {
   unsure: number;
   /** 只改了知识库里的一处、东西还在的：直接去那一页那一句 */
   at?: EditSpot;
+}
+
+/** 改过的，新的在前；total 是一共几批 */
+export interface EditList {
+  batches: EditSummary[];
+  total: number;
 }
 
 /** 说到的一个分类：id 是它现在的编号，已经没有了是 null；name、up 是那时候叫什么、在哪个分类下面 */
@@ -129,8 +139,8 @@ export interface EditDone {
 }
 
 export interface EditsApi {
-  /** 改过的，新的在前 */
-  list(): Promise<Result<EditSummary[]>>;
+  /** all 不写是最近 50 批 */
+  list(all?: boolean): Promise<Result<EditList>>;
   /** 没有这一批 reason 是 gone */
   one(id: number): Promise<Result<EditBatch>>;
   /** 撤掉；rows 不写是整批 */
@@ -144,7 +154,7 @@ export interface EditsApi {
 export function editsApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): EditsApi {
   const turn = (path: string) => (batch: number, rows?: readonly number[]) => send('POST', path, { batch, ...(rows && { rows }) }, parseDone, '改动');
   return {
-    list: () => get(EDITS_PATH, [], parseEdits, '改动'),
+    list: (all = false) => get(EDITS_PATH, all ? [`limit=${MOST_EDITS}`] : [], parseEdits, '改动'),
     one: (id) => get(EDIT_PATH, [`id=${id}`], parseBatch, '改动'),
     undo: turn(EDIT_UNDO_PATH),
     redo: turn(EDIT_REDO_PATH),
@@ -152,7 +162,10 @@ export function editsApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): Edits
   };
 }
 
-export const parseEdits = (body: unknown) => (isFields(body) ? every(body.batches, parseEditSummary) : null);
+export function parseEdits(body: unknown): EditList | null {
+  const batches = isFields(body) && every(body.batches, parseEditSummary);
+  return batches && isFields(body) && isInteger(body.total) ? { batches, total: body.total } : null;
+}
 
 /** 一批最上面那几样，名单里的和一批自己的一样 */
 function parseHead(raw: unknown) {
@@ -166,9 +179,9 @@ const count = (value: unknown) => (isInteger(value) && value > 0 ? value : 0);
 export function parseEditSummary(raw: unknown): EditSummary | null {
   const head = parseHead(raw);
   if (!head) return null;
-  const { done, undone, unsure, at } = raw as Record<string, unknown>;
+  const { said, done, undone, unsure, at } = raw as Record<string, unknown>;
   const spot = isFields(at) && typeof at.topic === 'string' && { topic: at.topic, claim: words(at.claim) };
-  return { ...head, done: count(done), undone: count(undone), unsure: count(unsure), ...(spot && { at: spot }) };
+  return { ...head, said: words(said), done: count(done), undone: count(undone), unsure: count(unsure), ...(spot && { at: spot }) };
 }
 
 export function parseBatch(raw: unknown): EditBatch | null {

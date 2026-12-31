@@ -31,9 +31,33 @@ extension Library {
     }
 
     func report(_ id: Int64) throws -> ReportRow? { try database.reports.row(id) }
-    func reports() throws -> [ReportAPI.Summary] { try database.reports.list() }
+    func reports() throws -> ReportAPI.List { try database.reports.list() }
 
-    /// 没有这一份、已经删了的回 false
+    /// 改名。「报告」文件夹里的那份挪成新名字再重写一遍：里面也写着题目
+    func renameReport(_ id: Int64, to title: String) throws {
+        let title = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !title.isEmpty else { throw Rejection.badRequest("题目不能为空") }
+        guard title.count <= ReportAPI.maxTitle else { throw Rejection.badRequest("题目最多 \(ReportAPI.maxTitle) 个字") }
+        guard let row = try database.reports.row(id), !row.trashed else { throw Rejection(status: 404, message: "找不到这份报告，可能已被删除") }
+        guard row.title != title else { return }
+        try database.reports.setTitle(title, of: id)
+        if let old = row.file {
+            let parent = folder(.reports), from = parent.appending(path: old), file = reportFile(title, row.beganAt, now: old)
+            // 挪不动的（那份被挪走了、删掉了），当没存过，下面另写一份
+            let moved = file == old || (try? FileManager.default.moveItem(at: from, to: parent.appending(path: file))) != nil
+            try database.reports.setFile(moved ? file : nil, of: id)
+        }
+        fileReport(id)
+        changes.recordAssistant()
+    }
+
+    /// 彻底删除：不在废纸篓里的不动
+    func purgeReports(_ ids: [Int64]) throws {
+        try database.together { try database.reports.purge(ids) }
+        changes.recordAssistant()
+    }
+
+    /// 移到废纸篓。没有这一份、已经在里面的回 false
     func removeReport(_ id: Int64) throws -> Bool {
         guard let row = try database.reports.row(id), !row.trashed else { return false }
         try database.reports.setTrashed(now(), id)
@@ -208,7 +232,14 @@ extension Library {
 
     // MARK: - 另存一份
 
-    /// 写进「报告」文件夹：不靠 himind 也打得开。名字定了就不改。没写成只记日志：报告自己已经记在库里了
+    /// 「报告」文件夹里叫什么：哪天写的、题目开头那段，重了的后面加数字。now 是它现在的名字，不算重了
+    private func reportFile(_ title: String, _ began: Date, now: String? = nil) -> String {
+        FolderName.unique(FolderName.title(published: began, text: title, fallback: "报告", timeZone: timeZone)) { name in
+            name + ".md" != now && FileManager.default.fileExists(atPath: folder(.reports).appending(path: name + ".md").path)
+        } + ".md"
+    }
+
+    /// 写进「报告」文件夹：不靠 himind 也打得开。改了题目才换名字（renameReport）。没写成只记日志：报告自己已经记在库里了
     private func fileReport(_ id: Int64) {
         do {
             guard let row = try database.reports.row(id), !row.trashed, !row.body.isEmpty else { return }
@@ -217,8 +248,7 @@ extension Library {
             let links = Dictionary(row.sources.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
             let page = ReportFile.page(row, report, sources, links, try reportPictures(report.figures, row.sources).compactMapValues(\.place), timeZone)
             try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-            let title = FolderName.title(published: row.beganAt, text: row.title, fallback: "报告", timeZone: timeZone)
-            let file = row.file ?? FolderName.unique(title) { FileManager.default.fileExists(atPath: parent.appending(path: $0 + ".md").path) } + ".md"
+            let file = row.file ?? reportFile(row.title, row.beganAt)
             try Data(page.utf8).write(to: parent.appending(path: file), options: .atomic)
             if row.file == nil { try database.reports.setFile(file, of: id) }
         } catch {

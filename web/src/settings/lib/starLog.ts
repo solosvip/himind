@@ -1,7 +1,6 @@
 // 同步记录写什么（GitHub这条线第 17 张，StarLogGroup 用）：一天一行收了的、一行归档的。只算字，好单独测。
 import type { StarLogEntry } from '../../bridge';
-import { countText, daysFrom } from '../../shared';
-import { dayText } from './scheduleText';
+import { countText, daysFrom, dayText } from '../../shared';
 
 /** 一行里最多写几个名字 */
 const NAMES = 12;

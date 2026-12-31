@@ -80,7 +80,7 @@ extension Assistant {
 
     // MARK: - 给窗口的
 
-    func reports() async throws -> ReportAPI.List { .init(reports: try await library.reports()) }
+    func reports() async throws -> ReportAPI.List { try await library.reports() }
 
     func report(_ id: Int64) async throws -> ReportAPI.Report? {
         guard var row = try await library.report(id), !row.trashed else { return nil }
@@ -103,7 +103,7 @@ extension Assistant {
     }
 
     func restoreReport(_ id: Int64) async throws {
-        guard try await library.restoreReport(id) else { throw Rejection(status: 404, message: "找不到这份报告，可能已超过 \(ReportAPI.keptDays) 天") }
+        guard try await library.restoreReport(id) else { throw Rejection(status: 404, message: "废纸篓中没有这份报告，可能已彻底删除") }
     }
 
     /// 量过多大的记着：正在写的时候，窗口隔一会儿就来看一回

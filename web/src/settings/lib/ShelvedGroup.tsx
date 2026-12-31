@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import type { ShelvedCategory, WindowShell } from '../../bridge';
 import { Button, showToast, useNow } from '../../parts';
+import { dayText } from '../../shared';
 import { Group, Row } from './Group';
-import { dayText } from './scheduleText';
 import { useRemote, valueOf } from './useRemote';
 
 const MINUTE = 60_000;

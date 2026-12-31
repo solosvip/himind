@@ -99,7 +99,7 @@ import Testing
         }
     }
 
-    @Test("另存一份 MD：出处是脚注，图照地址连过去；删了连文件一起删，放回来又有；收藏删了写明是哪一条，标了不给 AI 看的只有助手看不到")
+    @Test("另存一份 MD：出处是脚注，图照地址连过去；移到废纸篓连文件一起删，放回来又有；收藏删了写明是哪一条，标了不给 AI 看的只有助手看不到")
     func keeps() async throws {
         let model = Desk.Listener("甲")
         let desk = try await desk(model)
@@ -120,7 +120,8 @@ import Testing
         #expect(listed[0].lead == "浇水两种说法都有：一位说三天一回，一位说每天一回。", "防：名单里露出 [[…]] 这种记号：\(listed)")
         #expect(try await desk.post(ReportAPI.remove, ["id": .int(1)]).status == 200)
         #expect(files().isEmpty)
-        #expect(try await reports(desk).isEmpty)
+        let shelf = try Desk.read(try await desk.agent.get(ReportAPI.list), ReportAPI.List.self)
+        #expect(shelf.reports.isEmpty && shelf.trashed == listed, "废纸篓里列着它，写的字一样：\(shelf)")
         #expect(try await desk.agent.get("\(ReportAPI.one)?id=1").status == 404)
         #expect(try await desk.lines()[0].refs.isEmpty, "删了的，聊天里不再指着它")
         #expect(try await desk.post(ReportAPI.remove, ["id": .int(1)]).status == 404)
@@ -135,6 +136,52 @@ import Testing
         #expect(sources[0].gone == nil && sources[0].item?.id == ids[0], "用户自己看，照样在")
         let told = try await library.reportForReader(1)
         #expect(!told.contains("9601") && !told.contains("9602") && !told.contains("每天一回") && told.contains("没弄清的"), "\(told)")
+    }
+
+    @Test("改名：题目、聊天里指着它的、另存的 MD 都跟着换，不重名；空的、太长的、废纸篓里的不收。彻底删除只删废纸篓里的，不动的一直留着")
+    func renames() async throws {
+        let model = Desk.Listener("甲"), desk = try await desk(model)
+        defer { desk.agent.stop() }
+        let folder = desk.agent.library.appending(path: "报告")
+        func files() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
+        func rename(_ id: Int64, _ title: String) async throws -> Int {
+            try await desk.post(ReportAPI.rename, ["id": .int(id), "title": .string(title)]).status
+        }
+        for _ in 0..<2 {
+            model.plays(Self.order, Self.draft, "【1】去掉")
+            try await desk.say("番茄怎么种")
+        }
+        #expect(files() == ["2026-11-10 番茄怎么种 2.md", "2026-11-10 番茄怎么种.md"])
+        #expect(try await rename(1, "  阳台上的\n番茄 ") == 200)
+        #expect(try await reports(desk).map(\.title) == ["番茄怎么种", "阳台上的 番茄"], "防：换行、多的空格留在题目里")
+        #expect(try await desk.lines()[0].refs.map(\.title) == ["阳台上的 番茄"])
+        #expect(files() == ["2026-11-10 番茄怎么种 2.md", "2026-11-10 阳台上的 番茄.md"], "\(files())")
+        let page = try String(contentsOf: folder.appending(path: "2026-11-10 阳台上的 番茄.md"), encoding: .utf8)
+        #expect(page.contains("# 阳台上的 番茄\n") && page.contains("[^1]: "), "\(page)")
+        // 两份改成同一个名字：文件各是各的；大小写、符号这种在文件名里看不出来的，文件名不动
+        #expect(try await rename(2, "阳台上的 番茄") == 200)
+        #expect(try await rename(2, "阳台上的 番茄?") == 200)
+        #expect(files() == ["2026-11-10 阳台上的 番茄 2.md", "2026-11-10 阳台上的 番茄.md"], "\(files())")
+        // 那份被删掉了的，照新名字另写一份
+        try FileManager.default.removeItem(at: folder.appending(path: files()[0]))
+        #expect(try await rename(2, "掰侧芽") == 200)
+        #expect(files() == ["2026-11-10 掰侧芽.md", "2026-11-10 阳台上的 番茄.md"], "\(files())")
+
+        #expect(try await rename(1, " \n ") == 400)
+        #expect(try await rename(1, String(repeating: "长", count: ReportAPI.maxTitle + 1)) == 400)
+        #expect(try await rename(9, "没有这一份") == 404)
+        #expect(try await desk.post(ReportAPI.remove, ["id": .int(1)]).status == 200)
+        #expect(try await rename(1, "在废纸篓里") == 404)
+
+        desk.clock.advance(days: 60)
+        model.plays(Self.order, Self.draft, "【1】去掉")
+        try await desk.say("番茄怎么种")
+        #expect(try await desk.post(ReportAPI.purge, ["ids": .array([.int(2)])]).status == 200)
+        let kept = try Desk.read(try await desk.agent.get(ReportAPI.list), ReportAPI.List.self)
+        #expect(kept.reports.map(\.id) == [3, 2] && kept.trashed.map(\.id) == [1], "防：放久了自己没了；不在废纸篓里的也删：\(kept)")
+        #expect(try await desk.post(ReportAPI.purge, ["ids": .array([.int(1)])]).status == 200)
+        #expect(try await desk.post(ReportAPI.restore, ["id": .int(1)]).status == 404)
+        #expect(try Desk.read(try await desk.agent.get(ReportAPI.list), ReportAPI.List.self).trashed.isEmpty)
     }
 
     @Test("正写着就看得到写到哪了；停下的留着写好的部分，编的照样拿掉；一个字没写就停的不列出来") func stops() async throws {

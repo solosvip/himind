@@ -32,6 +32,7 @@ extension WindowMessageSamplesTests {
             ("reopenAssistantTalk", 1046, "POST", API.reopen, #"{"id":3}"#),
             ("requestReports", 1047, "GET", ReportAPI.list, nil), ("requestReport", 1048, "GET", ReportAPI.one + "?id=4", nil),
             ("removeReport", 1049, "POST", ReportAPI.remove, #"{"id":4}"#), ("restoreReport", 1050, "POST", ReportAPI.restore, #"{"id":4}"#),
+            ("renameReport", 1068, "POST", ReportAPI.rename, #"{"id":4,"title":"纸船折法"}"#), ("purgeReports", 1069, "POST", ReportAPI.purge, #"{"ids":[3]}"#),
             ("undoReport", 1051, "POST", ReportAPI.undo, #"{"id":4}"#), ("undoAssistantLine", 1052, "POST", API.undo, #"{"id":14}"#),
             ("sayAboutReport", 1053, "POST", API.say, revising),
         ]
@@ -49,7 +50,8 @@ extension WindowMessageSamplesTests {
         typealias API = ReportAPI
         let began = Date(timeIntervalSince1970: 1_794_272_580)
         let list = API.List(reports: [.init(id: 5, title: "纸鲸有几种", state: .writing, beganAt: began.addingTimeInterval(120)),
-                                      .init(id: 4, title: "纸船怎么折", state: .done, beganAt: began, lead: "两种折法，差在底。", used: 3)])
+                                      .init(id: 4, title: "纸船怎么折", state: .done, beganAt: began, lead: "两种折法，差在底。", used: 3)],
+                            trashed: [.init(id: 3, title: "纸船怎么折不沉", state: .stopped, beganAt: began.addingTimeInterval(-120), lead: "写到一半的。", used: 1)])
         #expect(try written(list) == json(sample("assistantReports")))
         let line = AssistantAPI.Line(id: 13, said: "纸船怎么折，我存过的都怎么说", askedAt: began, state: .running, answer: "",
                                      doing: .init(kind: .write, what: "纸船怎么折", report: 4),

@@ -3,7 +3,7 @@ import Foundation
 // 助手改过的（助手第 07 张，docs/adr/0028）：用户说一句，改的算一批；一批里一处一行，每处撤得回去、撤了能再改一次，过几天、重开以后也一样。
 // 正在改的、撤了的，推送里说一声（WindowAPI.Events.assistant）。
 public enum EditAPI {
-    /// GET 改过的，新的在前，回 List（最多 mostListed 批）
+    /// GET ?limit= 改过的，新的在前，回 List。limit 不写是最近 recent 批，最多 mostListed 批
     public static let list = "/v1/assistant/edits"
     /// GET ?id= 一批的每一处，回 Batch
     public static let one = "/v1/assistant/edit"
@@ -14,7 +14,7 @@ public enum EditAPI {
     /// POST Pick 拿不准的那一处，用户点了放哪一类；不写 category 是又不放了。回 Done
     public static let pick = "/v1/assistant/edit/pick"
     public static let paths: Set<String> = [list, one, undo, redo, pick]
-    public static let mostListed = 50
+    public static let recent = 50, mostListed = 2000
 
     /// sort 是把一片收藏归一遍类；change 是点名改的；check 是每日检查列的（CheckAPI）
     public enum Kind: String, Codable, Sendable { case sort, change, check }
@@ -41,13 +41,17 @@ public enum EditAPI {
 
     public struct List: Codable, Sendable, Equatable {
         public var batches: [Summary]
-        public init(batches: [Summary]) { self.batches = batches }
+        /// 一共改过几批
+        public var total: Int
+        public init(batches: [Summary], total: Int) { (self.batches, self.total) = (batches, total) }
     }
 
     public struct Summary: Codable, Sendable, Equatable {
         public var id: Int64
         public var kind: Kind
         public var title: String
+        /// 用户说的哪一句叫它改的；每日检查的、那段聊天没有了的不写
+        public var said: String?
         public var state: Batch.State
         public var beganAt: Date
         /// 改了几处；撤了几处；拿不准、没动的几处
@@ -55,8 +59,9 @@ public enum EditAPI {
         /// 只改了知识库里的一处、东西还在的：直接去那一页那一句，不去这一批的页
         public var at: Spot?
 
-        public init(id: Int64, kind: Kind, title: String, state: Batch.State, beganAt: Date, done: Int, undone: Int = 0, unsure: Int = 0, at: Spot? = nil) {
-            (self.id, self.kind, self.title, self.state, self.beganAt) = (id, kind, title, state, beganAt)
+        public init(id: Int64, kind: Kind, title: String, said: String? = nil, state: Batch.State, beganAt: Date, done: Int, undone: Int = 0,
+                    unsure: Int = 0, at: Spot? = nil) {
+            (self.id, self.kind, self.title, self.said, self.state, self.beganAt) = (id, kind, title, said, state, beganAt)
             (self.done, self.undone, self.unsure, self.at) = (done, undone, unsure, at)
         }
     }

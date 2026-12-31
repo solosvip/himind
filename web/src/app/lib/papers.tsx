@@ -4,11 +4,11 @@ import type { ReactNode } from 'react';
 import { toggleAsk } from '../../assistant';
 import type { WindowShell } from '../../bridge';
 import {
-  checkFeed, CheckPane, CheckTools, EditPage, editFeed, EditTools, useEdits, type CheckFeed, type EditFeed, type EditPageProps,
+  checkFeed, CheckPane, CheckTools, EditList, EditPage, editFeed, EditTools, useEdits, type CheckFeed, type EditFeed, type EditPageProps,
 } from '../../edits';
-import { editOf, inCheck, reportOf, type Page } from '../../nav';
+import { editOf, inAssistant, inBin, inCheck, inEdits, reportOf, type Page } from '../../nav';
 import { pickFeatureModel } from '../../settings';
-import { ReportPage, ReportTools, reportFeed, useReports, type ReportFeed, type ReportPageProps } from '../../report';
+import { ReportBin, ReportList, ReportPage, ReportTools, reportFeed, useReports, type ReportFeed, type ReportPageProps } from '../../report';
 
 export type Paper = { kind: 'report'; feed: ReportFeed } | { kind: 'edit'; feed: EditFeed } | { kind: 'check'; feed: CheckFeed };
 
@@ -19,17 +19,18 @@ export function paperAt(shell: WindowShell, page: Page): Paper | null {
   return edit === null ? null : { kind: 'edit', feed: editFeed(shell, edit) };
 }
 
-/** 写过几份报告，和一份报告、一批改动叫什么；on：在助手那几页才去要 */
-export function usePapers(shell: WindowShell, on: boolean) {
-  const { reports } = useReports(shell, on), edits = useEdits(shell, on);
+/** 列在一起的那几页（写过的报告、改动、报告的废纸篓）各有几份，和一份报告、一批改动叫什么；在助手那几页才去要 */
+export function usePapers(shell: WindowShell, page: Page, open: Paper | null) {
+  const on = inAssistant(page), { reports, trashed } = useReports(shell, on), { batches, total } = useEdits(shell, on);
   return {
-    count: reports.length,
+    count: open ? undefined : inEdits(page) ? total : (inBin(page) ? trashed : reports).length,
     report: (id: number) => reports.find((one) => one.id === id)?.title,
-    edit: (id: number) => edits.find((one) => one.id === id)?.title,
+    // 早先的一批不在名单里（平时只要最近的）：正看着的照它自己写
+    edit: (id: number) => (open?.kind === 'edit' && open.feed.id === id && open.feed.batch()?.title) || batches.find((one) => one.id === id)?.title,
     /** 点名改的一批、每日检查，和收藏的列表一样宽 */
     lane: (paper: Paper | null) => {
       if (paper?.kind !== 'edit') return paper?.kind === 'check';
-      const kind = (paper.feed.batch() ?? edits.find((one) => one.id === paper.feed.id))?.kind;
+      const kind = (paper.feed.batch() ?? batches.find((one) => one.id === paper.feed.id))?.kind;
       return kind !== undefined && kind !== 'sort';
     },
   };
@@ -40,6 +41,12 @@ export function hasSide(paper: Paper | null, lane: boolean): boolean {
   if (!paper || paper.kind === 'check') return false;
   const known = paper.kind === 'report' ? paper.feed.report() : paper.feed.batch();
   return !lane && (known !== null || paper.feed.snapshot().status === 'loading');
+}
+
+/** 都列在一起的那几页 */
+export function PaperList({ shell, page }: { shell: WindowShell; page: Page }) {
+  if (inBin(page)) return <ReportBin shell={shell} />;
+  return inEdits(page) ? <EditList shell={shell} onAsk={toggleAsk} /> : <ReportList shell={shell} onAsk={toggleAsk} />;
 }
 
 export interface PaperPageProps extends Omit<EditPageProps, 'feed' | 'onOpen' | 'onSpot' | 'onModel'>, Pick<ReportPageProps, 'beside'> {

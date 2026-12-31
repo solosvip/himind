@@ -1,18 +1,17 @@
 // 列表那一栏里画哪一页（从 App.tsx 拆出来）：设置、收件箱、知识库、提示词、报告、助手改过的、作者目录各画各的，别的是收藏的列表（children）；
 // 后台没开时上面多一行说明，设置里不写，提示词那一页自己摆。
 import type { ReactNode } from 'react';
-import { toggleAsk } from '../../assistant';
 import { AuthorDirectory, type Authors } from '../../authors';
 import type { WindowShell } from '../../bridge';
 import { InboxPage, type InboxHandle } from '../../inbox';
 import { authorPage, navGo, type NavState } from '../../nav';
 import { PromptsPage } from '../../prompt-page';
-import { ReportList } from '../../report';
 import { SettingsPage } from '../../settings';
 import type { Source } from '../../sources';
 import { KnowledgePages } from './KnowledgePages';
 import { OfflineNote } from './OfflineNote';
 import type { PaneAt } from './paneOf';
+import { PaperList } from './papers';
 import { openPromptItem } from './promptItem';
 
 interface PaneBodyProps {
@@ -58,7 +57,7 @@ export function PaneBody(props: PaneBodyProps) {
       ) : paper ? (
         paper
       ) : at.assistant ? (
-        <ReportList shell={shell} onAsk={toggleAsk} />
+        <PaperList {...{ shell, page }} />
       ) : at.directory ? (
         <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(source.id, one.id))} />
       ) : (

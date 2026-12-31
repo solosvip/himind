@@ -1,24 +1,28 @@
 import Foundation
 
 // 助手写的报告（助手第 06 张）：在聊天里说一句就开始写（AssistantAPI.Doing 的 write 带着是哪一份），写到哪了照 one 问。
-// 写完记在资料库里，另存一份 MD 在「报告」文件夹。写好、停下、删了、放回来，推送里说一声（WindowAPI.Events.assistant）。
+// 写完记在资料库里，另存一份 MD 在「报告」文件夹。写好、停下、改了名、进出废纸篓，推送里说一声（WindowAPI.Events.assistant）。
 public enum ReportAPI {
-    /// GET 写过的报告，新的在前，回 List。删了的、一个字都没写出来的不在里面
+    /// GET 写过的报告，新的在前，回 List。一个字都没写出来的不在里面
     public static let list = "/v1/assistant/reports"
     /// GET ?id= 一份报告，回 Report；正在写的，回写到哪了
     public static let one = "/v1/assistant/report"
-    /// POST Change 删掉一份，存在「报告」文件夹里的那份一起删；三十天内放得回来。正在写的 409
+    /// POST Rename 改名，「报告」文件夹里的那份跟着改名，回 List
+    public static let rename = "/v1/assistant/report/rename"
+    /// POST Change 移到废纸篓，存在「报告」文件夹里的那份一起删。正在写的 409
     public static let remove = "/v1/assistant/report/remove"
-    /// POST Change 放回来
+    /// POST Change 从废纸篓放回来，「报告」文件夹里的那份重新写一份
     public static let restore = "/v1/assistant/report/restore"
+    /// POST Purge 彻底删除：只删废纸篓里的，放不回来
+    public static let purge = "/v1/assistant/report/purge"
     /// POST Change 撤掉最近改的一处，正文退回改以前的。没改过的 404，正在改的 409
     public static let undo = "/v1/assistant/report/undo"
     /// GET ?id= 另存的那份 MD 在哪，回 FilePlace；被挪走了的先重写一份
     public static let place = "/v1/assistant/report/place"
-    public static let paths: Set<String> = [list, one, remove, restore, undo, place]
+    public static let paths: Set<String> = [list, one, rename, remove, restore, purge, undo, place]
 
-    /// 删了多少天还放得回来
-    public static let keptDays = 30
+    /// 题目最多几个字
+    public static let maxTitle = 60
 
     /// writing 正在写；stopped 用户停下的，或者写到一半 himind 关了；failed 没写成，problem 写着为什么。后两样留着已经写出来的
     public enum State: String, Codable, Sendable { case writing, done, stopped, failed }
@@ -28,9 +32,22 @@ public enum ReportAPI {
         public init(id: Int64) { self.id = id }
     }
 
+    public struct Rename: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var title: String
+        public init(id: Int64, title: String) { (self.id, self.title) = (id, title) }
+    }
+
+    public struct Purge: Codable, Sendable, Equatable {
+        public var ids: [Int64]
+        public init(ids: [Int64]) { self.ids = ids }
+    }
+
     public struct List: Codable, Sendable, Equatable {
         public var reports: [Summary]
-        public init(reports: [Summary]) { self.reports = reports }
+        /// 废纸篓里的，刚移进去的在前
+        public var trashed: [Summary]
+        public init(reports: [Summary], trashed: [Summary] = []) { (self.reports, self.trashed) = (reports, trashed) }
     }
 
     public struct Summary: Codable, Sendable, Equatable {

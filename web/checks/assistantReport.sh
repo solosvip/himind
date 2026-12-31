@@ -1,6 +1,7 @@
 # 网页检查：助手写的报告（助手第 06 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
 # 名单、一份报告、右边那一列来源、点小数字打开那句、换上一处下一处、删掉和撤销（1）；正在写的一步步出来、走开了不拽、停下（2）；
-# 窗口窄时来源在最后、图和视频、空着的、后台没开（3）；让助手改一段：只动选中的那一步、一处处撤（4）。每个 ✓ 后面写着它防什么问题。
+# 窗口窄时来源在最后、图和视频、空着的、后台没开（3）；让助手改一段：只动选中的那一步、一处处撤（4）；
+# 改名、废纸篓：放回、彻底删除、清空（5）。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 report_tools=$(cat <<'JS'
 window.__rp = (() => {
@@ -33,8 +34,19 @@ window.__rp = (() => {
   const select = (el) => { const range = document.createRange(), node = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
     range.setStart(node, 0); range.setEnd(node, 6); getSelection().removeAllRanges(); getSelection().addRange(range); };
   const pill = () => S.$('.rp-pick'), words = () => S.$('.rp-body').textContent;
+  // 改名、废纸篓：在一行上点右键、菜单里点一项、小面板里换个名字、确认框里点一颗；废纸篓里的几行
+  const ctx = (el) => { const { x, y } = box(el);
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x + 40, clientY: y + 12 })); };
+  const pick = (label) => menu().find((one) => one.textContent === label).click(), field = () => S.$('.name-panel input');
+  const name = (text) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field(), text);
+    field().dispatchEvent(new Event('input', { bubbles: true })); };
+  const save = () => field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+  const answer = (label) => S.$$('.confirm button').find((one) => one.textContent === label).click();
+  const names = (all) => all.map((one) => (one.querySelector('b') ?? one).textContent).join(), binned = () => S.$$('[data-binned]');
+  const bin = () => S.$('.sb-scope [data-bin-row]'), act = (row, label) => [...row.querySelectorAll('button')].find((one) => one.textContent === label).click();
   return { F, box, side, rows, recent, page, head, meta, blocks, cites, lit, beside, below, marked, seat, tool, menu, toast, press, say, send, grey, last, go,
-    steps, faded, select, pill, words };
+    steps, faded, select, pill, words, ctx, pick, field, name, save, answer, names, binned, bin, act };
 })();
 true
 JS
@@ -90,20 +102,23 @@ ab eval "$R.beside()[1].click()" >/dev/null
 expect "从右边那一列点同一条：打开它，没有「第几处」（防：上回点的那颗小数字还亮着，那句话却没标出来）" "!$R.beside().length && $R.seat() === null && $R.lit() === null && !$S.animating()"
 ab eval "$S.press('Escape')" >/dev/null
 expect "（关掉）" "$R.beside().length === 9 && !$S.animating()"
+ab eval "$S.\$('.list-pane .scroller').scrollTop = 300" >/dev/null
 ab eval "$R.beside()[0].click()" >/dev/null
 expect "来源里点知识库的一个主题：到它那一页（防：点了没反应）" "!!$S.\$('.tp-art h1')"
 ab eval "$S.navKey('back')" >/dev/null
-expect "「‹」退回报告" "$R.head() !== null && $R.beside().length === 9"
+expect "「‹」退回报告，还在刚才读到的地方（防：看一眼来源，长报告又从头找）" "$R.head() !== null && $R.beside().length === 9 \
+  && $S.\$('.list-pane .scroller').scrollTop === 300 || $S.\$('.list-pane .scroller').scrollTop"
+ab eval "$S.\$('.list-pane .scroller').scrollTop = 0" >/dev/null
 
-# 复制、删掉
+# 复制、移到废纸篓
 ab eval "$R.tool('复制全文').click()" >/dev/null
 expect "复制全文：出处写成 [2]，最后列着是哪几条（防：粘出去是一堆 [[…]]）" "(() => { const text = $S.sentLast('copy')?.text ?? '';
   return text.startsWith('# 把录音交给 AI 整理') && text.includes('[2]') && text.includes('## 来源') && !text.includes('[[') || text.slice(0, 80); })()"
 ab eval "$S.holdToasts(); $R.tool('更多').click()" >/dev/null
-expect "（更多里有「删除报告」；没改过的不列撤销）" "$R.menu().map((one) => one.textContent).join() === '在访达中显示,删除报告'"
-ab eval "$R.menu()[1].click()" >/dev/null
-expect "删掉：回到名单，少了这一份，能撤销（防：停在一页打不开的报告上）" "$S.title() === '写过的报告' && $R.rows().length === 2 && $R.recent().length === 2
-  && $R.toast()?.textContent.includes('已删除报告「把录音交给 AI 整理，有哪几种做法」') === true || $S.title()"
+expect "（更多里有「移到废纸篓」；没改过的不列撤销）" "$R.menu().map((one) => one.textContent).join() === '重命名,在访达中显示,移到废纸篓'"
+ab eval "$R.menu()[2].click()" >/dev/null
+expect "移到废纸篓：回到名单，少了这一份，能撤销（防：停在一页打不开的报告上）" "$S.title() === '写过的报告' && $R.rows().length === 2 && $R.recent().length === 2
+  && $R.toast()?.textContent.includes('已将报告「把录音交给 AI 整理，有哪几种做法」移到废纸篓') === true || $S.title()"
 ab eval "[...$S.\$\$('.toast:not([data-leaving]) button')].find((one) => one.textContent === '撤销').click()" >/dev/null
 expect "撤销：又回来了，还在最上面" "$R.rows().length === 3 && $R.rows()[0].textContent.includes('把录音交给 AI 整理')"
 ab eval "$S.ask()" >/dev/null
@@ -233,7 +248,7 @@ expect "在改：只有选中的那一步变淡，别的几步照看，框里写
 check "交过去的带着是哪一份、选中的字和那一段（防：别处也有这几个字，改到别处去）" "(() => { const place = $R.F.assistant.places.at(-1);
   return place.report === 3 && window.__was[1].startsWith(place.quote) && window.__was[1].startsWith(place.passage.slice(0, 20)) || JSON.stringify(place); })()"
 ab eval "$R.tool('更多').click()" >/dev/null
-expect "正在改的时候「更多」里没有撤销" "$R.menu().map((one) => one.textContent).join() === '在访达中显示,删除报告'"
+expect "正在改的时候「更多」里没有撤销" "$R.menu().map((one) => one.textContent).join() === '重命名,在访达中显示,移到废纸篓'"
 ab eval "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))" >/dev/null
 expect "（菜单关了）" "!$R.menu().length"
 ab eval "$pace.step('assistant')" >/dev/null
@@ -259,7 +274,7 @@ ab eval "$R.send()" >/dev/null
 expect "在别的页说：换到那份报告，看着它改（防：说改好了，不知道改在哪）" "$R.head() !== null \
   && $R.words() !== window.__one && $R.grey() === '改好了这一段。' || JSON.stringify([$S.title(), $R.grey()])"
 ab eval "$S.holdToasts(); $R.tool('更多').click()" >/dev/null
-expect "「更多」里多了「撤销上一次修改」" "$R.menu().map((one) => one.textContent).join() === '撤销上一次修改,在访达中显示,删除报告'"
+expect "「更多」里多了「撤销上一次修改」" "$R.menu().map((one) => one.textContent).join() === '撤销上一次修改,重命名,在访达中显示,移到废纸篓'"
 ab eval "$R.menu()[0].click()" >/dev/null
 expect "撤一次：只退后改的那一处" "$R.words() === window.__one && $R.toast()?.textContent.includes('已撤销上一次修改') === true"
 ab eval "$R.tool('更多').click()" >/dev/null
@@ -267,8 +282,8 @@ expect "（还有一处能撤）" "$R.menu()[0]?.textContent === '撤销上一�
 ab eval "$R.menu()[0].click()" >/dev/null
 expect "再撤一次：和改以前一样（防：只能撤一步）" "$R.words() === window.__all"
 ab eval "$R.tool('更多').click()" >/dev/null
-expect "（没有可撤的了）" "$R.menu().map((one) => one.textContent).join() === '在访达中显示,删除报告'"
-ab eval "$R.menu()[0].click()" >/dev/null
+expect "（没有可撤的了）" "$R.menu().map((one) => one.textContent).join() === '重命名,在访达中显示,移到废纸篓'"
+ab eval "$R.menu()[1].click()" >/dev/null
 expect "在访达中显示：外框收到是哪一份" "$S.sentLast('reveal')?.what === 'report' && $S.sentLast('reveal').item === 3"
 
 # 窄窗口：框、浮出来的那颗都放得下
@@ -278,4 +293,52 @@ expect "窗口很窄：那颗还在窗口里（防：贴着边被切掉）" "(()
   return !!pill && pill.x >= 0 && pill.right <= innerWidth && pill.y >= 0 && pill.bottom <= innerHeight || JSON.stringify(pill); })()"
 ab set viewport 1440 900 >/dev/null
 no_page_errors "助手的报告：改一段"
+fi
+
+if section 5 改名、废纸篓; then
+open_reports "?sources=all&projects=12&prompts=12&films=6"
+ab eval "$S.holdToasts(); $R.ctx($R.rows()[1])" >/dev/null
+expect "右键一份：重命名、在访达中显示、移到废纸篓" "$R.menu().map((one) => one.textContent).join() === '重命名,在访达中显示,移到废纸篓'"
+ab eval "$R.pick('重命名')" >/dev/null
+expect "重命名：原来的名字在框里，光标也在（防：还要自己抄一遍旧的）" "$R.field()?.value === '手冲发酸，先改哪一样' && document.activeElement === $R.field() || String($R.field()?.value)"
+ab eval "$R.name('手冲发酸怎么办')" >/dev/null
+ab eval "$R.save()" >/dev/null
+expect "改好：名单、侧栏都是新名字，先后没变（防：只改了一处）" "!$R.field() && $R.names($R.rows()).includes('做法,手冲发酸怎么办,出门') \
+  && $R.names($R.recent()) === $R.names($R.rows()) || $R.names($R.recent())"
+ab eval "$R.rows()[1].click()" >/dev/null
+expect "（打开它，题目也是新的）" "$R.head() === '手冲发酸怎么办' && !!$R.tool('更多')"
+ab eval "$R.tool('更多').click()" >/dev/null
+expect "（更多开着）" "$R.menu().length === 3"
+ab eval "$R.pick('重命名')" >/dev/null
+expect "（小面板开着）" "!!$R.field()"
+ab eval "window.__fakeShell.setOnline(false); $R.name('手冲太酸')" >/dev/null
+ab eval "$R.save()" >/dev/null
+expect "后台没开：说没改成，打的字还在框里（防：白打了）" "$R.toast()?.textContent.startsWith('未能重命名报告：无法连接后台') === true && $R.field()?.value === '手冲太酸' && $R.head() === '手冲发酸怎么办'"
+ab eval "window.__fakeShell.setOnline(true); $R.press('Escape', 'Escape')" >/dev/null
+expect "Esc：不改" "!$R.field() && $R.head() === '手冲发酸怎么办'"
+ab eval "$R.ctx($R.recent()[1])" >/dev/null
+expect "（侧栏里也能右键）" "$R.menu().length === 3"
+ab eval "$R.pick('移到废纸篓')" >/dev/null
+expect "从侧栏移走正看着的：回到名单，废纸篓里有一份，提示条能撤销（防：移走了还停在它那一页）" "$S.title() === '写过的报告' && $R.rows().length === 2 && $R.bin().textContent === '废纸篓1' \
+  && $R.toast()?.textContent === '已将报告「手冲发酸怎么办」移到废纸篓撤销' || JSON.stringify([$S.title(), $R.bin().textContent, $R.toast()?.textContent])"
+ab eval "$R.ctx($R.rows()[1])" >/dev/null
+expect "（再一份）" "$R.menu().length === 3"
+ab eval "$R.pick('移到废纸篓')" >/dev/null
+expect "（剩一份）" "$R.rows().length === 1 && $R.bin().textContent === '废纸篓2'"
+ab eval "$R.bin().click()" >/dev/null
+expect "废纸篓：刚移进来的在前，写着不会自动清空，这一行亮着（防：移走了找不回来）" "$S.title() === '废纸篓' && $R.names($R.binned()) === '出门几天，盆里的花谁来浇,手冲发酸怎么办' \
+  && $S.\$('.rp-bin-note').textContent.startsWith('废纸篓不会自动清空') \
+  && $S.\$\$('.sb-scope [aria-current]').map((one) => one.textContent).join() === '废纸篓2' || $R.names($R.binned())"
+ab eval "$R.act($R.binned()[0], '放回')" >/dev/null
+expect "放回：回到名单原来的位置" "$R.binned().length === 1 && $R.names($R.recent()).endsWith('出门几天，盆里的花谁来浇')"
+ab eval "$R.act($R.binned()[0], '彻底删除')" >/dev/null
+expect "彻底删除：先问，写明恢复不了" "$S.\$('.confirm')?.textContent.includes('彻底删除报告「手冲发酸怎么办」？') === true && $S.\$('.confirm').textContent.includes('无法恢复')"
+ab eval "$R.answer('取消')" >/dev/null
+expect "取消：还在（防：点了取消也删了）" "!$S.\$('.confirm') && $R.binned().length === 1"
+ab eval "$S.\$('[data-act=empty-trash]').click()" >/dev/null
+expect "清空：先问，写明几份" "$S.\$('.confirm')?.textContent.includes('将彻底删除1 份') === true || $S.\$('.confirm')?.textContent"
+ab eval "$R.answer('清空废纸篓')" >/dev/null
+expect "清空了：写明为空，侧栏不写数，放回去的那份不受影响" "$S.\$('.list-pane').textContent.includes('废纸篓为空') && $R.bin().textContent === '废纸篓' && $R.recent().length === 2 \
+  || JSON.stringify([$S.\$('.list-pane').textContent.slice(0, 60), $R.bin().textContent])"
+no_page_errors "助手的报告：改名、废纸篓"
 fi

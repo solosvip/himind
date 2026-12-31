@@ -9,7 +9,7 @@ import { Lead } from './Lead';
 import { light } from './light';
 import { NoteLine } from './NoteLine';
 import type { EditPageProps } from './props';
-import { changesOf, didText, isTitled, keyOf, turnsOf } from './readEdits';
+import { changesOf, didText, isTitled, keyOf, turnedText, turnsOf } from './readEdits';
 import { NewTag } from './rows';
 import { shelvesOf, type Shelves } from './shelves';
 import { titleOf } from './titleOf';
@@ -31,10 +31,9 @@ export function ChangePage({ feed, batch, categories, opened, onOpen, onMenu, on
     feed.met.set([]);
   }, [feed, met, batch]);
   const state = feed.snapshot();
-  const said = [done > 0 && `改了 ${done} 处`, undone > 0 && `撤销了 ${undone} 处`].filter(Boolean).join('，');
   const header = (
     <div className="ed-head">
-      <Lead {...{ feed, batch }}>{`${said || '这里改过的已经删除'}。`}</Lead>
+      <Lead {...{ feed, batch }}>{`${turnedText({ done, undone }) || '这里改过的已经删除'}。`}</Lead>
       {own.length > 0 && <ul className="ed-own">{own.map((row) => <OwnRow key={row.id} {...{ feed, row, shelves, titled, onSpot }} />)}</ul>}
     </div>
   );

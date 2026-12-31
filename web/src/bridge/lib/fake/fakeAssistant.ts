@@ -149,7 +149,7 @@ export function fakeAssistant(around: FakeAssistantAround) {
 
   /** 归一遍类：一步看几条 → 建新分类 → 归好 */
   function sort(line: WireLine) {
-    const { id, title, total, steps, settle, end } = edits.begin();
+    const { id, title, total, steps, settle, end } = edits.begin(line.said);
     stopWriting = () => end('stopped');
     edited.set(line.id, id);
     const now = () => ({ kind: 'sort' as const, what: title, edit: id, seen: edits.controls.list.find((one) => one.id === id)!.seen, total });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { authorOf, authorPage, back, canGo, directoryPage, follow, forward, go, inDirectory, inSearch, kbPage, open, replace, start } from './history';
 import {
-  assistantPage, categoryOf, categoryPage, checkPage, editOf, editPage, inAssistant, inCheck, inPrompts, originalPage, promptsPage, reportOf, reportPage,
-  returnTo, searchPage, searchText, sourcePage, topicAt, type Page,
+  assistantPage, binPage, categoryOf, categoryPage, checkPage, editOf, editPage, editsPage, inAssistant, inBin, inCheck, inEdits, inPrompts, inTrash,
+  originalPage, promptsPage, reportOf, reportPage, returnTo, searchPage, searchText, sourcePage, topicAt, type Page,
 } from './history';
 
 const all: Page = { source: 'x', path: [] };
@@ -167,6 +167,9 @@ describe('分类那一页（第 13 张工单）', () => {
     expect(reportOf(editPage(7))).toBeNull();
     expect([checkPage(), editPage(7), assistantPage()].map(inCheck)).toEqual([true, false, false]);
     expect([inAssistant(checkPage()), editOf(checkPage()), reportOf(checkPage())]).toEqual([true, null, null]);
+    expect([editsPage(), editPage(7), assistantPage()].map(inEdits)).toEqual([true, false, false]);
+    // 报告的废纸篓不是收藏的废纸篓（防：当成收藏的，去要一份没有的列表，换来源时还跟着走）
+    expect([inBin(binPage()), inTrash(binPage()), sourcePage(binPage(), 'x')]).toEqual([true, false, { source: 'x', path: [] }]);
     // 尚未归类各来源各算各的：换来源换成那个来源的尚未归类（待定第 31 张）
     expect(sourcePage({ source: 'x', path: ['尚未归类'] }, 'wechat')).toEqual({ source: 'wechat', path: ['尚未归类'] });
     expect(sourcePage({ source: 'x', path: ['作者', 'amu'] }, 'wechat')).toEqual({ source: 'wechat', path: [] });

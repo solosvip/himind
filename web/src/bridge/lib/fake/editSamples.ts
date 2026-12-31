@@ -34,6 +34,8 @@ export interface WireBatch {
   id: number;
   kind: 'sort' | 'change' | 'check';
   title: string;
+  /** 用户说的哪一句 */
+  said?: string;
   state: 'running' | 'done' | 'stopped' | 'failed';
   problem?: string;
   began_at: string;
@@ -62,13 +64,13 @@ export function editSamples(items: readonly WireItem[], categories: readonly Cat
   const inside = (id: number) => kept.filter((one) => one.categories?.length === 1 && one.categories[0] === id);
   const row = (item: WireItem, more: Partial<WireRow>): WireRow =>
     ({ id: next++, kind: 'filed', state: 'done', item: item.id, from: [], to: [], options: [], why: WHYS[item.id % WHYS.length], ...more });
-  const batch = (id: number, title: string, days: number, rows: WireRow[], more: Partial<WireBatch> = {}): WireBatch[] =>
-    rows.length ? [{ id, kind: 'change', title, state: 'done', began_at: ago(days), total: 0, seen: 0, unsorted: 0, counts: [], ...more, rows }] : [];
+  const batch = (id: number, title: string, said: string, days: number, rows: WireRow[], more: Partial<WireBatch> = {}): WireBatch[] =>
+    rows.length ? [{ id, kind: 'change', title, said, state: 'done', began_at: ago(days), total: 0, seen: 0, unsorted: 0, counts: [], ...more, rows }] : [];
 
   const [tools, wrote] = [shared.find((one) => one.name === 'AI 工具'), last && placeOf(last, shared)];
   const put = tools ? inside(tools.id).slice(0, 3) : [], stars = kept.filter((one) => one.starred).slice(0, 5);
-  const placed = batch(1, `放进「${tools?.name}」`, 3, put.map((item) => row(item, { to: [placeOf(tools!, shared)], why: undefined })));
-  const starred = batch(2, '标星', 2, stars.map((item) => row(item, { kind: 'starred', on: true, why: undefined })));
+  const placed = batch(1, `放进「${tools?.name}」`, '这几个小工具放到一起', 3, put.map((item) => row(item, { to: [placeOf(tools!, shared)], why: undefined })));
+  const starred = batch(2, '标星', '讲标题怎么起的那几条都标星', 2, stars.map((item) => row(item, { kind: 'starred', on: true, why: undefined })));
   if (!last || !wrote || kept.length < 12) return [...starred, ...placed];
 
   // 归过一遍类的：最后那个分类当作这回新建的，倒数第二个里的当作原来放错了
@@ -93,5 +95,5 @@ export function editSamples(items: readonly WireItem[], categories: readonly Cat
     kept.filter((one) => one.categories?.includes(id)).length +
     rows.reduce((sum, one) => sum - Number(one.to.some((to) => to.id === id)) + Number(one.from.some((from) => from.id === id)), 0);
   const counts = shared.map((one) => ({ category: one.id, count: before(one.id) })).filter((one) => one.count > 0), total = unsorted + wrong.length + 12;
-  return [...batch(3, '整理尚未归类的和放错的', 1, rows, { kind: 'sort', total, seen: total, unsorted, counts }), ...starred, ...placed];
+  return [...batch(3, '整理尚未归类的和放错的', '把没分类的归一下，放错的也挪一挪', 1, rows, { kind: 'sort', total, seen: total, unsorted, counts }), ...starred, ...placed];
 }

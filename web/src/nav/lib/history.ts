@@ -98,9 +98,10 @@ export const PROMPTS = '提示词';
 export const inPrompts = (page: Page) => page.source === PROMPTS;
 export const promptsPage = (): Page => ({ source: PROMPTS, path: [] });
 
-/** 助手也自己算一页：{ source: ASSISTANT, path: [] } 是写过的报告，[REPORT, 编号] 是其中一份，[EDIT, 编号] 是改过的一批，[CHECK] 是每日检查 */
+/** 助手也自己算一页：{ source: ASSISTANT, path: [] } 是写过的报告，[REPORT, 编号] 是其中一份，[EDIT] 是改过的全部、[EDIT, 编号] 是其中一批，
+ *  [CHECK] 是每日检查，[BIN] 是报告的废纸篓（和各来源的 TRASH 不是一回事，不叫一个名字） */
 export const ASSISTANT = '助手';
-const REPORT = '报告', EDIT = '改动';
+const REPORT = '报告', EDIT = '改动', BIN = '报告废纸篓';
 /** 每天把新存的看一遍，像是不对的列成的那张单子 */
 export const CHECK = '每日检查';
 
@@ -109,8 +110,12 @@ export const assistantPage = (): Page => ({ source: ASSISTANT, path: [] });
 export const reportPage = (id: number): Page => ({ source: ASSISTANT, path: [REPORT, String(id)] });
 export const editPage = (id: number): Page => ({ source: ASSISTANT, path: [EDIT, String(id)] });
 
+export const editsPage = (): Page => ({ source: ASSISTANT, path: [EDIT] });
+export const binPage = (): Page => ({ source: ASSISTANT, path: [BIN] });
 export const checkPage = (): Page => ({ source: ASSISTANT, path: [CHECK] });
 export const inCheck = (page: Page) => inAssistant(page) && page.path[0] === CHECK;
+export const inEdits = (page: Page) => inAssistant(page) && page.path[0] === EDIT && page.path.length === 1;
+export const inBin = (page: Page) => inAssistant(page) && page.path[0] === BIN;
 
 const partOf = (page: Page, kind: string): number | null => {
   if (!inAssistant(page) || page.path[0] !== kind) return null;

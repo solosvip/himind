@@ -35,7 +35,7 @@ test('改了他正看着的那一份：框收着，不展开挡着它（防：�
 });
 
 test('照标注改的：人就在那一批上，都改好了框收着、哪儿都不去；有没改成的展开，看它怎么说', () => {
-  const edit = { id: 7, kind: 'sort' as const, title: '整理尚未归类的', state: 'done' as const, beganAt: new Date(0), undone: 0, unsure: 0 };
+  const edit = { id: 7, kind: 'sort' as const, title: '整理尚未归类的', state: 'done' as const, said: null, beganAt: new Date(0), undone: 0, unsure: 0 };
   const notes = [1, 2].map((row) => ({ row, title: '纸船', text: '放影像' }));
   const redone = (done: number) => line('已照标注改好。[[x/1]]', { undo: 'can', notes, edit: { ...edit, done } });
   expect([redone(2), redone(1), line('没有看懂。', { notes })].map((one) => afterwards(one, still))).toEqual([
@@ -44,7 +44,7 @@ test('照标注改的：人就在那一批上，都改好了框收着、哪儿�
 });
 
 test('改了好几条收藏：换到那一批，框收着；只改一条、已经停在那一批、走开了的不换（防：标一颗星，整页跳走）', () => {
-  const batch = { id: 7, kind: 'change' as const, title: '标星', state: 'done' as const, beganAt: new Date(0), undone: 0 };
+  const batch = { id: 7, kind: 'change' as const, title: '标星', state: 'done' as const, said: null, beganAt: new Date(0), undone: 0 };
   const edit = (done: number, unsure = 0) => ({ ...batch, done, unsure });
   const changed = (count: number, over: Partial<AssistantLine> = {}) => line('标好了。[[x/1]]', { undo: 'can', edit: edit(count), ...over });
   expect(afterwards(changed(4), still)).toEqual({ open: { ref: expect.objectContaining({ key: 'b7', kind: 'edit', id: 7 }), quote: undefined }, show: false });
@@ -55,7 +55,7 @@ test('改了好几条收藏：换到那一批，框收着；只改一条、已�
 });
 
 test('只改了知识库里的一处：去那一页那一句；已经走到那儿的不再走（防：改完一句，先看一页只有一行的单子）', () => {
-  const at = { topic: 'n1', claim: 's1' }, one = { id: 7, kind: 'change' as const, title: '修改「手冲咖啡」', state: 'done' as const };
+  const at = { topic: 'n1', claim: 's1' }, one = { id: 7, kind: 'change' as const, title: '修改「手冲咖啡」', said: null, state: 'done' as const };
   const fixed = line('已照原文改好。[[x/1]]', { undo: 'can', edit: { ...one, beganAt: new Date(0), done: 1, undone: 0, unsure: 0, at } });
   expect(afterwards(fixed, still)).toEqual({ open: { ref: expect.objectContaining({ key: 'b7', kind: 'edit', at }), quote: undefined }, show: false });
   expect(afterwards(fixed, { ...still, here: ({ kind }) => kind === 'edit' })).toEqual({ open: null, show: false });

@@ -316,14 +316,14 @@ extension Library {
         return batch
     }
 
-    func editBatches() throws -> EditAPI.List {
-        let batches = try database.edits.recent(EditAPI.mostListed).map(settled), tallies = try database.edits.tallies(batches.map(\.id))
-        return .init(batches: batches.compactMap { batch in
+    func editBatches(_ most: Int) throws -> EditAPI.List {
+        let (found, total) = try database.edits.recent(most, busy: [sortingNow, checkingNow].compactMap(\.self)), batches = found.map(settled)
+        let tallies = try database.edits.tallies(batches.map(\.id)), said = try database.edits.said(batches)
+        return .init(batches: batches.map { batch in
             let tally = tallies[batch.id] ?? (0, 0, 0)
-            guard batch.state == .running || tally != (0, 0, 0) else { return nil }
-            return .init(id: batch.id, kind: batch.kind, title: batch.title, state: batch.state, beganAt: batch.beganAt,
+            return .init(id: batch.id, kind: batch.kind, title: batch.title, said: said[batch.id], state: batch.state, beganAt: batch.beganAt,
                          done: tally.done, undone: tally.undone, unsure: tally.unsure)
-        })
+        }, total: total)
     }
 
     func editBatch(_ id: Int64) throws -> EditAPI.Batch {
