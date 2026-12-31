@@ -67,10 +67,13 @@ struct TopReader {
     /// 哪一样（J0、M0、F1、S9）→ 不改就收不了的、最好改的
     private(set) var must: [String: [String]] = [:]
     private(set) var better: [String: [String]] = [:]
+    /// 「常见误解」里站得住的几条（TopMyths），不带抄来的那一行
+    private let myths: String?
     private let question: TopQuestion
 
     init(_ answer: TopAnswer, for question: TopQuestion) {
         (self.answer, self.question) = (answer, question)
+        myths = answer.bodies[WriteQuestion.myths.code].map { TopMyths.kept($0, question.page) }
         let proof = SettleProof(question.evidence, counts: [question.page.voices]), people = Set(question.page.rows.flatMap(\.who))
         for (code, _, now) in question.page.sections { read(code, now, proof, people) }
         for index in question.page.facets.indices { brief("F\(index + 1)", proof) }
@@ -79,8 +82,8 @@ struct TopReader {
 
     private mutating func read(_ code: String, _ now: WriteQuestion.Section, _ proof: SettleProof, _ people: Set<String>) {
         let isVerdict = code == WriteQuestion.verdict.code
-        guard let text = answer.bodies[code] else {
-            if now.state == .must, !answer.emptied.contains(code) {
+        guard let text = body(code) else {
+            if now.state == .must, !isEmptied(code) {
                 must[code] = [now.text.isEmpty ? "没写：什么情况选什么、要付出什么，写成三栏的表；没什么可选可做的，底下写「没有」"
                     : "没写：它讲的那几句变了，照现在的重写；用不着了，底下写「没有」"]
             }
@@ -126,6 +129,14 @@ struct TopReader {
     }
 
     // MARK: - 结果
+
+    /// 这一节收得下的字；一条都站不住的，当没写
+    func body(_ code: String) -> String? { code == WriteQuestion.myths.code ? myths?.orNil : answer.bodies[code] }
+
+    /// 说了「没有」的；一定要重写的「常见误解」，交回来一条都站不住的也算
+    func isEmptied(_ code: String) -> Bool {
+        answer.emptied.contains(code) || (code == WriteQuestion.myths.code && myths == "" && question.section(code)?.state == .must)
+    }
 
     func troubled(only: Bool) -> Set<String> { Set(must.keys).union(only ? [] : Array(better.keys)) }
 

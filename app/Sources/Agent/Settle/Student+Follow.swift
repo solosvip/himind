@@ -43,7 +43,7 @@ extension Student {
         }
     }
 
-    /// 这几条在的那几页整页，加上全库最像它们的。这次新写的、用户自己定过的不在里面：前一样刚照这一份写的，后一样动不了
+    /// 这几条在的那几页整页，加上全库最像它们的。这三样不在里面：这次新写的、这一份刚说过照旧的，用户自己定过的
     private func around(_ struck: [Int], _ draft: inout StudyDraft) async throws -> Around {
         func home(_ at: Int) -> Int { draft.page(StudyDraft.pageCode(at)) ?? at }
         let on = Set(struck.flatMap { draft.claims[$0].spots }.compactMap { draft.page($0.page) })
@@ -54,7 +54,7 @@ extension Student {
         draft.show(try await library.knowledgeWhole(pages: ids, best: near))
         let rows = Set(draft.show(found.claims, names: found.pages))
         func isOn(_ at: Int) -> Bool { draft.claims[at].spots.contains { draft.page($0.page).map(on.contains) == true } }
-        let free = draft.claims.indices.filter { draft.claims[$0].isLive && !draft.claims[$0].isNew && !draft.claims[$0].said.own }
+        let free = draft.claims.indices.filter { draft.claims[$0].isLive && !draft.claims[$0].isNew && !draft.claims[$0].isKept && !draft.claims[$0].said.own }
         return Around(claims: free.filter(isOn) + free.filter { !isOn($0) && rows.contains($0) },
                       pages: on.sorted().filter { draft.pages[$0].id != nil && !draft.pages[$0].what.isEmpty })
     }

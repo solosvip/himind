@@ -55,7 +55,7 @@ import Testing
         #expect(page.past?.map(\.id) == [paper.id, warm.id], "后划掉的在前")
         #expect(page.claims.last?.was == nil, "凭它划掉的，不算是从它改来的")
         let moments = page.timeline ?? []
-        #expect(Set(moments.map(\.text)) == ["水温：94 度才不酸", "新的这份说了", "改用 92 度"], "\(moments)")
+        #expect(Set(moments.map(\.text)) == ["水温：94 度才不酸", dry.says, "改用 92 度"], "\(moments)")
         #expect(moments.first { $0.text == "改用 92 度" }?.claims == [now.id] && moments.first { $0.olds == [warm.id] }?.who == ["阿木"], "点了去现在那一句：\(moments)")
         #expect(run.model.asked(.top).isEmpty, "不够八条，不写「结论」：\(run.model.asked)")
 
@@ -231,10 +231,11 @@ import Testing
             one("wrong", "说错的", since: "2026-10-05", item: "x/5", state: "wrong"),
             one("cheap", nil, since: "2026-08-15", item: "x/2", state: "changed", until: "2026-09", became: "late"),
             one("gone", nil, item: "x/2", state: "ended", until: "2026-10-01", because: "停售了", over: "x/9"),
+            one("lost", nil, item: "x/2", state: "ended", until: "2026-10-01", because: "停售了", over: "x/9"),
         ]).moments
         #expect(moments.map(\.on) == ["2026-10-01", "2026-09", "2026-08-15", "2026-07-01"], "\(moments)")
-        #expect(moments.map(\.text) == ["停售了", "涨到 30 元", "发布；开放下载", "有人写了"])
-        #expect(moments.map(\.olds) == [["gone"], ["cheap"], [], []] && moments.map(\.published) == [nil, nil, nil, true])
+        #expect(moments.map(\.text) == ["「整句 gone」「整句 lost」不再算数", "涨到 30 元", "发布；开放下载", "有人写了"], "为什么写在那两句自己下面")
+        #expect(moments.map(\.olds) == [["gone", "lost"], ["cheap"], [], []] && moments.map(\.published) == [nil, nil, nil, true])
         #expect(moments.map(\.claims) == [[], ["late"], ["early", "open"], ["told"]] && moments[0].item == "x/9" && moments[1].who == ["某某 x/1"])
         #expect(KnowledgeTimeline([one("a", nil, since: "2026-08-15", item: "x/1")]).moments.isEmpty, "讲方法、讲观点的，不出这一节")
     }

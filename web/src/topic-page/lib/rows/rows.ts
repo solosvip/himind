@@ -50,12 +50,13 @@ function onlyWhen(holds: string): string {
 }
 
 /** 一行后面绿的小字：只在什么时候算数、从哪天起、到哪天为止。happened：时间线上写着的那天，只是那天发生的一件事，不写「起」；
- *  带条件的、写着到哪天为止的、换掉过旧句的，都是从那天起才这样，照写。那句话自己已经写着这个日子的不再写一遍 */
+ *  带条件的、写着到哪天为止的、换掉过旧句的，都是从那天起才这样，照写。从哪天、到哪天是同一天的，只写那一天。那句话自己已经写着这个日子的不再写一遍 */
 type Timed = Pick<Claim, 'holds' | 'since' | 'until' | 'short' | 'text' | 'was'>;
 export function whenText({ holds, since, until, short, text, was }: Timed, happened: boolean, now: Date): string {
-  const said = withDates(saidOf({ short, text }), now).replace(/\s/g, ''), once = happened && !holds && !until && !was.length;
+  const oneDay = until !== null && since === until;
+  const said = withDates(saidOf({ short, text }), now).replace(/\s/g, ''), once = oneDay || (happened && !holds && !until && !was.length);
   const from = since && !said.includes(onText(since, now)) ? `${onText(since, now)}${once ? '' : '起'}` : '';
-  return [holds && onlyWhen(holds), from, until && `到 ${onText(until, now)}为止`].filter(Boolean).join('，');
+  return [holds && onlyWhen(holds), from, until && !oneDay && `到 ${onText(until, now)}为止`].filter(Boolean).join('，');
 }
 
 /** 事情就是那天发生的几句 */

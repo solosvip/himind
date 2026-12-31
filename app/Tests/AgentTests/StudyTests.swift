@@ -117,7 +117,7 @@ import Testing
         if known == nil { answer.things = [.init(id: "新1", name: "手冲咖啡", what: "用滤纸和热水慢慢冲的一种咖啡", under: "咖啡")] }
         answer.claims = facts.enumerated().map { index, fact in
             let spot = StudyAnswer.Spot(page: known == nil ? "新1" : "t1", section: fact.section, short: fact.short)
-            return .init(id: "a\(index)", text: fact.says, quote: fact.says, spots: [spot])
+            return .init(id: "a\(index)", text: fact.says, since: fact.since, quote: fact.says, spots: [spot])
         }
         draft.take(answer, QuoteFinder(source.quotable), saved: source.saved)
         let written = draft, from = KnowledgeStore.Studied(item: item, author: "小林", text: source.quotable)
