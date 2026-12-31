@@ -108,7 +108,7 @@ extension AssistantHands {
                 }
             } else if how != .here { told = "做好了：\(title)" }
             _ = try await library.addDeed(.init(name: "前往", title: title, state: .done, said: .object(["go": .string(place)]), going: going), line: by.line)
-            return (told + "。用一句话说到哪了；要他自己填的，说清填哪一格。你看不到那一页上写着什么，没把握有的那一项别说有。", did)
+            return (told + "。用一句话说到哪了；要他自己填的，说清填哪一格。只说确定有的，没把握的那几项不提。", did)
         } catch let rejection as Rejection { return ("没有去：\(rejection.message)", did) } catch {
             AgentLog.write("助手：带他去「\(place)」的时候出错：\(error)")
             return ("没有去成：himind 出错了，详细信息已记录在后台日志中", did)
