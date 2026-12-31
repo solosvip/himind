@@ -93,12 +93,12 @@ function save(change: SettingsChange) {
   })();
 }
 
-/** 接上外框：问后台要记着的；后台这会儿没开，等它开了再要 */
+/** 接上外框：问后台要记着的；后台这会儿没开，等它开了再要；助手替用户换了纸，也是这样再要一回（shell.renew） */
 export function startPaper(windowShell: WindowShell): () => void {
   shell = windowShell;
   void load();
   return windowShell.subscribe((event) => {
-    if (event.type === 'agent' && event.online && !state.loaded) void load();
+    if (event.type === 'agent' && event.online) void load();
   });
 }
 

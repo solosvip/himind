@@ -1,7 +1,7 @@
 // 助手答的一段话怎么排（纯函数）：一段段的话、一行一个的几点；里面指着哪一条的记号 [[编号|原话]] 换成小数字，
 // 指着的几样照头一回出现的先后另列在下面，点小数字、点那一样都是去看它。后来删了的（refs 里没有）那个记号不露。
 // 规矩里叫它别写标题、粗体，写了的也认，不把星号、井号露给用户看。
-import type { AssistantLine, AssistantRef, EditSummary } from '../../bridge';
+import type { AssistantDeed, AssistantLine, AssistantRef, EditSummary } from '../../bridge';
 import { bareText, CITE, citedBits, replaceCites, type Bit } from '../../shared';
 
 export type Part = { kind: 'say'; bits: Bit[] } | { kind: 'points'; ordered: boolean; points: Bit[][] };
@@ -89,6 +89,7 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
     case 'check': return '正在核对报告';
     case 'revise': return '正在修改报告';
     case 'change': return '正在修改';
+    case 'act': return doing.what ? `正在处理「${doing.what}」` : '正在处理';
     case 'sort': return doing.sort ? `正在整理，看了 ${doing.sort.seen} / ${doing.sort.total} 条` : '正在整理';
     default: return '正在回答';
   }
@@ -97,9 +98,21 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
 /** 改了东西的，框收着时后面还有一颗「撤销」：答的话长过这么多字，只写改好了几处 */
 const BRIEF = 14;
 
+type Ending = Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo' | 'edit' | 'notes' | 'deeds'>>;
+
+/** 替他点的里只有一样撤得了：框收着时「撤销」管的是它。改过收藏的先管那一批 */
+export function soleUndo({ undo, deeds = [] }: Pick<Ending, 'undo' | 'deeds'>): AssistantDeed | null {
+  const able = deeds.filter((one) => one.undoable);
+  return !undo && able.length === 1 ? able[0]! : null;
+}
+
 /** 答完了、停下了、没答成，框收着时那一行写什么 */
-export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo' | 'edit' | 'notes'>>): string {
+export function endText(line: Ending): string {
   if (line.undo === 'done') return '已撤销修改';
+  // 等他点的要写出来：答的话里说得再清楚，不展开看不到那颗「执行」
+  const deeds = (line.deeds ?? []).filter((one) => !one.going), waiting = deeds.filter((one) => one.state === 'waiting').length;
+  if (waiting) return `${waiting} 项操作待确认`;
+  if (!line.edit && deeds.length && deeds.every((one) => one.state === 'undone')) return '已撤销修改';
   // 做到一半的：改好的还在，撤不撤他自己定
   const half = line.edit?.done ? `，已改好 ${line.edit.done} 处` : '', problem = line.problem ?? '未能回答';
   if (line.state === 'failed') return half ? problem.replace(/。$/, '') + half : problem;
@@ -107,5 +120,6 @@ export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem'
   const said = plainAnswer(line);
   // 新建的那一类空了跟着撤，也算改了一处
   if (line.edit?.done && line.notes) return `照标注改好了 ${Math.min(line.notes.length, line.edit.done)} 处`;
-  return line.edit?.done && said.length > BRIEF ? `改好了 ${line.edit.done} 处` : said;
+  if (line.edit?.done && said.length > BRIEF) return `改好了 ${line.edit.done} 处`;
+  return (said.length > BRIEF && soleUndo(line)?.title) || said;
 }

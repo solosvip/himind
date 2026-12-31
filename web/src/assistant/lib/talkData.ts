@@ -1,7 +1,10 @@
 // 和助手说的话：现在这段聊天的每一句，一扇窗口一份。himind 自己记着（docs/adr/0029），窗口只是照着画：头一回画框时要一遍，
 // 说完、停下、换了一段后台会推一声，再要一遍；正在答的那句写到哪了不推，隔一会儿问一次。
-// 开始写报告、归类了（onWrite）、一句答完了（onEnd）告诉听着的：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。没展开看过的那一句记在 fresh 里，框收着时写它。
-import type { AssistantClosed, AssistantLine, AssistantNote, AssistantPlace, Result, WindowShell } from '../../bridge';
+// 开始写报告、归类了（onWrite）、要带他去哪了（onGo）、一句答完了（onEnd）告诉听着的：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。
+// 替他点的一样刚做完、刚撤销，叫窗口里记着设置、模型的都再要一遍（shell.renew）。没展开看过的那一句记在 fresh 里，框收着时写它。
+import type {
+  AssistantClosed, AssistantDeed, AssistantGoing, AssistantLine, AssistantNote, AssistantPlace, DeedChoice, Result, WindowShell,
+} from '../../bridge';
 import { createStore } from '../../parts';
 
 export interface TalkState {
@@ -17,6 +20,8 @@ export interface TalkState {
 
 /** 答完的一句，和说它的时候窗口停在哪（外壳自己写的一串字，只拿来比） */
 export type Ended = (line: AssistantLine, spot: string) => void;
+/** 要带他去的地方，照说的先后 */
+export type Going = (goings: readonly AssistantGoing[], spot: string) => void;
 
 export interface TalkData {
   get(): TalkState;
@@ -31,11 +36,14 @@ export interface TalkData {
   reopen(id: number): Promise<Result<unknown>>;
   /** 撤掉这一句改的 */
   undo(id: number): Promise<Result<unknown>>;
+  /** 替他点的一样：执行、取消、停下、撤销 */
+  pick(deed: number, choice: DeedChoice): Promise<Result<unknown>>;
   look(): Promise<void>;
   seen(): void;
   onEnd(listener: Ended): () => void;
   /** 刚开始写、改一份报告，刚开始归一遍类：正在答的那句 doing 里带着是哪一份、哪一批 */
   onWrite(listener: Ended): () => void;
+  onGo(listener: Going): () => void;
 }
 
 /** 正在答的，隔多久看一眼写到哪了 */
@@ -43,7 +51,7 @@ const PEEK_MS = 500;
 const START: TalkState = { lines: [], past: [], fresh: null, sending: false };
 const made = new WeakMap<WindowShell['assistant'], TalkData>();
 
-type TalkShell = Pick<WindowShell, 'assistant' | 'subscribe'>;
+type TalkShell = Pick<WindowShell, 'assistant' | 'subscribe' | 'renew'>;
 
 export function talkData(shell: TalkShell): TalkData {
   const known = made.get(shell.assistant);
@@ -55,8 +63,8 @@ export function talkData(shell: TalkShell): TalkData {
 
 export const running = ({ lines }: Pick<TalkState, 'lines'>) => lines.find((one) => one.state === 'running') ?? null;
 
-export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
-  const store = createStore(START), listeners = new Set<Ended>(), writers = new Set<Ended>();
+export function createTalkData({ assistant, subscribe, renew }: TalkShell): TalkData {
+  const store = createStore(START), listeners = new Set<Ended>(), writers = new Set<Ended>(), goers = new Set<Going>();
   /** 这扇窗口里说的几句，各是在哪儿说的 */
   const spots = new Map<number, string>();
   let started = false, peeking: ReturnType<typeof setInterval> | undefined, turn = 0;
@@ -70,7 +78,14 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
     watch();
     const tell = (all: ReadonlySet<Ended>, line: AssistantLine) => all.forEach((listener) => listener(line, spots.get(line.id) ?? ''));
     for (const line of lines) if (making(line) && was.some((old) => old.id === line.id && !making(old))) tell(writers, line);
+    // 原来就有的那几句里新冒出来的才算：窗口一开就在的，不把他拽过去
+    const news = lines.map((line) => ({ line, deeds: fresher(was.find((old) => old.id === line.id), line) }));
+    for (const { line, deeds } of news) {
+      const goings = deeds.flatMap((one) => one.going ?? []);
+      if (goings.length) goers.forEach((listener) => listener(goings, spots.get(line.id) ?? ''));
+    }
     for (const line of ended) tell(listeners, line);
+    if (news.some(({ deeds }) => deeds.some((one) => !one.going))) renew();
   }
 
   function watch() {
@@ -138,6 +153,11 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
       return reply;
     },
     undo: (id) => whole(assistant.undo(id)),
+    async pick(deed, choice) {
+      const reply = await assistant.pick(deed, choice);
+      if (reply.ok) take(store.get().lines.map((one) => (one.id === reply.value.id ? reply.value : one)));
+      return reply;
+    },
     look,
     seen: () => void (store.get().fresh !== null && set({ fresh: null })),
     onEnd(listener) {
@@ -148,9 +168,18 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
       writers.add(listener);
       return () => void writers.delete(listener);
     },
+    onGo(listener) {
+      goers.add(listener);
+      return () => void goers.delete(listener);
+    },
   };
 }
 
+/** 这一句里刚做完、刚做败、刚撤销的几样，和刚要带他去的 */
+function fresher(was: AssistantLine | undefined, now: AssistantLine): AssistantDeed[] {
+  const old = new Map(was?.deeds?.map((one) => [one.id, one.state]));
+  return was ? (now.deeds ?? []).filter(({ id, state }) => ['done', 'failed', 'undone'].includes(state) && old.get(id) !== state) : [];
+}
 /** 正在写、改一份报告，或者正在归一遍类 */
 const making = ({ doing }: AssistantLine) => Boolean(doing?.report || doing?.sort);
 const same = (was: readonly AssistantLine[], now: readonly AssistantLine[]) => JSON.stringify(was) === JSON.stringify(now);

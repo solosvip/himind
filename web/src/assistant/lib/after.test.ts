@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { AssistantLine, AssistantRef } from '../../bridge';
+import type { AssistantDeed, AssistantLine, AssistantRef } from '../../bridge';
 import { afterwards, type AfterInput } from './after';
 
 const ref = (key: string): AssistantRef => ({ key, kind: 'item', title: key, id: 1, author: null, source: 'x' });
@@ -63,4 +63,17 @@ test('只改了知识库里的一处：去那一页那一句；已经走到那�
   expect(afterwards(fixed, still)).toEqual({ open: { ref: expect.objectContaining({ key: 'b7', kind: 'edit', at }), quote: undefined }, show: false });
   expect(afterwards(fixed, { ...still, here: ({ kind }) => kind === 'edit' })).toEqual({ open: null, show: false });
   expect(afterwards(fixed, { ...still, moved: true })).toEqual({ open: null, show: false });
+});
+
+test('替他点的：等他点的、没做成的展开；做好了的收着，不去它提到的那一条；带他去了的也收着（防：要他点的那颗按钮收在里面看不见）', () => {
+  const deed = (state: AssistantDeed['state'], over: Partial<AssistantDeed> = {}): AssistantDeed =>
+    ({ id: 1, title: '导出', detail: null, state, problem: null, undoable: false, ...over });
+  const after = (deeds: AssistantDeed[], answer = '好了。[[x/1]]') => afterwards(line(answer, { deeds }), still), long = '很长的一段话'.repeat(20);
+  const these = [[deed('waiting')], [deed('failed')], [deed('done'), deed('waiting')]];
+  expect(these.map((deeds) => after(deeds))).toEqual(Array(3).fill({ open: null, show: true }));
+  expect(after([deed('done')])).toEqual({ open: null, show: false });
+  expect(after([deed('done')], long).show, '话长的要看得到').toBe(true);
+  const went = deed('done', { going: { how: 'here', page: { source: '设置', path: ['备份'] } } });
+  expect(after([went], long), '人已经在那一页上了，不展开挡着').toEqual({ open: null, show: false });
+  expect(afterwards(line('备好了。', { deeds: [deed('waiting')] }), { ...still, moved: true }), '走开了的不拽').toEqual({ open: null, show: false });
 });

@@ -35,7 +35,8 @@ extension Assistant {
             var rest = lines.prefix(AssistantScript.folding(lines, keep: keep, spare: line == .max ? 1 : 0))
             var gist = try await library.assistantTalk().flatMap { $0.id == talk ? $0.gist : nil }
             guard let last = rest.last?.id else { return false }
-            let script = AssistantScript(past: [], seen: try await library.assistantSeen(for: rest.map(\.id)), now: "", timeZone: library.timeZone)
+            let script = AssistantScript(past: [], seen: try await library.assistantSeen(for: rest.map(\.id)),
+                                         deeds: try await library.deeds(of: rest.map(\.id)), now: "", timeZone: library.timeZone)
             var most = limits.most
             while !rest.isEmpty {
                 var size = 0

@@ -53,7 +53,7 @@ actor Assistant {
     let library: Library
     let limits: Limits
     private let models: AIModelBook
-    let hands: AssistantHands
+    nonisolated let hands: AssistantHands
     /// 每天把新存的看一遍，和说话各干各的
     let daily: DailyCheck
     /// 有一句正要记、正在答：这时候再说一句回 409
@@ -66,18 +66,22 @@ actor Assistant {
     var sizes: [String: [Int]] = [:]
     /// 正在改写好的哪一份、哪几块（Assistant+Revise）
     var revising: Revising?
+    /// 他点了「执行」正在做的（Assistant+Deeds）
+    var acting: [Int64: Task<Void, Never>] = [:]
+    var isSettled = false
     /// 没压成的那回原话有多长：再攒四分之一才又试，不每句都白问一回
     var unfolded = 0
 
-    init(library: Library, models: AIModelBook, tools: ReaderTools, limits: Limits = Limits()) {
+    init(library: Library, models: AIModelBook, tools: ReaderTools, door: DeedDoor = DeedDoor(), limits: Limits = Limits()) {
         (self.library, self.models, self.limits) = (library, models, limits)
-        hands = AssistantHands(library: library, tools: tools)
+        hands = AssistantHands(library: library, tools: tools, door: door)
         daily = DailyCheck(library: library, models: models, limits: limits.daily)
     }
 
     // MARK: - 给窗口的
 
     func talk() async throws -> AssistantAPI.Talk {
+        try await settleDeeds()
         guard let talk = try await library.assistantTalk() else { return .init(lines: []) }
         var lines: [AssistantAPI.Line] = []
         for line in try await library.assistantLines(of: talk.id, all: true) { lines.append(try await shown(line)) }
@@ -85,6 +89,7 @@ actor Assistant {
     }
 
     func line(_ id: Int64) async throws -> AssistantAPI.Line? {
+        try await settleDeeds()
         guard let line = try await library.assistantLine(id) else { return nil }
         return try await shown(line)
     }
@@ -93,6 +98,7 @@ actor Assistant {
         guard !taken else { throw Rejection(status: 409, message: "上一句还没有答完") }
         taken = true
         do {
+            try await settleDeeds()
             guard let asker = try await models.asker(for: .assistant) else {
                 throw Rejection(status: AssistantAPI.noModelStatus, message: AssistantAPI.noModel)
             }
@@ -133,6 +139,7 @@ actor Assistant {
     func stop() async {
         await daily.stop()
         await quiet()
+        await stopActing()
         folding?.cancel()
         _ = await folding?.value
         await leave()
@@ -141,6 +148,7 @@ actor Assistant {
     /// 答完了、压完了（检查用）
     func idle() async {
         while let answering { await answering.task.value }
+        while let work = acting.values.first { await work.value }
         _ = await folding?.value
     }
 
@@ -150,7 +158,7 @@ actor Assistant {
     }
 
     /// 正在答的带上写到哪了；记着「正在答」、其实没人在答的，是上回答到一半关了
-    private func shown(_ line: AssistantRecords.Line) async throws -> AssistantAPI.Line {
+    func shown(_ line: AssistantRecords.Line) async throws -> AssistantAPI.Line {
         var shown = AssistantAPI.Line(id: line.id, said: line.said, askedAt: line.askedAt, state: line.state, answer: line.answer, problem: line.problem,
                                       quote: PickedWords.read(in: line.place),
                                       notes: line.notes.isEmpty ? nil : line.notes.map { .init(row: $0.row, title: $0.title, text: $0.text) })
@@ -171,6 +179,7 @@ actor Assistant {
             // 答到一半停下、没答成的，改了的照样撤得回去
             if edit.state != .running, line.state != .running { shown.undo = edit.done > 0 ? .can : .done }
         }
+        shown.deeds = try await deeds(of: line.id)
         let cited = AssistantCites.all(in: shown.answer).map(\.key)
         if !cited.isEmpty { shown.refs = try await library.assistantRefs(cited) }
         return shown

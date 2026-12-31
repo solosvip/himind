@@ -1,13 +1,16 @@
 // 假外框里和助手说话那几条路（助手第 05 张，照后台 app/Sources/Agent/Assistant/ 的样子回）：说过的记在内存里，刷新复原。
 // 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；「写成报告」写一份、看着报告说「再细一点」改选中的那一段（fakeReports.ts）；
-// 「归一下」归一遍类、「标星」「放进」点名改几条、带着标注的照着改那几处（fakeEdits.ts），开着主题、提示词说「这里写的不对」这类的改它（fakeKnowledgeEdits.ts）；别的只回一句话。
+// 「归一下」归一遍类、「标星」「放进」点名改几条、带着标注的照着改那几处（fakeEdits.ts），开着主题、提示词说「这里写的不对」这类的改它（fakeKnowledgeEdits.ts）；
+// 「清空」「米灰」「打开备份设置」这类替他点（fakeDeeds.ts）；别的只回一句话。
 // 一步步走：在想 → 在找 → 在读 → 写一半 → 答完（pace 的「assistant」管一步）。没给「助手」选模型照后台回 428。
 // 检查经 window.__fakeShell.assistant 摆布：talk 是现在这段，past 是收起来的；outcome 写了就照它收尾（没答成、换一段答话）。
 import {
-  ASSISTANT_LINE_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_PATH, ASSISTANT_PATHS, ASSISTANT_REOPEN_PATH, ASSISTANT_SAY_PATH,
-  ASSISTANT_STOP_PATH, ASSISTANT_UNDO_PATH, type AssistantNote, type AssistantPlace,
+  ASSISTANT_DEED_PATH, ASSISTANT_LINE_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_PATH, ASSISTANT_PATHS, ASSISTANT_REOPEN_PATH,
+  ASSISTANT_SAY_PATH, ASSISTANT_STOP_PATH, ASSISTANT_UNDO_PATH, type AssistantNote, type AssistantPlace,
 } from '../assistantProtocol';
+import type { DeedChoice } from '../assistantDeeds';
 import type { WireItem } from '../protocol';
+import { fakeDeeds, type FakeDeedsAround, type WireDeed } from './fakeDeeds';
 import { topicNamed } from './fakeKnowledgeNames';
 import { fakeEdits, type FakeEditsAround } from './fakeEdits';
 import { fakeReports, type FakeReportsAround } from './fakeReports';
@@ -32,7 +35,7 @@ interface WireLine {
   quote?: string;
   notes?: AssistantNote[];
   doing?: {
-    kind: 'think' | 'search' | 'read' | 'tree' | 'write' | 'check' | 'revise' | 'change' | 'sort';
+    kind: 'think' | 'search' | 'read' | 'tree' | 'write' | 'check' | 'revise' | 'change' | 'sort' | 'act';
     what?: string;
     report?: number;
     edit?: number;
@@ -41,6 +44,7 @@ interface WireLine {
   };
   refs: WireRef[];
   undo?: 'can' | 'done';
+  deeds?: WireDeed[];
 }
 
 export interface FakeAssistantControls {
@@ -48,17 +52,18 @@ export interface FakeAssistantControls {
   /** 收起来的几段：编号、里面的几句 */
   past: { id: number; lines: WireLine[] }[];
   /** 下一句照它收尾；null 是照说的话答 */
-  outcome: Pick<WireLine, 'answer'> & Partial<Pick<WireLine, 'state' | 'problem' | 'refs'>> | null;
+  outcome: Pick<WireLine, 'answer'> & Partial<Pick<WireLine, 'state' | 'problem' | 'refs' | 'deeds'>> | null;
   /** 每句是在哪儿说的，照先后 */
   places: AssistantPlace[];
 }
 
-export type FakeAssistantAround = Omit<FakeReportsAround, 'prompts'> & FakeEditsAround;
+export type FakeAssistantAround = Omit<FakeReportsAround, 'prompts'> & Omit<FakeEditsAround, 'daily'> & FakeDeedsAround;
 
 const CLIP = 24;
 
 export function fakeAssistant(around: FakeAssistantAround) {
-  const { items, moved } = around, reports = fakeReports({ ...around, prompts: () => around.prompted().list }), edits = fakeEdits(around);
+  const { items, moved } = around, reports = fakeReports({ ...around, prompts: () => around.prompted().list });
+  const edits = fakeEdits({ ...around, daily: () => around.settings().automatic.check }), deeds = fakeDeeds(around);
   let nextLine = 1, nextTalk = 1;
   const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [] };
   const no = (status: number, error: string) => ({ status, body: { error } });
@@ -200,6 +205,20 @@ export function fakeAssistant(around: FakeAssistantAround) {
     });
   }
 
+  /** 替他点：在处理 → 做好了、备好了、去了 → 答完 */
+  function act(line: WireLine, plan: NonNullable<ReturnType<typeof deeds.make>>) {
+    line.doing = { kind: 'act', what: plan.what };
+    later('assistant', () => {
+      if (line.state !== 'running') return;
+      Object.assign(line, { doing: { kind: 'think' }, deeds: plan.deeds() });
+      later('assistant', () => {
+        if (line.state !== 'running') return;
+        Object.assign(line, { state: 'done', doing: undefined, answer: plan.answer });
+        moved();
+      });
+    });
+  }
+
   /** 一步步往下走；停下了、换了一段就不走了 */
   function run(line: WireLine, place: AssistantPlace) {
     // 没开着报告说的，是这段聊天里写过、改过的那一份
@@ -210,14 +229,16 @@ export function fakeAssistant(around: FakeAssistantAround) {
     if (!controls.outcome && line.said.includes('归一下')) return sort(line);
     if (!controls.outcome && edits.asks(line.said, place)) return change(line, () => edits.edit(line.said, place));
     if (!controls.outcome && /标星|放进/.test(line.said)) return change(line);
-    const { answer, refs, state = 'done', problem } = { refs: [], ...(controls.outcome ?? reply(line.said)) } as WireLine;
+    const plan = controls.outcome ? null : deeds.make(line.said, place);
+    if (plan) return act(line, plan);
+    const { answer, refs, state = 'done', problem, deeds: done } = { refs: [], ...(controls.outcome ?? reply(line.said)) } as WireLine;
     controls.outcome = null;
     const half = answer.slice(0, Math.floor(answer.length / 2)).replace(/\[\[[^\]]*$/, '');
     const steps: Partial<WireLine>[] = [
       { doing: { kind: 'search', what: line.said.slice(0, 80) } },
       ...(refs[0] ? [{ doing: { kind: 'read', what: refs[0].title } } as Partial<WireLine>] : []),
       ...(half ? [{ doing: undefined, answer: half }] : []),
-      { doing: undefined, answer, refs, state, ...(problem && { problem }) },
+      { doing: undefined, answer, refs, state, ...(problem && { problem }), ...(done && { deeds: done }) },
     ];
     const step = () =>
       later('assistant', () => {
@@ -242,7 +263,9 @@ export function fakeAssistant(around: FakeAssistantAround) {
   };
 
   async function answer(method: string, path: string, raw: string | undefined, params = new URLSearchParams()) {
-    const body = JSON.parse(raw ?? '{}') as { text?: string; place?: AssistantPlace; id?: number; notes?: { row: number; text: string }[] };
+    const body = JSON.parse(raw ?? '{}') as {
+      text?: string; place?: AssistantPlace; id?: number; choice?: DeedChoice; notes?: { row: number; text: string }[];
+    };
     if (method === 'GET' && path === ASSISTANT_PATH) return talk();
     if (method === 'GET' && path === ASSISTANT_LINE_PATH) {
       const line = controls.talk.find((one) => one.id === Number(params.get('id')));
@@ -266,6 +289,11 @@ export function fakeAssistant(around: FakeAssistantAround) {
       const first = { ...line };
       run(line, place);
       return yes(first);
+    }
+    if (path === ASSISTANT_DEED_PATH) {
+      const line = controls.talk.find((one) => one.deeds?.some((deed) => deed.id === body.id)), deed = line?.deeds!.find((one) => one.id === body.id);
+      const why = deed && body.choice ? deeds.pick(deed, body.choice) : null;
+      return !line ? no(404, '没有这一项操作') : why ? no(409, why) : yes(shown(line));
     }
     if (path === ASSISTANT_STOP_PATH) halt();
     if (path === ASSISTANT_NEW_PATH) close();

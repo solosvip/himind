@@ -54,7 +54,7 @@ public enum WindowAPI {
         .union(AssistantAPI.paths.subtracting([ReportAPI.place]))
 
     /// 列表、时间轴只要哪一类（MarkAPI）
-    public enum Filter: String, Sendable, CaseIterable {
+    public enum Filter: String, Codable, Sendable, CaseIterable {
         case unread, starred
     }
 

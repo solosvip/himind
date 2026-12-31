@@ -58,7 +58,7 @@ extension Library {
         return source
     }
 
-    private func unknown(_ name: String, _ names: CategoryNames) -> Rejection {
+    func unknown(_ name: String, _ names: CategoryNames) -> Rejection {
         .badRequest("没有「\(name)」这个分类。现有的：\n" + ([nil] + CategoryAPI.own).compactMap { source in
             names.all.contains { $0.source == source } ? "\(CategoryNames.title(source))：\n\(names.listed(in: source))" : nil
         }.joined(separator: "\n") + "\n要新建的，先写一样 {\"category\":\"名字\",\"new\":true}")
@@ -203,7 +203,7 @@ extension Library {
     }
 
     /// 点名的几条；报告写它用到的那几条。没有的、不给看的另外回
-    private func named(_ keys: [String], trashed: Bool) throws -> (ids: [Int64], missing: [String]) {
+    func named(_ keys: [String], trashed: Bool) throws -> (ids: [Int64], missing: [String]) {
         var ids: [Int64] = [], missing: [String] = []
         for key in keys {
             let found: [Int64]

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import pages from '../../../../app/Tests/Samples/AssistantPages.json';
 import { markAdvanced } from './advanced';
 import { settingsInner, settingsSpot, settingsTab } from './settingsHome';
 import { findTabs, groupedTabs, tabByName, TABS } from './tabs';
@@ -68,6 +69,11 @@ describe('设置有哪几页', () => {
     expect(settingsInner(settingsTab('GitHub 星标'))).toBe('GitHub 星标');
     expect(settingsInner(settingsTab('收集'))).toBeNull();
     expect(settingsInner(settingsTab('备份'))).toBeNull();
+  });
+
+  it('平常列着的每一页，跟助手说「打开设置的某一页」都去得了（防：以后多了一页，它说没有这一页）', () => {
+    const said = pages.flatMap(({ going }) => (going.page[0] === '设置' ? going.page.slice(1) : []));
+    expect(TABS.filter((tab) => !tab.advanced).map((tab) => tab.name)).toEqual(said);
   });
 
   it('地址里写错了页名到第一页（收集：第一次打开设置也先到它）', () => {

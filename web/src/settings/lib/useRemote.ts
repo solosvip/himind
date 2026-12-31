@@ -1,9 +1,9 @@
-// 设置页从后台要的东西（设置、空间、下载情况、插件情况）：一进来就要；后台从没开到开了再要一回；every 写了就隔这么久再要（窗口在后台、页面藏着时不要，
+// 设置页从后台要的东西（设置、空间、下载情况、插件情况）：一进来就要；后台从没开到开了再要一回；助手替用户改了设置的也再要；every 写了就隔这么久再要（窗口在后台、页面藏着时不要，
 // 哪一回的回话算数见 shared 的 newest）。
 // 再要的时候不把已经有的抹掉（数字不闪成「正在数」）；要不到时留着上次的，另外说为什么。
 // 离开设置的一页再回来（待定第 76 张）：先照上次读到的画，回来了不一样再换，开关不先画成关着再滑开；头一次进来的等数据回来再露（firstLook.ts）。
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Result } from '../../bridge';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { renewals, type Result } from '../../bridge';
 import { newest } from '../../shared';
 import { useFirstLoad } from './firstLook';
 
@@ -55,9 +55,11 @@ export function useRemote<T>(name: string, load: () => Promise<Result<T>>, { onl
     setRemote({ state: 'ok', value });
   }, [name, turns]);
 
+  // 助手刚替用户改了设置的，也再要一回
+  const renewed = useSyncExternalStore(renewals.subscribe, renewals.get);
   useEffect(() => {
     if (online !== false) void reload();
-  }, [online, reload]);
+  }, [online, reload, renewed]);
 
   useEffect(() => {
     if (!period || online === false) return;

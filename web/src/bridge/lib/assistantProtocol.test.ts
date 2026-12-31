@@ -1,6 +1,8 @@
 // 和助手说话（助手第 05 张）：后台回的读得懂、网页发的和样例一样（app/Tests/Samples/WindowMessages.json，Swift 那边 AssistantSamplesTests 照同一份核对）。
 import { describe, expect, test } from 'vitest';
+import pages from '../../../../app/Tests/Samples/AssistantPages.json';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
+import { parseGoing } from './assistantDeeds';
 import { ASSISTANT_PATHS, parseLine, parsePast, parseTalk } from './assistantProtocol';
 import { createShell } from './shell';
 
@@ -36,6 +38,27 @@ describe('和助手说话', () => {
     const web = samples.webToShell, mine = sent.slice(-2);
     (['undoAssistantLine', 'sayAboutReport'] as const).forEach((name, at) => expect({ ...mine[at], id: web[name].id }, name).toEqual(web[name]));
     expect(ASSISTANT_PATHS).toContain(web.undoAssistantLine.path);
+  });
+
+  test('替他点的几样：做到哪一步、为什么要他点、带他去哪都读得懂；去哪读不懂的那一行照写，只是去不了；点「执行」发的和样例一样', () => {
+    const { deeds } = parseLine(samples.assistantDeeds)!;
+    expect(deeds!.map((one) => [one.id, one.state, one.undoable])).toEqual([
+      [41, 'doing', false], [42, 'waiting', false], [43, 'done', true], [44, 'failed', false], [45, 'done', false], [46, 'done', false], [47, 'done', false],
+    ]);
+    expect(deeds![1]).toMatchObject({ title: '清空废纸篓：X', detail: '彻底删除后找不回来' });
+    expect(deeds![3]!.problem).toBe('无法连接 Telegram');
+    expect(deeds!.slice(4).map((one) => one.going)).toEqual([
+      { how: 'here', page: { source: 'xhs', path: [] }, filter: 'starred' }, { how: 'here', page: { source: '提示词', path: [] }, kind: 'video' },
+      { how: 'finder', ref: expect.objectContaining({ key: 'x/101', id: 7 }) },
+    ]);
+    const lost = parseLine({ ...samples.assistantDeeds, deeds: [{ id: 48, title: '月球', state: 'done', going: { how: 'fly', page: ['月球'] } }] });
+    expect(lost!.deeds).toEqual([{ id: 48, title: '月球', detail: null, state: 'done', problem: null, undoable: false }]);
+    expect(pages.filter(({ going }) => !parseGoing(going)?.page).map((one) => one.say), '后台说得出的每一页').toEqual([]);
+    const sent: object[] = [], web = samples.webToShell.pickAssistantDeed;
+    const { assistant } = createShell({ post: (message) => sent.push(message), listen: () => {} });
+    void assistant.pick(42, 'run');
+    expect({ ...sent.at(-1), id: web.id }).toEqual(web);
+    expect(ASSISTANT_PATHS).toContain(web.path);
   });
 
   test('网页发的和样例一样：要这段、要正在答的那句、说一句、停下、新对话、要收起来的、接着收起来的那段说', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
-import type { AssistantRef } from '../../bridge';
-import { batchRef, doingText, endText, plainAnswer, readAnswer } from './answer';
+import type { AssistantDeed, AssistantRef } from '../../bridge';
+import { batchRef, doingText, endText, plainAnswer, readAnswer, soleUndo } from './answer';
 
 const ref = (key: string, title = key): AssistantRef => ({ key, kind: 'item', title, id: 1, author: null, source: 'x' });
 const text = (words: string) => ({ kind: 'text', text: words });
@@ -78,5 +78,19 @@ describe('助手答的一段话怎么排', () => {
     expect(endText({ ...line, state: 'failed', problem: '余额不足。' })).toBe('余额不足，已改好 23 处');
     expect(endText({ ...line, state: 'stopped', edit: { ...edit, done: 0 } }), '一处都没改成').toBe('已停止');
     expect(batchRef(edit)).toMatchObject({ key: 'b7', kind: 'edit', id: 7, title: '整理尚未归类的' });
+  });
+
+  test('替他点的：在处理哪一样；框收着时，等他点的写有几项，只有一样撤得了的能当场撤（防：不展开就不知道还要点一下）', () => {
+    expect(doingText({ doing: { kind: 'act', what: '清空废纸篓', report: null } })).toBe('正在处理「清空废纸篓」');
+    const deed = (state: AssistantDeed['state'], undoable = false, title = '改图片质量：80'): AssistantDeed =>
+      ({ id: title.length, title, detail: null, state, problem: null, undoable });
+    const line = (deeds: AssistantDeed[], answer = '好了。') => ({ state: 'done' as const, answer, problem: null, refs: [], undo: null, deeds });
+    expect(endText(line([deed('waiting'), deed('done')], '备好了，点「执行」就清空。'))).toBe('1 项操作待确认');
+    expect([endText(line([deed('done', true)])), endText(line([deed('undone')]))]).toEqual(['好了。', '已撤销修改']);
+    expect(endText(line([deed('done', true)], '以后下载的图片会存得更清楚，也更占地方。')), '后面还有一颗「撤销」，长话写不下').toBe('改图片质量：80');
+    expect(endText(line([deed('done')], '以后下载的图片会存得更清楚，也更占地方。'))).toBe('以后下载的图片会存得更清楚，也更占地方。');
+    expect(soleUndo(line([deed('done', true), deed('done')]))?.title).toBe('改图片质量：80');
+    expect(soleUndo(line([deed('done', true), deed('done', true, '改外观')])), '两样都能撤，收着时不知道撤哪样').toBeNull();
+    expect(soleUndo({ ...line([deed('done', true)]), undo: 'can' }), '还改过收藏的，先管那一批').toBeNull();
   });
 });

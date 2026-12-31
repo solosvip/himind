@@ -301,5 +301,27 @@ extension CoreDatabase {
         ALTER TABLE assistant_changes ADD COLUMN declined_at TEXT;
         CREATE INDEX assistant_changes_declined ON assistant_changes(item_id) WHERE declined_at IS NOT NULL;
         """,
+        // 助手第 12、13 张：替他点的几样（docs/adr/0031）。state：waiting 备好了等他点，doing 在做，done、failed、declined 他点了取消，undone 撤了；
+        // said 是单子原样，calls、back 是照着走的路、退回去走的路（JSON）；picked_at 是他点「执行」「取消」「撤销」的时间；
+        // going 是带窗口去哪（JSON），这种没有路要走
+        """
+        CREATE TABLE assistant_deeds (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          line_id INTEGER NOT NULL REFERENCES assistant_lines(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          title TEXT NOT NULL,
+          detail TEXT,
+          state TEXT NOT NULL,
+          said TEXT NOT NULL,
+          calls TEXT NOT NULL DEFAULT '[]',
+          back TEXT NOT NULL DEFAULT '[]',
+          going TEXT,
+          problem TEXT,
+          made_at TEXT NOT NULL,
+          picked_at TEXT,
+          ended_at TEXT
+        );
+        CREATE INDEX assistant_deeds_by_line ON assistant_deeds(line_id);
+        """,
     ]
 }

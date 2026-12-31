@@ -1616,6 +1616,7 @@
     "purgeReports": { "type": "request", "id": 1069, "method": "POST", "path": "/v1/assistant/report/purge", "body": "{\"ids\":[3]}" },
     "undoReport": { "type": "request", "id": 1051, "method": "POST", "path": "/v1/assistant/report/undo", "body": "{\"id\":4}" },
     "undoAssistantLine": { "type": "request", "id": 1052, "method": "POST", "path": "/v1/assistant/undo", "body": "{\"id\":14}" },
+    "pickAssistantDeed": { "type": "request", "id": 1074, "method": "POST", "path": "/v1/assistant/deed", "body": "{\"id\":42,\"choice\":\"run\"}" },
     "sayAboutReport": {
       "type": "request",
       "id": 1053,
@@ -3964,6 +3965,28 @@
     ],
     "doing": { "kind": "change" },
     "refs": []
+  },
+  "assistantDeeds": {
+    "id": 19,
+    "said": "导出那两条，再清空废纸篓",
+    "asked_at": "2026-11-10T01:12:00Z",
+    "state": "done",
+    "answer": "导出好了；废纸篓备好了，点「执行」就清空。",
+    "refs": [],
+    "deeds": [
+      { "id": 41, "title": "导出：2 条收藏", "state": "doing" },
+      { "id": 42, "title": "清空废纸篓：X", "detail": "彻底删除后找不回来", "state": "waiting" },
+      { "id": 43, "title": "改外观：米灰", "state": "done", "undoable": true },
+      { "id": 44, "title": "断开 Telegram", "state": "failed", "problem": "无法连接 Telegram" },
+      { "id": 45, "title": "小红书 › 星标", "state": "done", "going": { "page": ["xhs"], "filter": "starred", "how": "here" } },
+      { "id": 46, "title": "提示词 › 视频", "state": "done", "going": { "page": ["提示词"], "kind": "video", "how": "here" } },
+      {
+        "id": 47,
+        "title": "在访达中显示《纸船遇见纸鲸》",
+        "state": "done",
+        "going": { "ref": { "key": "x/101", "kind": "item", "title": "纸船遇见纸鲸", "id": 7, "source": "x" }, "how": "finder" }
+      }
+    ]
   },
   "assistantEdits": {
     "batches": [

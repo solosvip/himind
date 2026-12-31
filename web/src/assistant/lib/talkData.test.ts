@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { AssistantLine, ShellEvent } from '../../bridge';
+import type { AssistantDeed, AssistantLine, ShellEvent } from '../../bridge';
 import { createTalkData, running } from './talkData';
 
 const line = (id: number, state: AssistantLine['state'], answer = ''): AssistantLine => ({
@@ -8,8 +8,9 @@ const line = (id: number, state: AssistantLine['state'], answer = ''): Assistant
 const ok = <T,>(value: T) => ({ ok: true as const, value });
 
 function desk() {
-  const store = { lines: [] as AssistantLine[], peeks: 0, said: [] as unknown[][] }, listeners: ((event: ShellEvent) => void)[] = [];
+  const store = { lines: [] as AssistantLine[], peeks: 0, renewed: 0, said: [] as unknown[][] }, listeners: ((event: ShellEvent) => void)[] = [];
   const data = createTalkData({
+    renew: () => void store.renewed++,
     subscribe: (listener: (event: ShellEvent) => void) => { listeners.push(listener); return () => {}; },
     assistant: {
       lines: async () => ok([...store.lines]),
@@ -24,6 +25,11 @@ function desk() {
       undo: async (id: number) => {
         store.lines = store.lines.map((one) => (one.id === id ? { ...one, undo: 'done' as const } : one));
         return ok([...store.lines]);
+      },
+      pick: async (id: number, choice: string) => {
+        const state = choice === 'undo' ? 'undone' as const : 'doing' as const;
+        store.lines = store.lines.map((one) => ({ ...one, deeds: one.deeds?.map((had) => (had.id === id ? { ...had, state } : had)) }));
+        return ok(store.lines.at(-1)!);
       },
       reopen: async () => { store.lines = [line(30, 'done', '旧的答')]; return ok([...store.lines]); },
     },
@@ -132,5 +138,43 @@ describe('和助手说过的话', () => {
     expect(data.get()).toMatchObject({ lines: [], past: [{ id: 3 }], fresh: null });
     await data.reopen(3);
     expect(data.get().lines.map((one) => one.answer)).toEqual(['旧的答']);
+  });
+
+  const deed = (id: number, state: AssistantDeed['state'], over: Partial<AssistantDeed> = {}): AssistantDeed =>
+    ({ id, title: '改外观', detail: null, state, problem: null, undoable: false, ...over });
+
+  test('替他改了设置：做完、撤销各叫窗口再要一遍，只叫一回；窗口一开就做好了的不叫（防：换了纸，窗口还是旧的）', async () => {
+    const { store, data, push } = desk();
+    data.start();
+    store.lines = [{ ...line(1, 'done'), deeds: [deed(1, 'done')] }];
+    await push({ type: 'agent', online: true } as ShellEvent);
+    expect(store.renewed).toBe(0);
+    await data.say('换成米灰', {}, 'X|');
+    store.lines[1] = { ...line(2, 'running'), deeds: [deed(2, 'waiting')] };
+    await vi.advanceTimersByTimeAsync(600);
+    expect(store.renewed, '还没点').toBe(0);
+    store.lines[1] = { ...line(2, 'done', '好了'), deeds: [deed(2, 'waiting')] };
+    await vi.advanceTimersByTimeAsync(600);
+    await data.pick(2, 'run');
+    expect(data.get().lines[1]!.deeds![0]!.state).toBe('doing');
+    store.lines[1] = { ...line(2, 'done', '好了'), deeds: [deed(2, 'done', { undoable: true })] };
+    await push({ type: 'assistant' } as ShellEvent);
+    await push({ type: 'assistant' } as ShellEvent);
+    expect(store.renewed).toBe(1);
+    await data.pick(2, 'undo');
+    expect(store.renewed).toBe(2);
+  });
+
+  test('要带他去哪：答到一半就说，说清是在哪儿说的，先于「答完了」；只说一回，也不叫窗口再要一遍（防：看着别的又被拽走）', async () => {
+    const { store, data } = desk(), heard: string[] = [], going = { how: 'here' as const, page: { source: '设置', path: ['备份'] } };
+    data.onGo((goings, spot) => heard.push(`去${goings.map((one) => one.page!.path[0]).join()}@${spot}`));
+    data.onEnd(() => heard.push('答完'));
+    await data.say('打开备份设置', {}, 'X|7');
+    store.lines[0] = { ...line(1, 'running'), deeds: [deed(1, 'done', { going })] };
+    await vi.advanceTimersByTimeAsync(1200);
+    store.lines[0] = { ...line(1, 'done', '到了'), deeds: [deed(1, 'done', { going })] };
+    await vi.advanceTimersByTimeAsync(600);
+    expect(heard).toEqual(['去备份@X|7', '答完']);
+    expect(store.renewed).toBe(0);
   });
 });

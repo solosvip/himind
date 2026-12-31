@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 // 他叫它改，它只说了「改好了」「要我改吗」，单子却没交（助手第 08 张，弱一点的模型常犯）：什么都没变，他会当成已经改了。
 // 这一句里一样都没改过的，提一句，让它再来一回；提过一回还是答话，就照它说的给他。
@@ -19,10 +20,11 @@ extension AssistantOrder {
 }
 
 extension AssistantOrder.Step {
-    /// 动了东西的：改、撤。找、读、列的不算
+    /// 动了东西的：改、撤、替他点。找、读、列、只看一眼的不算
     var isEdit: Bool {
         switch self {
-        case .search, .read, .tree, .list, .categories: false
+        case .search, .read, .tree, .list, .categories, .how, .go: false
+        case .act(let one): Deeds.named(one["act"].string ?? "").map { $0.weight != .look } ?? false
         case .change, .category, .undo, .claims, .page, .prompts: true
         }
     }

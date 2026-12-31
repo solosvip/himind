@@ -34,6 +34,7 @@ extension WindowMessageSamplesTests {
             ("removeReport", 1049, "POST", ReportAPI.remove, #"{"id":4}"#), ("restoreReport", 1050, "POST", ReportAPI.restore, #"{"id":4}"#),
             ("renameReport", 1068, "POST", ReportAPI.rename, #"{"id":4,"title":"纸船折法"}"#), ("purgeReports", 1069, "POST", ReportAPI.purge, #"{"ids":[3]}"#),
             ("undoReport", 1051, "POST", ReportAPI.undo, #"{"id":4}"#), ("undoAssistantLine", 1052, "POST", API.undo, #"{"id":14}"#),
+            ("pickAssistantDeed", 1074, "POST", API.deed, #"{"id":42,"choice":"run"}"#),
             ("sayAboutReport", 1053, "POST", API.say, revising),
         ]
         for (name, id, method, path, body) in sent {
@@ -44,6 +45,23 @@ extension WindowMessageSamplesTests {
         let asked = try WindowAPI.decoder.decode(API.Saying.self, from: Data(revising.utf8))
         #expect(asked.place == .init(page: "纸船怎么折", report: 4, quote: "差在底", passage: "两种折法1，差在底。"))
         #expect(BridgeMessage.parse(try sample("webToShell", "revealReport")) == .reveal(id: 1054, what: .report(4)))
+    }
+
+    @Test("替他点的几样、带他去的地方，后台写出来的和样例一样，没有的不写；点「执行」后台读得懂") func deeds() throws {
+        typealias API = AssistantAPI
+        let paper = API.Ref(key: "x/101", kind: .item, title: "纸船遇见纸鲸", id: 7, source: "x")
+        let line = API.Line(id: 19, said: "导出那两条，再清空废纸篓", askedAt: Date(timeIntervalSince1970: 1_794_273_120), state: .done,
+                            answer: "导出好了；废纸篓备好了，点「执行」就清空。", deeds: [
+            .init(id: 41, title: "导出：2 条收藏", state: .doing), .init(id: 42, title: "清空废纸篓：X", detail: "彻底删除后找不回来", state: .waiting),
+            .init(id: 43, title: "改外观：米灰", state: .done, undoable: true),
+            .init(id: 44, title: "断开 Telegram", state: .failed, problem: "无法连接 Telegram"),
+            .init(id: 45, title: "小红书 › 星标", state: .done, going: .init(page: ["xhs"], filter: .starred)),
+            .init(id: 46, title: "提示词 › 视频", state: .done, going: .init(page: ["提示词"], kind: "video")),
+            .init(id: 47, title: "在访达中显示《纸船遇见纸鲸》", state: .done, going: .init(ref: paper, how: .finder)),
+        ])
+        #expect(try written(line) == json(sample("assistantDeeds")))
+        let pick = try WindowAPI.decoder.decode(API.Pick.self, from: Data(#"{"id":42,"choice":"run"}"#.utf8))
+        #expect(pick == .init(id: 42, choice: .run))
     }
 
     @Test("写好的报告、正在写的、写过的那几份，后台写出来的和样例一样，没有的不写") func report() throws {

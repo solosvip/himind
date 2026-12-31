@@ -31,6 +31,12 @@ struct AssistantRoutes: Sendable {
             case ("GET", AssistantAPI.past): return .encoded(try await assistant.past())
             case ("POST", AssistantAPI.reopen): return .encoded(try await assistant.reopen(try Self.one(request, "那一段的编号")))
             case ("POST", AssistantAPI.undo): return .encoded(try await assistant.undo(try Self.one(request, "那一句的编号")))
+            case ("POST", AssistantAPI.deed):
+                _ = try RequestBody.fields(request.body, known: ["id", "choice"])
+                guard let pick = try? WindowAPI.decoder.decode(AssistantAPI.Pick.self, from: request.body) else {
+                    throw Rejection.badRequest("id 要写是哪一样，choice 只能是 run、cancel、stop、undo")
+                }
+                return .encoded(try await assistant.pick(pick))
             default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
             }
         } catch let rejection as Rejection {

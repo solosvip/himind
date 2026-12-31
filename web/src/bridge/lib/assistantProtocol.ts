@@ -1,5 +1,6 @@
 // 和助手说话用的路和回话的格式（助手第 05 张），照后台的 app/Sources/Shared/AssistantAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 说一句记下就回，它在后台接着答；正在答的写到哪了隔一会儿问一次（line）。说完、停下、换了一段，外框推一声「assistant」，整段再要一遍。
+import { parseDeed, type AssistantDeed, type DeedChoice } from './assistantDeeds';
 import { every, known, parseRef, words, type AssistantRef } from './assistantRead';
 import { parseEditSummary, type EditSummary } from './editProtocol';
 import type { ImportWire } from './importProtocol';
@@ -14,9 +15,10 @@ export const ASSISTANT_NEW_PATH = '/v1/assistant/new';
 export const ASSISTANT_PAST_PATH = '/v1/assistant/past';
 export const ASSISTANT_REOPEN_PATH = '/v1/assistant/reopen';
 export const ASSISTANT_UNDO_PATH = '/v1/assistant/undo';
+export const ASSISTANT_DEED_PATH = '/v1/assistant/deed';
 export const ASSISTANT_PATHS = [
   ASSISTANT_PATH, ASSISTANT_LINE_PATH, ASSISTANT_SAY_PATH, ASSISTANT_STOP_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_REOPEN_PATH,
-  ASSISTANT_UNDO_PATH,
+  ASSISTANT_UNDO_PATH, ASSISTANT_DEED_PATH,
 ];
 
 /** 说的时候窗口里开着什么：「这条」「这几条」「这句」照它认。没有的不写 */
@@ -49,8 +51,8 @@ export interface AssistantNote {
 }
 
 /** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目；
- *  change 在改收藏、分类；sort 在归一遍类 */
-const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort'] as const;
+ *  change 在改收藏、分类；sort 在归一遍类；act 在替他点，what 是哪一样 */
+const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort', 'act'] as const;
 export interface AssistantDoing {
   kind: (typeof DOINGS)[number];
   what: string | null;
@@ -83,6 +85,8 @@ export interface AssistantLine {
   undo: (typeof UNDOS)[number] | null;
   /** 改了收藏、分类的：是哪一批、几处 */
   edit?: EditSummary;
+  /** 替他点的几样，照先后；没有的不写 */
+  deeds?: AssistantDeed[];
 }
 
 /** 收起来的一段聊天：头一句、最后一句是什么时候说的 */
@@ -108,6 +112,8 @@ export interface AssistantApi {
   reopen(id: number): Promise<Result<AssistantLine[]>>;
   /** 撤掉这一句改的；后来又改过的不撤，照后台的话 */
   undo(id: number): Promise<Result<AssistantLine[]>>;
+  /** 点了它备好的、做过的一样，回那一句。已经点过的、撤不回去的照后台的话 */
+  pick(deed: number, choice: DeedChoice): Promise<Result<AssistantLine>>;
 }
 
 export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): AssistantApi {
@@ -124,6 +130,7 @@ export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): A
     past: () => get(ASSISTANT_PAST_PATH, [], parsePast, '收起的聊天'),
     reopen: (id) => talk(ASSISTANT_REOPEN_PATH, { id }),
     undo: (id) => talk(ASSISTANT_UNDO_PATH, { id }),
+    pick: (id, choice) => send('POST', ASSISTANT_DEED_PATH, { id, choice }, parseLine, '回答'),
   };
 }
 
@@ -133,10 +140,10 @@ export function parseLine(raw: unknown): AssistantLine | null {
   if (!isFields(raw) || !isInteger(raw.id) || typeof raw.said !== 'string' || typeof raw.answer !== 'string') return null;
   const askedAt = parseTime(raw.asked_at), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
   if (!askedAt || !state || !refs) return null;
-  const edit = parseEditSummary(raw.edit), notes = every(raw.notes, parseNote);
+  const edit = parseEditSummary(raw.edit), notes = every(raw.notes, parseNote), deeds = every(raw.deeds, parseDeed);
   return {
     id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote), doing: parseDoing(raw.doing), refs,
-    undo: known(UNDOS, raw.undo), ...(edit && { edit }), ...(notes?.length && { notes }),
+    undo: known(UNDOS, raw.undo), ...(edit && { edit }), ...(notes?.length && { notes }), ...(deeds?.length && { deeds }),
   };
 }
 

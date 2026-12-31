@@ -19,7 +19,9 @@ public enum AssistantAPI {
     public static let reopen = "/v1/assistant/reopen"
     /// POST One 撤掉这一句改的，回 Talk。后来又改过的、正在改的 409；改了好几处的，撤得了的都撤，一处都撤不了才 409
     public static let undo = "/v1/assistant/undo"
-    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo]).union(ReportAPI.paths).union(EditAPI.paths).union(CheckAPI.paths)
+    /// POST Pick 点了它备好的一样：执行、取消、停下、撤销，回那一句 Line。撤不回去的、已经点过的 409
+    public static let deed = "/v1/assistant/deed"
+    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo, deed]).union(ReportAPI.paths).union(EditAPI.paths).union(CheckAPI.paths)
 
     public static let noModelStatus = 428
     public static let noModel = "未选择模型，请在设置的「AI 功能」中为「助手」选择"
@@ -125,20 +127,69 @@ public enum AssistantAPI {
         public var undo: Undo?
         /// 改了收藏、分类的：是哪一批、几处
         public var edit: EditAPI.Summary?
+        /// 替他点的几样，照先后；没有的不写
+        public var deeds: [Deed]?
 
         public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, quote: String? = nil,
-                    notes: [Note]? = nil, doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil, edit: EditAPI.Summary? = nil) {
+                    notes: [Note]? = nil, doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil, edit: EditAPI.Summary? = nil, deeds: [Deed]? = nil) {
             (self.id, self.said, self.askedAt, self.state) = (id, said, askedAt, state)
             (self.answer, self.problem, self.quote, self.doing, self.refs, self.undo) = (answer, problem, quote, doing, refs, undo)
-            (self.notes, self.edit) = (notes, edit)
+            (self.notes, self.edit, self.deeds) = (notes, edit, deeds)
         }
+    }
+
+    /// 替他点的一样（docs/adr/0031）
+    public struct Deed: Codable, Sendable, Equatable {
+        /// waiting 备好了，等他点「执行」；doing 在做；failed 没做成，problem 写着为什么；declined 他点了「取消」；undone 撤销了
+        public enum State: String, Codable, Sendable { case waiting, doing, done, failed, declined, undone }
+
+        public var id: Int64
+        /// 做什么：「导出：3 条收藏、Markdown」
+        public var title: String
+        /// 为什么要他点
+        public var detail: String?
+        public var state: State
+        public var problem: String?
+        /// 撤得回去
+        public var undoable: Bool?
+        /// 带窗口去的地方
+        public var going: Going?
+
+        public init(id: Int64, title: String, detail: String? = nil, state: State, problem: String? = nil, undoable: Bool? = nil, going: Going? = nil) {
+            (self.id, self.title, self.detail, self.state, self.problem, self.undoable, self.going) = (id, title, detail, state, problem, undoable, going)
+        }
+    }
+
+    /// 去窗口的哪儿：一页，或者一样东西
+    public struct Going: Codable, Sendable, Equatable {
+        /// 在窗口里打开；收藏还能在浏览器里打开原网页、在访达里显示
+        public enum How: String, Codable, Sendable { case here, browser, finder }
+        /// 窗口的一页，写法和 web/src/nav 的 Page 一样：第一格是来源（设置、知识库这些也算），后面是里面的哪一部分
+        public var page: [String]?
+        /// 来源那一页只看哪一类
+        public var filter: WindowAPI.Filter?
+        /// 提示词那一页看哪一类：image、video、web、text，bin 是废纸篓
+        public var kind: String?
+        public var ref: Ref?
+        public var how: How
+        public init(page: [String]? = nil, filter: WindowAPI.Filter? = nil, kind: String? = nil, ref: Ref? = nil, how: How = .here) {
+            (self.page, self.filter, self.kind, self.ref, self.how) = (page, filter, kind, ref, how)
+        }
+    }
+
+    /// 点了哪一样的什么
+    public struct Pick: Codable, Sendable, Equatable {
+        public enum Choice: String, Codable, Sendable { case run, cancel, stop, undo }
+        public var id: Int64
+        public var choice: Choice
+        public init(id: Int64, choice: Choice) { (self.id, self.choice) = (id, choice) }
     }
 
     public struct Doing: Codable, Sendable, Equatable {
         /// think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；
         /// write 在写报告、check 在核对它、revise 在改它的一段，what 是报告的题目，report 是它的编号；
-        /// change 在改收藏、分类；sort 在归一遍类，edit 是哪一批，一共 total 条看了 seen 条
-        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check, revise, change, sort }
+        /// change 在改收藏、分类；sort 在归一遍类，edit 是哪一批，一共 total 条看了 seen 条；act 在替他点，what 是哪一样
+        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check, revise, change, sort, act }
         public var kind: Kind
         public var what: String?
         public var report: Int64?
