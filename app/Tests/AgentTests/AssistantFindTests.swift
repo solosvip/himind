@@ -32,6 +32,10 @@ import Testing
         let given = try #require(model.asked.first?.last?.content)
         #expect(model.asked.count == 1 && given.contains("编号 x/9501") && given.contains("一千五不到"), "防：要多跑一趟才看得到：\(given)")
         #expect(given.firstMatch(of: /<资料 (\w+)>[\s\S]*<\/资料 (\w+)>$/).map { $0.1 == $0.2 } == true, "\(given)")
+        // 编号直接写在话里的，他不认得：换成记号；网址里的、没有这一条的不动
+        model.plays("x/9501 讲了花多少，侧芽要掰（x/9502），x/404 没有，见 https://x.com/a/status/9501，[[x/9501|全部弄完一千五不到]]")
+        #expect(try await desk.say("还有呢").answer
+            == "[[x/9501]] 讲了花多少，侧芽要掰[[x/9502]]，x/404 没有，见 https://x.com/a/status/9501，[[x/9501|全部弄完一千五不到]]")
     }
 
     @Test("要再找、再读的，照单子做完交回去接着问：没有会话的把这一句里前几回一起带，开着会话的只交新的；下一句只留看过的编号和标题")

@@ -93,6 +93,23 @@ import Testing
         #expect(try await KnowledgeTreeTests.broken(scene.library) == [])
     }
 
+    @Test("改在他正开着的那一页上的，拿掉一句、改了两三句，窗口都留在那一页；在别处说的、改得多的去看那一批；答话里的编号换成名字")
+    func staysOnPage() async throws {
+        let scene = try await Self.scene(), desk = scene.desk
+        defer { desk.agent.stop() }
+        var line = try await scene.ask(#"{"claim":"<滤纸>","remove":true}"#, "滤纸那句删掉", answer: "删好了，记作「b1」。")
+        #expect(line.edit?.at == .init(topic: scene.page), "\(line)")
+        #expect(line.answer == "删好了，记作《\(line.edit?.title ?? "")》。", "\(line.answer)")
+        let merged = #"{"claim":"<滤纸>","remove":true},{"claim":"<粗细>","text":"滴得太快的磨细一格","quote":"[[x/9801|两分钟就滴完的磨细一格]]"}"#
+        #expect(try await desk.post(AssistantAPI.undo, ["id": .int(line.id)]).status == 200)
+        line = try await scene.ask(merged, "这两句合成一句")
+        #expect(line.edit?.done == 2 && line.edit?.at == .init(topic: scene.page, claim: scene.finer), "先看还在的那一句：\(line)")
+        #expect(try await desk.post(AssistantAPI.undo, ["id": .int(line.id)]).status == 200)
+        scene.model.plays(#"{"do":[\#(scene.filled(merged))]}"#, "改好了。")
+        line = try await desk.say("手冲咖啡那页的两句合成一句", ["page": .string("全部")])
+        #expect(line.edit?.done == 2 && line.edit?.at == nil, "没开着那一页的，去看改了哪几处：\(line)")
+    }
+
     @Test("凭的原话在原文里找不到、抄得太短、多出来的数哪儿都没有的，一个字都不改，说清为什么；他自己说过的数算有来处；没写凭哪句的，窗口上看得出来")
     func checksQuotes() async throws {
         let scene = try await Self.scene(), desk = scene.desk

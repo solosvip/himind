@@ -78,7 +78,7 @@ extension Library {
     }
 
     /// 聊天里这一句改过几处；有好几批的合着数，说的是最后那一批
-    func edits(by line: Int64) throws -> EditAPI.Summary? {
+    func edits(by line: Int64, open: String? = nil) throws -> EditAPI.Summary? {
         let batches = try database.edits.batches(by: line).map(settled), tallies = try database.edits.tallies(batches.map(\.id))
         // 照标注改的在他指着的那一批里：说的是那一批，只数这一句改的几处
         let redos = try database.edits.redos(by: line), spots = Dictionary(grouping: redos, by: \.change)
@@ -87,7 +87,8 @@ extension Library {
         let all = tallies.values, kept = try spots.values.filter { try $0.contains(where: stands) }.count
         return .init(id: last.id, kind: last.kind, title: last.title, state: last.state, beganAt: last.beganAt, done: all.reduce(kept) { $0 + $1.done },
                      undone: all.reduce(spots.count - kept) { $0 + $1.undone }, unsure: all.reduce(0) { $0 + $1.unsure },
-                     at: try onlySpot(batches, Array(spots.keys), of: spots.count + all.reduce(0) { $0 + $1.done + $1.undone + $1.unsure }))
+                     at: try onlySpot(batches, spots.keys.sorted(), of: spots.count + all.reduce(0) { $0 + $1.done + $1.undone + $1.unsure },
+                                      open: open))
     }
 
     private func turn(_ asked: EditAPI.Asked, _ from: EditRow.State, _ to: EditRow.State, _ one: (EditRow, inout Touched) throws -> Edit?,

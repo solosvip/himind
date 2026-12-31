@@ -11,6 +11,8 @@ export interface TalkAround {
   /** 窗口现在停在哪：哪一页、开着哪条 */
   spot: string;
   here(ref: AssistantRef): boolean;
+  /** 正开着每日检查的单子、一批改动 */
+  onBatch: boolean;
   onOpen(ref: AssistantRef, quote: string | undefined): void;
 }
 
@@ -32,8 +34,8 @@ export function useTalk(shell: Pick<WindowShell, 'assistant' | 'subscribe'>, aro
       onOpen(ref, undefined);
     });
     const offEnd = talks.onEnd((line, from) => {
-      const { spot, here, onOpen } = latest.current;
-      const { open, show } = afterwards(line, { moved: from !== spot, typing: typing(), here });
+      const { spot, here, onBatch, onOpen } = latest.current;
+      const { open, show } = afterwards(line, { moved: from !== spot, typing: typing(), onBatch, here });
       if (show) showTalk();
       if (open) onOpen(open.ref, open.quote);
     });

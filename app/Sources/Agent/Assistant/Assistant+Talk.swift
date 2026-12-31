@@ -19,6 +19,8 @@ extension Assistant {
         var rounds: [AssistantScript.Round] = []
         /// 这一回的材料怎么来的
         private(set) var did: [AssistantHands.Did]
+        /// 除了头一遍，还找过没有
+        private(set) var hasSearched = false
         /// 用户说的那一句（只有头一回有）、材料、最后交代的一句
         private var said: String?, given: String
 
@@ -34,6 +36,7 @@ extension Assistant {
             let left = "〔这一回交过的材料太长，不再带" + (seen.isEmpty ? "" : "。列出来的有：\(AssistantHands.Seen.listed(seen))") + "。要看就再要一遍〕"
             rounds.append(.init(given: now, brief: [said, left].compactMap(\.self).joined(separator: "\n\n"), reply: reply))
             (said, self.given, self.did) = (nil, given, did)
+            hasSearched = hasSearched || did.contains { $0.kind == .search }
         }
     }
 

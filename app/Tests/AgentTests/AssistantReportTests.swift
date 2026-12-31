@@ -99,6 +99,24 @@ import Testing
         }
     }
 
+    @Test("没多找就要写的，himind 拿题目再找一遍，问它漏了哪几条，答成什么样都接着写；自己找过的不再问") func widens() async throws {
+        let model = Desk.Listener("甲")
+        let desk = try await desk(model)
+        defer { desk.agent.stop() }
+        let narrow = #"{"do":[{"report":"番茄 浇水","use":["x/9601"]}]}"#, body = "三天一回[[x/9601|浇水三天一回]]。每天一回[[x/9602|浇水要每天一回]]。"
+        model.plays(narrow, "还漏了 x/9602，说法相反；x/96021 不是。", body)
+        #expect(try await desk.say("番茄怎么种，写成报告").answer.hasPrefix("写好了，用了 2 条。"))
+        let told = try #require(model.asked.dropFirst().first?.last?.content), given = try #require(model.asked.last?.last?.content)
+        #expect(told.contains("# 拿「番茄 浇水」又找了一遍") && told.contains("你还没挑的有：x/9602"), "\(told)")
+        #expect(given.contains("# 编号 x/9601") && given.contains("# 编号 x/9602"), "\(given)")
+        model.plays(narrow, "没有", body)
+        #expect(try await desk.say("只照第一条再写一份").answer.hasPrefix("写好了，用了 1 条。"), "没给它的那条，引了也不留")
+        let before = model.asked.count
+        model.plays(#"{"do":[{"search":"番茄"}]}"#, narrow, body)
+        #expect(try await desk.say("再写一份").answer.hasPrefix("写好了，用了 1 条。"))
+        #expect(!model.asked[before...].joined().contains { $0.content.contains("你还没挑的有") })
+    }
+
     @Test("另存一份 MD：出处是脚注，图照地址连过去；移到废纸篓连文件一起删，放回来又有；收藏删了写明是哪一条，标了不给 AI 看的只有助手看不到")
     func keeps() async throws {
         let model = Desk.Listener("甲")

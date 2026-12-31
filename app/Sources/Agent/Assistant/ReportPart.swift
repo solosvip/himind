@@ -9,10 +9,12 @@ extension ReportText {
     }
 
     /// 选中的字、照抄的开头在哪一段。within 是那一段开头的字：选中的只有两三个字时，别处也有一样的，从那一段找起。
-    /// 只比字母和汉字：窗口里选中的一段夹着出处的号，标点、空格也常常对不上。选中的只有小标题，算它下面那一节
+    /// 只比字母和汉字：窗口里选中的一段夹着出处的号，标点、空格也常常对不上。选中的只有小标题，算它下面那一节。
+    /// 没有 within 的是模型抄的：说的多半是哪一节、一段的开头，「授粉」不认开头那段里顺口提到的那个
     func part(saying words: String, within: String? = nil) -> Part? {
         let wanted = Self.letters(words)
         guard !wanted.isEmpty else { return nil }
+        if within == nil, let section = section(named: String(wanted)) { return section }
         // 每一截字到第几个字为止，是哪一块、那一块里的第几步
         var all: [Character] = [], ends: [(end: Int, block: Int, item: Int)] = []
         for (at, block) in blocks.enumerated() {
@@ -28,7 +30,8 @@ extension ReportText {
         }
         let near = within.map(Self.letters).flatMap { $0.isEmpty ? nil : spot(of: $0, from: 0) } ?? 0
         let range: ClosedRange<Int>
-        if let start = spot(of: wanted, from: near) ?? spot(of: wanted, from: 0) {
+        let opening = within == nil ? ([0] + ends.map(\.end)).first { all[$0...].starts(with: wanted) } : nil
+        if let start = opening ?? spot(of: wanted, from: near) ?? spot(of: wanted, from: 0) {
             range = start...(start + wanted.count - 1)
         } else {
             // 中间夹了别的字：照头尾几个字认
@@ -41,6 +44,15 @@ extension ReportText {
             return .init(blocks: first.block..<(last.block + 1))
         }
         return .init(blocks: first.block..<(first.block + 1), items: first.item..<(last.item + 1))
+    }
+
+    /// 说的是哪一节：小标题一样的，「授粉那一节」这样多说几个字的，只说了小标题里几个字的
+    private func section(named words: String) -> Part? {
+        let words = words.replacing(/(?:[这那]一?|一)(?:节|段|部分)$/, with: "")
+        guard words.count > 1 else { return nil }
+        let headings = blocks.indices.compactMap { at in if case .heading(let text) = blocks[at] { (at: at, name: String(Self.letters(text))) } else { nil } }
+        let found = headings.first { $0.name == words } ?? (words.count > 8 ? nil : headings.first { $0.name.contains(words) })
+        return found.map { .init(blocks: $0.at..<sectionEnd(after: $0.at)) }
     }
 
     /// 照头尾认的时候各比几个字

@@ -102,8 +102,8 @@ ab eval "$R.beside()[1].click()" >/dev/null
 expect "从右边那一列点同一条：打开它，没有「第几处」（防：上回点的那颗小数字还亮着，那句话却没标出来）" "!$R.beside().length && $R.seat() === null && $R.lit() === null && !$S.animating()"
 ab eval "$S.press('Escape')" >/dev/null
 expect "（关掉）" "$R.beside().length === 9 && !$S.animating()"
-ab eval "$S.\$('.list-pane .scroller').scrollTop = 300" >/dev/null
-ab eval "$R.beside()[0].click()" >/dev/null
+# 滚完当场就点走：机器一慢，滚动的那一声还没到，页面已经换了
+ab eval "$S.\$('.list-pane .scroller').scrollTop = 300; $R.beside()[0].click()" >/dev/null
 expect "来源里点知识库的一个主题：到它那一页（防：点了没反应）" "!!$S.\$('.tp-art h1')"
 ab eval "$S.navKey('back')" >/dev/null
 expect "「‹」退回报告，还在刚才读到的地方（防：看一眼来源，长报告又从头找）" "$R.head() !== null && $R.beside().length === 9 \

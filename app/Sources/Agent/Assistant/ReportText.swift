@@ -115,9 +115,9 @@ struct ReportText: Equatable, Sendable {
         }
     }
 
-    /// 「1. 」「- 」开头的一步、一点；「3.5 倍」不是第 3 步，「**粗体**」不是一点
+    /// 「1. 」「- 」开头的一步、一点；「3.5 倍」不是第 3 步，「1. 15 世纪」是第 1 步，「**粗体**」不是一点
     private static func point(_ line: String) -> (String, ordered: Bool)? {
-        if let match = line.wholeMatch(of: /[0-9]{1,2}[.、)）]\s*([^0-9\s].*)/) { return (String(match.output.1), true) }
+        if let match = line.wholeMatch(of: /[0-9]{1,2}(?:[.、)）]\s+|[.、)）](?=[^0-9\s]))(.+)/) { return (String(match.output.1), true) }
         return line.wholeMatch(of: /[-*•]\s+(.+)/).map { (String($0.output.1), false) }
     }
 

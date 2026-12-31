@@ -38,7 +38,7 @@ import './talk.css';
 /** 去哪：打开挑着的一行，或者去看全部 */
 export type BarGo = { to: 'row'; row: Row; query: Conditions } | { to: 'list' | 'library' | 'prompts'; query: Conditions; found: Found | null };
 
-export interface AskBarProps extends TalkAround {
+export interface AskBarProps extends Omit<TalkAround, 'onBatch'> {
   shell: WindowShell;
   data: PickData;
   names: PickNames;
@@ -87,7 +87,8 @@ const sizesNow = (): Sizes => ({
 
 export function AskBar({ shell, data, names, fallbackSource, showing, notes, where, spot, here: open, onOpen, onGo, onChoose, ...around }: AskBarProps) {
   const { lane, window: win, lift, away: hidden } = around;
-  const { on, text, query, picking, talk, quote, seek, turn } = useBar(), { lines, past, fresh, sending, talks } = useTalk(shell, { spot, here: open, onOpen });
+  const { on, text, query, picking, talk, quote, seek, turn } = useBar();
+  const { lines, past, fresh, sending, talks } = useTalk(shell, { spot, here: open, onBatch: !!showing.edit, onOpen });
   const big = on || talk, line = running({ lines }), busy = sending || line !== null;
   // 上一句还在答：写好的先等着，答完再带。⌘F 叫开的是来搜，这一回不带
   const noted = notes.length > 0 && !seek && !busy, talking = talk || quote !== null || noted;

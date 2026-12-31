@@ -33,6 +33,22 @@ enum AssistantCites {
     /// 去掉记号，只剩话
     static func bare(_ text: String) -> String { replaced(text) { _ in "" } }
 
+    /// 没写在记号里的收藏编号，括着它的括号一起；网址里的不算
+    static var loose: Regex<(Substring, key: Substring)> { /[（(]?\b(?<key>[a-z]+\/[A-Za-z0-9_-]+)(?![A-Za-z0-9_\/.-])[）)]?/ }
+
+    /// 不带斜杠的编号：改动 b6、报告 r2、提示词 p12、主题和条目。两头的空格、括着它的引号一起
+    static var short: Regex<(Substring, key: Substring)> { /[ ]?[「《]?\b(?<key>[bnepr][0-9A-Za-z]+)(?![0-9A-Za-z_\/.-])[」》]?[ ]?/ }
+
+    /// 只换记号外面的字
+    static func outside(_ text: String, _ change: (String) -> String) -> String {
+        var marks: [String] = []
+        let plain = replaced(text) { cite in
+            marks.append(cite.mark)
+            return "\u{1}"
+        }
+        return zip(plain.split(separator: "\u{1}", omittingEmptySubsequences: false), marks + [""]).map { change(String($0)) + $1 }.joined()
+    }
+
     /// 每个记号换成别的字
     static func replaced(_ text: String, _ change: (Cite) -> String) -> String {
         guard text.contains("[["), let regex = try? NSRegularExpression(pattern: pattern, options: .dotMatchesLineSeparators) else { return text }

@@ -51,6 +51,9 @@ test('改了好几条收藏：换到那一批，框收着；只改一条、已�
   expect(afterwards(changed(4), { ...still, here: ({ kind }) => kind === 'edit' })).toEqual({ open: null, show: false });
   expect(afterwards(changed(4), { ...still, moved: true })).toEqual({ open: null, show: false });
   expect(afterwards(changed(1), still).open?.ref.key, '只改了一条：去看那一条').toBe('x/1');
+  const sheet = { ...still, onBatch: true };
+  expect(afterwards(changed(1), sheet), '正在单子上一处处看：留在单子上').toEqual({ open: null, show: false });
+  expect(afterwards(one, sheet).open?.ref.key, '没改东西、只问是哪条的照旧去').toBe('x/1');
   expect(afterwards(line('都拿不准。', { edit: edit(0, 6) }), still).open?.ref.key, '一条都没放进去，拿不准的等他点').toBe('b7');
 });
 
