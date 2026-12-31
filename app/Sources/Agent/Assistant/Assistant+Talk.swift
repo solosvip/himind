@@ -21,12 +21,31 @@ extension Assistant {
         private(set) var did: [AssistantHands.Did]
         /// 除了头一遍，还找过没有
         private(set) var hasSearched = false
+        /// 打开过的网页，存过链接没有，提醒过没有
+        private var pages: [String] = [], hasSaved = false, isReminded = false
         /// 用户说的那一句（只有头一回有）、材料、最后交代的一句
         private var said: String?, given: String
 
         /// 头一回：用户说的，加上先找的那一遍
         init(line: AssistantRecords.Line, chosen: [String?], said: String, _ first: (text: String, did: [AssistantHands.Did])) {
             (self.line, self.chosen, self.said, given, did) = (line, chosen, said, first.text, first.did)
+            note(first.did)
+        }
+
+        private mutating func note(_ did: [AssistantHands.Did]) {
+            pages += did.filter { $0.kind == .read }.flatMap(\.seen).map(\.key).filter { WebPageRecords.number($0) != nil }
+            hasSaved = hasSaved || did.contains { $0.kind == .act && $0.what == Deeds.saveLink }
+        }
+
+        /// 他叫它把网页存下来、它没存的，说哪一句；只提一回。knows 是这段聊天里有没有网址、网页可存
+        func unsaved(_ knows: Bool) -> String? {
+            guard knows || !pages.isEmpty, !hasSaved, !isReminded, AssistantOrder.asksSaving(line.said) else { return nil }
+            return AssistantOrder.unsavedTold(pages.last)
+        }
+
+        mutating func remind(_ reply: String, _ told: String) {
+            isReminded = true
+            next(reply, told)
         }
 
         var now: String { [said, given].compactMap(\.self).joined(separator: "\n\n") }
@@ -37,6 +56,7 @@ extension Assistant {
             rounds.append(.init(given: now, brief: [said, left].compactMap(\.self).joined(separator: "\n\n"), reply: reply))
             (said, self.given, self.did) = (nil, given, did)
             hasSearched = hasSearched || did.contains { $0.kind == .search }
+            note(did)
         }
     }
 

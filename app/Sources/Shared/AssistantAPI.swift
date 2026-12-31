@@ -186,10 +186,10 @@ public enum AssistantAPI {
     }
 
     public struct Doing: Codable, Sendable, Equatable {
-        /// think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；
+        /// think 等模型想；search 在找，what 是找什么；web 在上网搜，what 是搜什么；read 在读，what 是标题；tree 在看知识树；
         /// write 在写报告、check 在核对它、revise 在改它的一段，what 是报告的题目，report 是它的编号；
         /// change 在改收藏、分类；sort 在归一遍类，edit 是哪一批，一共 total 条看了 seen 条；act 在替他点，what 是哪一样
-        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check, revise, change, sort, act }
+        public enum Kind: String, Codable, Sendable { case think, search, web, read, tree, write, check, revise, change, sort, act }
         public var kind: Kind
         public var what: String?
         public var report: Int64?
@@ -200,9 +200,9 @@ public enum AssistantAPI {
         }
     }
 
-    /// 答里指着的一样东西（edit 是改过的一批）。后来删了的、标了不给 AI 看的，refs 里没有
+    /// 答里指着的一样东西（edit 是改过的一批，web 是网上的一页）。后来删了的、标了不给 AI 看的，refs 里没有
     public struct Ref: Codable, Sendable, Equatable {
-        public enum Kind: String, Codable, Sendable { case item, topic, entry, prompt, report, edit }
+        public enum Kind: String, Codable, Sendable { case item, topic, entry, prompt, report, edit, web }
         public var key: String
         public var kind: Kind
         public var title: String
@@ -210,9 +210,11 @@ public enum AssistantAPI {
         public var id: Int64?
         public var author: String?
         public var source: String?
+        /// 网页的网址；网页的 author 是哪个网站
+        public var url: String?
 
-        public init(key: String, kind: Kind, title: String, id: Int64? = nil, author: String? = nil, source: String? = nil) {
-            (self.key, self.kind, self.title, self.id, self.author, self.source) = (key, kind, title, id, author, source)
+        public init(key: String, kind: Kind, title: String, id: Int64? = nil, author: String? = nil, source: String? = nil, url: String? = nil) {
+            (self.key, self.kind, self.title, self.id, self.author, self.source, self.url) = (key, kind, title, id, author, source, url)
         }
     }
 }

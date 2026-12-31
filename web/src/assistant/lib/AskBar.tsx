@@ -13,7 +13,7 @@ import {
 } from '../../search';
 import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
-import { doingText, endText, soleUndo } from './answer';
+import { copiedAnswer, doingText, endText, soleUndo } from './answer';
 import {
   bar, clearBar, dropQuote, endPick, enterBar, foldBar, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar, type Quoted,
 } from './bar';
@@ -214,6 +214,10 @@ export function AskBar({
     const reply = await talks.undo(id);
     if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，未能撤销' : `未能撤销：${reply.message}`, { icon: 'alert' });
   });
+  const copy = useStable((one: (typeof lines)[number]) => {
+    shell.copyText(copiedAnswer(one));
+    showToast('已复制', { icon: 'copy' });
+  });
   const show = useStable(onOpen), going = useStable(onGoing);
   const act = useStable(async ({ id }: AssistantDeed, choice: DeedChoice) => {
     const reply = await talks.pick(id, choice);
@@ -226,8 +230,8 @@ export function AskBar({
   const upper = (
     <>
       {talk && (
-        <TalkPane {...{ lines, grip }} here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onPick={act} onGoing={going}
-          onOlder={older} onFold={foldBar} onRenew={() => { void talks.renew(); input.current!.focus(); }} />
+        <TalkPane {...{ lines, grip }} here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onCopy={copy} onPick={act}
+          onGoing={going} onOlder={older} onFold={foldBar} onRenew={() => { void talks.renew(); input.current!.focus(); }} />
       )}
       <BarUpper
         {...{ words, picking, hints, only, rows, says, other, q }}

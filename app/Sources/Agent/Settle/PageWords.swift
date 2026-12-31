@@ -86,7 +86,7 @@ struct PageWords {
         return end.flatMap { text[$0] == UInt8(ascii: ")") ? $0 + 1 : nil }
     }
 
-    private static func wall(_ text: String) -> Bool {
+    static func wall(_ text: String) -> Bool {
         let text = text.lowercased()
         return ["captcha", "checking your browser", "client challenge", "just a moment", "enable javascript", "verify you are human", "unusual traffic",
                 "access denied", "log in to continue", "sign in to continue", "不是机器人", "安全验证", "环境异常", "访问过于频繁", "登录后查看", "请先登录"]
@@ -151,7 +151,7 @@ struct PageWords {
     }
 
     /// &#27700; 换成「水」，&eacute; 换成 é；别的标点、符号比的时候反正不要，换成空格。不是实体字的，那个 & 照留
-    private static func entity(_ page: [UInt8], _ at: Int) -> ([UInt8], Int) {
+    static func entity(_ page: [UInt8], _ at: Int) -> ([UInt8], Int) {
         guard let end = page[at...].prefix(12).firstIndex(of: UInt8(ascii: ";")), end > at + 1 else { return ([page[at]], at + 1) }
         let name = String(decoding: page[(at + 1)..<end], as: UTF8.self)
         guard name.wholeMatch(of: /#?[A-Za-z0-9]+/) != nil else { return ([page[at]], at + 1) }

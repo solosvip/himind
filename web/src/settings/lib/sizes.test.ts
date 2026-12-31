@@ -8,7 +8,7 @@ const settings: Settings = { imageQuality: 80, imageQualityMin: 70, imageQuality
   exportAsk: false, exportFolder: '', wechatLook: 'rows', wechatAutoSave: false, inboxTweetAutoSave: false, xhsAutoSave: false,
   douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false, insAutoSave: false,
   webDot: true, webDotHidden: [], photoFiling: true,
-  automatic: { filing: true, intros: true, prompts: true, check: true, drill: true } };
+  automatic: { filing: true, intros: true, prompts: true, check: true, drill: true, web: true } };
 
 describe('图片清晰度：约为原图的多少', () => {
   it('和原图比，取整到 5%', () => {

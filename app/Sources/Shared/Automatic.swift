@@ -12,5 +12,7 @@ extension SettingsAPI {
         case check
         /// 每月一回恢复演练
         case drill
+        /// 助手要用的时候上网搜、打开网页
+        case web
     }
 }

@@ -5,7 +5,11 @@ import Shared
 extension Deeds {
     private static let reasons = Deed.Listed(road: .get(ReasonAPI.reasons), list: "reasons")
 
+    static let saveLink = "存链接"
+
     static let collected = Group(name: "收藏和分类", deeds: [
+        Deed(name: saveLink, about: "把一个网址存进收藏：推文、公众号、小红书、GitHub、普通网页都行", road: .post(PhoneAPI.save),
+             needs: [.text("url", "哪个网址，照抄他写的；网上查到的写编号 w12")], link: "url"),
         .look("各平台条数", "各平台一共、未读、标星、没分类、归档、废纸篓各几条", MarkAPI.tallies, calls: nil, only: ["source", "total", "unread", "starred", "unsorted", "archived",
                                                                                                     "trashed"]),
         .look("查作者", "一个平台里收过哪些作者、各几条", AuthorAPI.authors, [.source("哪个平台")], only: ["name", "handle", "count", "last_saved", "pinned"]),

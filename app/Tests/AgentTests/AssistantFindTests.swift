@@ -27,7 +27,7 @@ import Testing
         defer { desk.agent.stop() }
         model.plays("一千五不到 [[x/9501|全部弄完一千五不到]]，不是两千 [[x/9501|花了两千块]]，还有 [[x/404|没有这条]]")
         let line = try await desk.say("自行车改成电动花了多少")
-        #expect(line.answer == "一千五不到 [[x/9501|全部弄完一千五不到]]，不是两千 [[x/9501]]，还有 ", "\(line.answer)")
+        #expect(line.answer == "一千五不到 [[x/9501|全部弄完一千五不到]]，不是两千 [[x/9501]]，还有", "\(line.answer)")
         #expect(line.refs.map(\.key) == ["x/9501"] && line.refs[0].id == bike && line.refs[0].kind == .item && line.refs[0].source == "x" && line.doing == nil)
         let given = try #require(model.asked.first?.last?.content)
         #expect(model.asked.count == 1 && given.contains("编号 x/9501") && given.contains("一千五不到"), "防：要多跑一趟才看得到：\(given)")
@@ -35,7 +35,7 @@ import Testing
         // 编号直接写在话里的，他不认得：换成记号；网址里的、没有这一条的不动
         model.plays("x/9501 讲了花多少，侧芽要掰（x/9502），x/404 没有，见 https://x.com/a/status/9501，[[x/9501|全部弄完一千五不到]]")
         #expect(try await desk.say("还有呢").answer
-            == "[[x/9501]] 讲了花多少，侧芽要掰[[x/9502]]，x/404 没有，见 https://x.com/a/status/9501，[[x/9501|全部弄完一千五不到]]")
+            == "[[x/9501]] 讲了花多少，侧芽要掰[[x/9502]]，x/404 没有，见 https://x.com/a/status/9501，「全部弄完一千五不到」[[x/9501|全部弄完一千五不到]]")
     }
 
     @Test("要再找、再读的，照单子做完交回去接着问：没有会话的把这一句里前几回一起带，开着会话的只交新的；下一句只留看过的编号和标题")
@@ -71,7 +71,7 @@ import Testing
         defer { desk.agent.stop() }
         model.plays(#"{"do":[{"delete":"全部"}]}"#, "好了")
         #expect(try await desk.say("找一下").answer == "好了")
-        #expect(model.opened[0].said.last?.contains("只能是 search、read、tree") == true)
+        #expect(model.opened[0].said.last?.contains("只能是 search、web、read、tree") == true)
         model.plays(#"{"do":[{"search":"#)
         let bad = try await desk.say("再找一下")
         #expect(bad.state == .failed && bad.answer.isEmpty && bad.problem?.contains("格式有误") == true, "\(bad)")
@@ -112,7 +112,7 @@ import Testing
         model.plays(#"{"do":[{"search":"自行车 电动"},{"read":"x/9501"}]}"#, "没有 [[x/9501|全部弄完一千五不到]]")
         let place: [String: JSONValue] = ["item": .int(bike), "picked": .array([.int(bike), .int(tomato)]), "quote": .string("轮子六百二")]
         let line = try await desk.say("自行车改电动花了多少", place)
-        #expect(line.answer == "没有 " && line.refs.isEmpty, "\(line)")
+        #expect(line.answer == "没有" && line.refs.isEmpty, "\(line)")
         let all = model.asked.flatMap { $0.dropFirst().filter { $0.role == "user" }.map(\.content) }.joined(separator: "\n")
         #expect(!all.contains("六百二") && !all.contains("一千五") && all.contains("找不到这条收藏"), "\(all)")
         #expect(all.contains("1 条标了不给 AI 看的收藏") && all.contains("x/9502《番茄打杈"), "没标的那条照样说：\(all)")

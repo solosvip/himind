@@ -175,6 +175,7 @@
   "/v1/media/remove",
   "/v1/media/state",
   "/v1/phone/inbox",
+  "/v1/phone/save",
   "/v1/phone/telegram",
   "/v1/phone/telegram/rebind",
   "/v1/phone/telegram/remove",

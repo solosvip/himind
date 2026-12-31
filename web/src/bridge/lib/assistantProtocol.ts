@@ -50,9 +50,9 @@ export interface AssistantNote {
   text: string;
 }
 
-/** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目；
+/** think 等模型想；search 在找，what 是找什么；web 在上网搜，what 是搜什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目；
  *  change 在改收藏、分类；sort 在归一遍类；act 在替他点，what 是哪一样 */
-const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort', 'act'] as const;
+const DOINGS = ['think', 'search', 'web', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort', 'act'] as const;
 export interface AssistantDoing {
   kind: (typeof DOINGS)[number];
   what: string | null;

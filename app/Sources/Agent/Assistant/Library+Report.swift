@@ -140,6 +140,9 @@ extension Library {
                 (shown.id, shown.title) = (id, prompt.title)
                 shown.note = [prompt.kind.name + "提示词", prompt.model].compactMap(\.self).joined(separator: " · ")
             }
+            case .web:
+                (shown.note, shown.url) = (one.author, one.url)
+                return shown
             case .report, .edit: break
             }
             if shown.id == nil { shown.gone = true }

@@ -35,7 +35,7 @@ struct ReportRecords {
         var title: String
         var author: String?
         var source: String?
-        /// 收藏在原网站的地址
+        /// 收藏在原网站的地址，网页的网址
         var url: String?
         var media: [Medium]?
 
@@ -44,6 +44,7 @@ struct ReportRecords {
             case .topic, .entry, .report, .edit: .knowledge
             case .item: source == Agent.Source.github.id ? .github : .item
             case .prompt: .prompt
+            case .web: .web
             }
         }
     }

@@ -1,4 +1,4 @@
-// 助手指着的一样东西，点了去哪看：主题、条目、报告、改过的一批到它自己那一页；提示词到提示词那一页打开它；收藏到它那个来源的列表里打开，标出抄的那句原话。
+// 助手指着的一样东西，点了去哪看：主题、条目、报告、改过的一批到它自己那一页；提示词到提示词那一页打开它；收藏到它那个来源的列表里打开，标出抄的那句原话；网上的一页在浏览器里打开。
 import type { AssistantRef, EditRow, WindowShell } from '../../bridge';
 import { checkFeed, walkTo } from '../../edits';
 import { markSource } from '../../library';
@@ -13,9 +13,10 @@ export function openSpot(shell: WindowShell, reach: (page: string, id: number) =
   if (prompt?.id) openRef(shell, reach, { kind: 'prompt', key: `p${prompt.id}`, id: prompt.id, source: null });
 }
 
-export type Pointed = Pick<AssistantRef, 'kind' | 'key' | 'id' | 'source'>;
+export type Pointed = Pick<AssistantRef, 'kind' | 'key' | 'id' | 'source' | 'url'>;
 
-export function openRef(shell: WindowShell, reach: (page: string, id: number) => void, { kind, key, id, source }: Pointed, quote?: string) {
+export function openRef(shell: WindowShell, reach: (page: string, id: number) => void, { kind, key, id, source, url }: Pointed, quote?: string) {
+  if (kind === 'web') return void (url && shell.openLink(url));
   if (kind === 'topic') return openTopic(key);
   if (kind === 'entry') return navGo(kbPage(['entry', key]));
   if (kind === 'report') return navGo(reportPage(id!));

@@ -98,6 +98,7 @@ import Testing
         "ca4832e84bc309b96daef29d25a8c3c566a2e0b1bf6e6b3d0c18ef258d082517",  // 第 87 步：指着几处写的标注，照着重做以前什么样（v0.4.915）
         "04efd20b9cf3cd649a5f0611febb59bc37002dbee19981de20a90c0651681e26",  // 第 88 步：每日检查列的，点了不改的（v0.4.929）
         "fd8a010b5ef3fbd4d64484bbd7224c5536b2f9c1e90578a304942f150c7457bb",  // 第 89 步：助手替他点的几样，备好没点的也留着（v0.4.941）
+        "31a7e3bc3f17a35cb0e6fbe325ca6f5d43ee3d1fa3df606ce89e97c5c320432a",  // 第 90 步：助手上网见过的网页（v0.4.944）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

@@ -28,6 +28,7 @@ struct AssistantHands: Sendable {
     let tools: ReaderTools
     /// 窗口那些路的门：替他点的走它
     let door: DeedDoor
+    let web: AssistantWeb
 
     /// 用户刚说完，先拿他的原话找一遍：多数「是哪条」这一趟就答得出。收藏最多列 most 条。他在知识库里点着一句的，那一句凭什么一起给
     func look(for said: String, at place: String? = nil, most: Int) async -> (text: String, did: [Did]) {
@@ -72,6 +73,10 @@ struct AssistantHands: Sendable {
             await tools.search.warm()
             let found = await tools.run(.search, .object(asked)).text
             return (found, .init(kind: .search, what: words, seen: await seen(Self.keys(in: found))))
+        case .web(let words): return (await web.search(words).text, .init(kind: .web, what: words))
+        case .read(let id, let from) where AssistantWeb.takes(id):
+            let reply = await web.read(id, from: from)
+            return (reply.text, .init(kind: .read, what: reply.page?.title ?? id, seen: reply.page.map { [$0] } ?? []))
         case .read(let id, _) where KnowledgeID.isValid(id, .claim):
             let found = await proof(of: id)
             return (found?.text ?? "知识库里没有 \(id) 这一句", .init(kind: .read, what: found?.topic ?? id, seen: await seen([found?.topic].compactMap(\.self))))
@@ -112,6 +117,11 @@ struct AssistantHands: Sendable {
     /// 写报告要读的一条：整页。读不到的（删了、标了「不给其他 AI 看」、编号写错了）是 nil
     func material(_ key: String) async -> ReportMaterial? {
         do {
+            if AssistantWeb.takes(key) {
+                let (page, text) = try await web.material(key)
+                return .init(source: .init(key: page.key, kind: .web, title: page.title, author: page.site, url: page.url),
+                             page: "网上的一页，不是他收藏里的\n标题：\(page.title)\n网址：\(page.url)\n\n\(text)", full: text)
+            }
             guard let ref = try await library.assistantRefs([key]).first, ![.report, .edit].contains(ref.kind) else { return nil }
             let source = ReportRecords.Source(key: key, kind: ref.kind, title: ref.title, author: ref.author, source: ref.source)
             guard ref.kind == .item else { return .init(source: source, page: try await tools.text(of: key)) }
@@ -125,7 +135,8 @@ struct AssistantHands: Sendable {
     private func doing(_ step: Step) async -> AssistantAPI.Doing {
         switch step {
         case .search(let words, _, _, _): .init(kind: .search, what: String(words.prefix(80)))
-        case .read(let id, _): .init(kind: .read, what: await seen([id]).first?.title)
+        case .web(let words): .init(kind: .web, what: String(words.prefix(80)))
+        case .read(let id, _): .init(kind: .read, what: await seen([id]).first?.title ?? AssistantWeb.site(of: id))
         case .tree: .init(kind: .tree)
         case .list, .categories: .init(kind: .search, what: "收藏和分类")
         case .change, .category, .undo, .claims, .page, .prompts: .init(kind: .change)
@@ -141,6 +152,7 @@ struct AssistantHands: Sendable {
     private static func heading(_ step: Step) -> String {
         switch step {
         case .search(let words, _, _, _): "# 找「\(words)」"
+        case .web(let words): "# 上网搜「\(words)」"
         case .read(let id, let from): "# 读 \(id)\(from > 0 ? "，从第 \(from) 个字起" : "")"
         case .tree: "# 知识树"
         case .list: "# 列收藏"

@@ -1,4 +1,4 @@
-// 一份报告凭哪几条写的：知识库、收藏、GitHub、提示词分开列，号就是正文里的小数字。点一条在右边打开它。正在写的还没定用哪几条，列着找到的全部、不写号。
+// 一份报告凭哪几条写的：知识库、收藏、GitHub、提示词、网页分开列，号就是正文里的小数字。点一条在右边打开它。正在写的还没定用哪几条，列着找到的全部、不写号。
 import type { Report, ReportSource } from '../../bridge';
 import { thumbOf } from '../../item-list';
 import { Picture } from '../../parts';
@@ -9,7 +9,9 @@ import { hold } from './spot';
 import '../../styles/reportPage.css';
 import './sourceList.css';
 
-const GROUPS: readonly (readonly [ReportSource['group'], string])[] = [['knowledge', '知识库'], ['item', '收藏'], ['github', 'GitHub'], ['prompt', '提示词']];
+const GROUPS: readonly (readonly [ReportSource['group'], string])[] = [
+  ['knowledge', '知识库'], ['item', '收藏'], ['github', 'GitHub'], ['prompt', '提示词'], ['web', '网页'],
+];
 
 export interface SourceListProps {
   report: Report;

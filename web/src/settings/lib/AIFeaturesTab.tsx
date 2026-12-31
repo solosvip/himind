@@ -27,6 +27,10 @@ const OWN: Record<LocalModel['state'], string | undefined> = { none: '未下载'
 
 /** 哪样功能有自动做的那一半、叫什么、开着关着各写哪一句（待定第 302 张）。paid：花的是谁的钱 */
 const AUTOMATIC: Partial<Record<AIFeature, { which: Automatic; name: string; desc(on: boolean, paid: string): string }>> = {
+  assistant: {
+    which: 'web', name: '上网查找',
+    desc: (on) => (on ? '需要时搜索并打开网页，搜索词会发送给 DuckDuckGo 或 360 搜索' : '已关闭，只使用收藏和模型已有的知识回答'),
+  },
   dailyCheck: {
     which: 'check', name: '每天自动检查',
     desc: (on, paid) => (on ? `每天晚上 9 点检查，${paid}` : '已关闭，可在「助手」中点「立即检查」'),

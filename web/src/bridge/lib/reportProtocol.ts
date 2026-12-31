@@ -69,8 +69,8 @@ export type ReportBlock = (
   | { kind: 'figures'; figures: ReportFigure[] }
 ) & { changing?: true };
 
-const GROUPS = ['knowledge', 'item', 'github', 'prompt'] as const;
-const KINDS = ['item', 'topic', 'entry', 'prompt', 'report'] as const;
+const GROUPS = ['knowledge', 'item', 'github', 'prompt', 'web'] as const;
+const KINDS = ['item', 'topic', 'entry', 'prompt', 'report', 'web'] as const;
 
 /** 凭它写的一条 */
 export interface ReportSource {
@@ -78,7 +78,7 @@ export interface ReportSource {
   group: (typeof GROUPS)[number];
   kind: (typeof KINDS)[number];
   title: string;
-  /** 主题在知识树的哪儿、提示词用在哪个模型 */
+  /** 主题在知识树的哪儿、提示词用在哪个模型、网页是哪个网站的 */
   note: string | null;
   /** 收藏、提示词的编号 */
   id: number | null;
@@ -86,6 +86,8 @@ export interface ReportSource {
   item: Item | null;
   /** 已经删了，点不开 */
   gone: boolean;
+  /** 网页的网址；别的不写 */
+  url?: string;
 }
 
 export interface Report {
@@ -199,5 +201,6 @@ function parseSource(raw: unknown): ReportSource | null {
   if (!isFields(raw) || typeof raw.key !== 'string' || typeof raw.title !== 'string') return null;
   const group = known(GROUPS, raw.group), kind = known(KINDS, raw.kind), item = raw.item === undefined ? null : parseItems({ items: [raw.item] })?.[0];
   if (!group || !kind || item === undefined) return null;
-  return { key: raw.key, group, kind, title: raw.title, note: words(raw.note), id: isInteger(raw.id) ? raw.id : null, item, gone: raw.gone === true };
+  const url = words(raw.url), id = isInteger(raw.id) ? raw.id : null;
+  return { key: raw.key, group, kind, title: raw.title, note: words(raw.note), id, item, gone: raw.gone === true, ...(url && { url }) };
 }

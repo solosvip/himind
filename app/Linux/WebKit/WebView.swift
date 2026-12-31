@@ -33,11 +33,21 @@ public final class WKSnapshotConfiguration {
     public init() {}
 }
 
+@MainActor public final class WKNavigationAction { public let request = URLRequest(url: URL(fileURLWithPath: "/")) }
+public enum WKNavigationActionPolicy: Sendable { case cancel, allow }
+@MainActor public protocol WKNavigationDelegate: AnyObject {
+    func webView(
+        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    )
+}
+
 public struct Selector: Sendable { public init(_ name: String) {} }
 
 @MainActor
 open class WKWebView: NSView {
     public let isLoading = false
+    public weak var navigationDelegate: (any WKNavigationDelegate)?
     public init(frame: CGRect, configuration: WKWebViewConfiguration) { super.init() }
     public func responds(to selector: Selector) -> Bool { false }
     public func setValue(_ value: Any?, forKey key: String) {}

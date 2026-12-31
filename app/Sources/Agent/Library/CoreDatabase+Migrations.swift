@@ -4,7 +4,7 @@ import Foundation
 // 步骤按段放：这个文件是第 1～40 步，CoreDatabase+Migrations41.swift 是第 41～65 步、CoreDatabase+Migrations66.swift 是第 66～77 步
 // （都已发出去，不再动），第 78 步起在 CoreDatabase+Migrations78.swift，新步骤加在那里的末尾；结构只会越加越多，分开放免得一个文件撞上行数线（待定第 160 张）。
 extension CoreDatabase {
-    static let migrations: [String] = steps01 + steps41 + steps66 + steps78
+    static let migrations: [String] = steps01 + steps41 + steps66 + steps78 + steps90
 
     /// 第 1～40 步
     static let steps01 = [

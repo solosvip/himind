@@ -11,7 +11,7 @@ export interface AnswerTextProps {
   onOpen(ref: AssistantRef, quote: string | undefined): void;
 }
 
-const ICONS = { topic: 'ginkgo', entry: 'library', prompt: 'prompt', report: 'doc', edit: 'pencil' } as const;
+const ICONS = { topic: 'ginkgo', entry: 'library', prompt: 'prompt', report: 'doc', edit: 'pencil', web: 'globe' } as const;
 const iconOf = ({ kind, source }: AssistantRef): IconName => (kind === 'item' ? (sourceById(source ?? '')?.icon ?? 'page') : ICONS[kind]);
 
 export function AnswerText({ line, here, onOpen }: AnswerTextProps) {
@@ -65,7 +65,7 @@ function RefRow({ one: { ref: one, quote }, n, here, note = one.author, icon = i
         {n !== null && <span className="ask-cite">{n}</span>}
         <Icon name={icon} size="md" />
         <span className="ask-ref-title">{one.title}</span>
-        {here ? <small>正在看</small> : <>{note && <small>{note}</small>}<Icon name="chevronR" size="sm" /></>}
+        {here ? <small>正在看</small> : <>{note && <small>{note}</small>}<Icon name={one.kind === 'web' ? 'external' : 'chevronR'} size="sm" /></>}
       </button>
     </li>
   );

@@ -56,15 +56,7 @@ struct SaverTools: Sendable {
     private func link(_ asked: JSONValue) async throws -> String {
         let url = Self.word(asked, "url")
         guard url.wholeMatch(of: /https?:\/\/\S+/) != nil else { throw Rejection.badRequest("url 要写一个完整的网址，http 或 https 开头") }
-        func number(_ key: String?) -> String { key.map { "　编号 \($0)" } ?? "" }
-        return switch try await links.save(url, via: .assistant) {
-        case .saved(let key): "已存入 himind\(number(key))"
-        case .known(let key): "这一条早就存过了，没有重复存\(number(key))"
-        case .inbox: "已放进 himind 的收件箱。这个网站要在 Chrome 里打开才存得下来：请用户在 himind 左下角打开收件箱，点它，再保存"
-        case .queued: "正在排队，himind 会自己收取，进度在 himind 左下角的收件箱里"
-        case .failed(let why): "没有收成：\(why)。已留在 himind 左下角的收件箱里，可以重试"
-        case .unsupported: throw Rejection.badRequest("himind 存不了这个网址")
-        }
+        return try await links.save(url, via: .assistant).said()
     }
 
     // MARK: - 一篇文档

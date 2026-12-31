@@ -63,7 +63,7 @@ function GoRow({ title, going, onGoing }: Pick<DeedRowsProps, 'onGoing'> & { tit
 }
 
 const PAGES: Partial<Record<string, IconName>> = { 设置: 'gear', 知识库: 'ginkgo', 提示词: 'prompt', 收件箱: 'inbox', 助手: 'reply' };
-const REFS = { topic: 'ginkgo', entry: 'library', prompt: 'prompt', report: 'doc', edit: 'pencil', item: 'page' } as const;
+const REFS = { topic: 'ginkgo', entry: 'library', prompt: 'prompt', report: 'doc', edit: 'pencil', web: 'globe', item: 'page' } as const;
 function iconOf({ how, page, ref }: AssistantGoing): IconName {
   if (how !== 'here') return how === 'browser' ? 'external' : 'folder';
   const source = sourceById(page?.source ?? ref?.source ?? '');

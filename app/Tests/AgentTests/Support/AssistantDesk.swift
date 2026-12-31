@@ -96,10 +96,12 @@ struct AssistantDesk {
     let clock: TestClock
 
     /// 第一个是「助手」选的
-    static func start(_ listeners: Listener..., limits: Assistant.Limits = .init(), library: URL? = nil) async throws -> AssistantDesk {
+    static func start(
+        _ listeners: Listener..., limits: Assistant.Limits = .init(), library: URL? = nil, site: FakeWebsite? = nil
+    ) async throws -> AssistantDesk {
         let clock = TestClock()
         let agent = try await TestAgent.start(library: library, clock: clock, localAskers: { id, _ in listeners.first { $0.name == id } },
-                                              assistantLimits: limits)
+                                              settleWeb: site?.web, assistantLimits: limits)
         let desk = AssistantDesk(agent: agent, clock: clock)
         if let first = listeners.first { try await desk.choose(first.name) }
         return desk
