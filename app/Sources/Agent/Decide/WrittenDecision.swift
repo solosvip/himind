@@ -21,7 +21,7 @@ struct WrittenDecision: DecisionAsker {
             case .failure(let failure): return .failure(failure)
             case .success(let reply):
                 guard let read = Self.answers(reply, count: some.count) else {
-                    return .failure(.init(message: "\(label) 没有按要求回答，未作判断"))
+                    return .failure(.init(message: "\(label) 没有按要求回答，未作判断", reach: .unsure))
                 }
                 answers += read.map { $0 }
             }

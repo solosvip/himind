@@ -97,7 +97,7 @@ import Testing
         #expect(try await Page.reply(after).coming == [.init(item: item, phase: .failed, problem: left)])
         model.now { _, _ in .fails(.init(message: "这一条不肯答", reach: .thisOne)) }
         try await G.use(after, "fake")
-        #expect(try await G.settled(after, item).problem == "这一条不肯答，稍后自动重试")
+        #expect(try await G.settled(after, item).problem == "这一条不肯答", "防：接口不让过的内容自己一遍遍再送")
         try await G.use(after, nil)
         #expect(try await Page.reply(after).coming == [.init(item: item, phase: .failed, problem: left)], "防：改成不使用，挪过来的那几条就再也没人整理")
         model.now(Pick(G.boat))

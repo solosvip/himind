@@ -22,6 +22,9 @@ protocol AIAsker: Sendable {
 }
 
 extension AIAsker {
+    /// 问一句不相干的，看接口通没通：通了是 nil
+    func hello() async -> AIClient.Failure? { await ask([.init(role: "user", content: "只回一个字：好")]).failure }
+
     func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
         let whole = await ask(messages)
         if case .success(let text) = whole { heard(text) }

@@ -111,7 +111,7 @@ actor AutoTranslator {
             }
             let aside = doubts.filter(\.aside)
             if let job = try await library.nextTranslation(besides: aside.map(\.job.id) + comeback.aside) { return try await work(job) }
-            if comeback.takesBack() { return .more }
+            if !comeback.aside.isEmpty { return try await probe() }
             if !aside.isEmpty {
                 // 没有别的可以试：等满了没回话的记在它头上，免得一遍遍白花钱；断网、模型忙的接着等
                 doubts = []
@@ -123,6 +123,16 @@ actor AutoTranslator {
             AgentLog.write("自动翻译出错，过一会儿再看：\(error)")
             return .rest(600)
         }
+    }
+
+    /// 停着、又没有别的可以拿来试：问一句不相干的，看接口通没通
+    private func probe() async throws -> StepLoop.Next {
+        guard let asker = try await models.asker(for: .translate) else { return .rest(nil) }
+        let failure = await asker.hello()
+        guard !Task.isCancelled else { return .rest(nil) }
+        if failure != nil { comeback.stopped(library.now()) } else { comeback.proved() }
+        try await library.setTranslatingStopped(failure?.plain)
+        return .more
     }
 
     private func work(_ job: TranslateJobs.Job) async throws -> StepLoop.Next {
@@ -227,10 +237,10 @@ actor AutoTranslator {
         for one in guilty { try await miss(one.job, one.failure) }
     }
 
-    /// 记在这一条上，过一会儿再来；来满几回的等用户点
+    /// 记在这一条上，过一会儿再来；来满几回的等用户点。接口不肯处理的内容原样再送也一样，不自己再来
     private func miss(_ job: TranslateJobs.Job, _ failure: AIClient.Failure) async throws {
         AgentLog.write("自动翻译：\(job.target) 没翻成：\(failure.message)")
-        let again = job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
+        let again = failure.reach != .thisOne && job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
         try await library.missTranslation(job, failure.plain, again: again)
     }
 }

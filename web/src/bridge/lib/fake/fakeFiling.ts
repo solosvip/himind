@@ -13,6 +13,8 @@ export interface FakeFilingControls {
   stuck: number[];
   /** 为什么没问通 */
   problem: string;
+  /** 整队停着：为什么、几点自己再试、还剩几条 */
+  stopped: { stopped: string; until?: string; waiting: number } | null;
   /** 点过几回「重试」 */
   retried: number;
   /** 收藏原因（第 14 张，fakeReasons.ts） */
@@ -27,17 +29,18 @@ export function fakeFiling(hooks: {
   recordUndo: ReturnType<typeof createUndoLog>['recordCustom'];
 }) {
   const reasons = fakeReasons(hooks), finds = fakeFinds(hooks);
-  const controls: FakeFilingControls = { stuck: [], problem: '密钥无效或已过期', retried: 0, reasons: reasons.controls, finds: finds.controls };
+  const controls: FakeFilingControls = { stuck: [], problem: '密钥无效或已过期', stopped: null, retried: 0, reasons: reasons.controls, finds: finds.controls };
   return {
     controls,
     answer(method: string, path: string, body?: string): FakeReply | null {
       if (path === STUCK_PATH && method === 'GET') {
         const items = hooks.items().filter((one) => controls.stuck.includes(one.id) && !one.trashed);
-        return { status: 200, body: { items, ...(items.length ? { problem: controls.problem } : {}) } };
+        return { status: 200, body: { items, ...(items.length ? { problem: controls.problem } : {}), ...controls.stopped } };
       }
       if (path === RETRY_FILING_PATH && method === 'POST') {
         const retried = controls.stuck;
         controls.stuck = [];
+        controls.stopped = null;
         controls.retried += 1;
         hooks.changed(retried);
         return { status: 200, body: { retried } };

@@ -11,6 +11,8 @@ struct ComebackPace: Sendable {
 /// 整队停住以后自己再来（待定第 300 张；用户 2026-12-31 定：接口断一下又好了，不该一直停到他来点「重试」）。排着队问 AI 的几样共用。
 /// - 停住时写清为什么；隔一会儿放一件出去试，没成就再等久一点，一直有下一回。原因留到真做成了一件才抹掉，窗口不会一会儿好一会儿坏。
 /// - 连着两回都停在同一件身上的先放一边，拿别的试：别的做成了，就是它自己的事（接口按内容拒绝，说法没见过、认不出来），记在它头上，不再为它停住整队。
+///   没有别的可试，就问一句不相干的（AIAsker.hello）看接口通没通，不把同一件一遍遍送过去——真是内容不让过的，送多了连账号都可能被停。
+///   答得了，再给它一回，还不行就是它自己的事。
 /// 几点恢复接口自己说了的（额度用完）不归这里管，各队照旧等到那一刻。
 struct Comeback<Job: Sendable>: Sendable {
     private struct Doubt: Sendable {
@@ -50,11 +52,10 @@ struct Comeback<Job: Sendable>: Sendable {
     /// 先放一边的几件
     var aside: [Int64] { doubts.filter { $0.value.times > 1 }.map(\.key) }
 
-    /// 没有别的可试了：放在一边的也拿来试。回有没有
-    mutating func takesBack() -> Bool {
-        let some = !aside.isEmpty
-        if some { doubts = [:] }
-        return some
+    /// 问了一句不相干的，接口答得了：不停了，放在一边的再各给一回，还不行就记在它们自己头上
+    mutating func proved() {
+        blamed.formUnion(aside)
+        (at, times, doubts) = (nil, 0, [:])
     }
 
     /// 接口答话了：不停了。回放在一边的那几件：是它们自己不行

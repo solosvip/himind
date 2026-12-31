@@ -14,7 +14,7 @@ struct TranscribeRoutes: Sendable {
             case ("GET", TranscribeAPI.settings): return .encoded(try await settings.settings())
             case ("POST", TranscribeAPI.settings):
                 let saved = try await settings.save(try Self.draft(request.body))
-                await transcriber.wake()
+                await transcriber.carryOn()
                 return .encoded(saved)
             case ("POST", TranscribeAPI.test): return .encoded(await settings.test(try Self.trial(request.body)))
             case ("POST", TranscribeAPI.start): return .encoded(try await transcriber.start(try Self.start(request.body)))

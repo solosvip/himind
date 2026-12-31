@@ -31,6 +31,12 @@ public enum FilingAPI {
         public var items: [WindowAPI.Item]
         /// 最近一条是为什么；一条都没有时不写
         public var problem: String?
+        /// 整队停在这里的原因（额度用完、余额不足、密钥不对……）；没停的不写
+        public var stopped: String?
+        /// 停着的几点自己再试；正在试的不写
+        public var until: Date?
+        /// 停着的还剩几条没归
+        public var waiting: Int?
 
         public init(items: [WindowAPI.Item], problem: String? = nil) {
             self.items = items

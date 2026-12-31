@@ -86,7 +86,7 @@ actor IntroWriter {
             if let left = pause?.until.timeIntervalSinceNow, left > 0 { return .rest(left) }
             pause = nil
             guard let work = try await library.nextIntro(besides: comeback.aside) else {
-                return comeback.takesBack() ? .more : .rest(try await library.introWait())
+                return comeback.aside.isEmpty ? .rest(try await library.introWait()) : try await probe()
             }
             let chosen = try await library.chosenModel(for: .projectIntro)
             let asker: (any AIAsker)?
@@ -114,6 +114,16 @@ actor IntroWriter {
             AgentLog.write("项目介绍出错，过一会儿再看：\(error)")
             return .rest(600)
         }
+    }
+
+    /// 停着、又没有别的可以拿来试：问一句不相干的，看接口通没通
+    private func probe() async throws -> StepLoop.Next {
+        guard let asker = try await models.asker(for: .projectIntro) else { return .rest(nil) }
+        let failure = await asker.hello()
+        guard !Task.isCancelled else { return .rest(nil) }
+        if failure != nil { comeback.stopped(library.now()) } else { comeback.proved() }
+        try await library.setIntrosStopped(failure?.plain)
+        return .more
     }
 
     enum Outcome<Answer: Sendable>: Sendable {
@@ -157,15 +167,16 @@ actor IntroWriter {
                 comeback.stopped(on: job, job.item, failure, library.now())
                 try await library.setIntrosStopped(failure.plain)
             } else {
-                try await miss(job, failure.plain, counts: failure.reach == .unsure)
+                try await miss(job, failure.plain, counts: failure.reach == .unsure, last: failure.reach == .thisOne)
             }
         case .unfit(let why): try await miss(job, "模型的回复不符合要求：\(why)", counts: true)
         }
     }
 
-    private func miss(_ job: IntroRecords.Job, _ why: String, counts: Bool) async throws {
+    /// last：接口不肯处理这个项目的内容，原样再送也一样，不自己再来
+    private func miss(_ job: IntroRecords.Job, _ why: String, counts: Bool, last: Bool = false) async throws {
         AgentLog.write("项目介绍：第 \(job.item) 条没写成：\(why)")
-        let again = job.tries < pace.retries.count ? await library.now().addingTimeInterval(pace.retries[job.tries]) : nil
+        let again = !last && job.tries < pace.retries.count ? await library.now().addingTimeInterval(pace.retries[job.tries]) : nil
         try await library.missIntro(job, why, again: again)
         if counts { missed.insert(job.item) }
         guard counts, missed.count >= pace.most else { return try await over() }

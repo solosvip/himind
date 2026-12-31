@@ -3,7 +3,7 @@ import Foundation
 // 后台的下载工人（马上下的队伍）：收下、重新抓取以后，把排队的图片、动图、头像从网上下下来，转好交给资料库写（规格「收件与处理流水线」）。
 // 不挡收件：插件的那一下早就回话了，这里在后面慢慢下。分两条道同时走：图片、动图、头像一次最多 4 个，视频一次最多 2 个——
 // 几百 MB 的视频下着的时候，后面存的收藏图片照样马上下（哔哩哔哩这条线第 06 张）。下、转、存在 MediaFetcher（和慢慢下的队伍共用一个）。
-// 每件失败都记原因，重开后台时再试。补下载走慢慢下的队伍（SlowDownloads，媒体下载第 02 张），不在这里排。
+// 每件失败都记原因，重开后台时再试；没连上、那边忙的隔一会儿自己也再下（putOff，待定第 300 张）。补下载走慢慢下的队伍（SlowDownloads，媒体下载第 02 张），不在这里排。
 actor Downloads {
     static let parallel = 4
     static let parallelVideos = 2
@@ -15,6 +15,13 @@ actor Downloads {
     private var waiters: [CheckedContinuation<Void, Never>] = []
     /// 这次开着的时候缩略图做不出来的：不在同一张上反复试，下次开后台再试
     private var thumbnailFailures: Set<DownloadRecords.StoredFile> = []
+    /// 没连上、那边忙的，隔多久自己再下；都试过了等重开后台、点「重试」
+    private var delays: [TimeInterval] = [60, 600, 3600, 21600]
+    private var later: [DownloadRecords.Job.Target: (at: Date, times: Int)] = [:]
+    private var alarm: Task<Void, Never>?
+
+    /// 检查用：隔多久再下
+    func tune(delays: [TimeInterval]) { self.delays = delays }
 
     /// 不存 cookie、不留缓存：图片地址本来就公开
     static var network: URLSessionConfiguration {
@@ -91,7 +98,7 @@ actor Downloads {
                                                                  videos: lane == .videos), !jobs.isEmpty {
                 let quality = (try? await library.imageQuality()) ?? Library.defaultQuality
                 for job in jobs where lanes[lane]?.active.insert(job.target).inserted == true {
-                    Task { self.finished(job.target, in: lane, stored: await self.download(job, quality: quality)) }
+                    Task { self.finished(job.target, in: lane, await self.download(job, quality: quality)) }
                 }
             }
         } while lanes[lane]?.again == true
@@ -99,10 +106,44 @@ actor Downloads {
         rest()
     }
 
-    private func finished(_ target: DownloadRecords.Job.Target, in lane: Lane, stored: Bool) {
+    private func finished(_ target: DownloadRecords.Job.Target, in lane: Lane, _ ended: Ended) {
         lanes[lane]?.active.remove(target)
-        if !stored { lanes[lane]?.stuck.insert(target) }
+        switch ended {
+        case .settled: later[target] = nil
+        case .later: putOff(target)
+        case .stuck: lanes[lane]?.stuck.insert(target)
+        }
         look(lane)
+    }
+
+    /// 没连上、那边忙：隔一会儿自己再下
+    private func putOff(_ target: DownloadRecords.Job.Target) {
+        let times = later[target]?.times ?? 0
+        guard times < delays.count else {
+            later[target] = nil
+            return
+        }
+        later[target] = (Date().addingTimeInterval(delays[times]), times + 1)
+        arm()
+    }
+
+    private func arm() {
+        alarm?.cancel()
+        guard let first = later.values.map(\.at).filter({ $0 != .distantFuture }).min() else { return }
+        alarm = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(first.timeIntervalSinceNow, 0.05)))
+            guard !Task.isCancelled else { return }
+            await self?.takeUp()
+        }
+    }
+
+    /// 到时候了的重新排队；差不多同时的（一起断的网）一回排上
+    private func takeUp() async {
+        let due = later.filter { $0.value.at.timeIntervalSinceNow < 1 }.map(\.key)
+        for target in due { later[target]?.at = .distantFuture }
+        do { try await library.downloadAgain(due) } catch { AgentLog.write("没下成的没重新排上：\(error)") }
+        kick()
+        arm()
     }
 
     /// 都停下来了：叫醒等着的
@@ -112,14 +153,18 @@ actor Downloads {
         waiters = []
     }
 
-    /// 下一件，存好或记下失败原因。两样都没做成（这件还在排队）返回 false
-    private nonisolated func download(_ job: DownloadRecords.Job, quality: Int) async -> Bool {
+    /// 下完一件：有了结果、过一会儿再下、连结果都没记上（这件还在排队）
+    private enum Ended { case settled, later, stuck }
+
+    /// 下一件，存好或记下失败原因
+    private nonisolated func download(_ job: DownloadRecords.Job, quality: Int) async -> Ended {
         do {
             try await fetcher.fetchAndStore(job, quality: quality)
-            return true
+            return .settled
         } catch {
             // 原网站说没有了：收藏里的文件记成拿不到、不再试，内容.md 改写原地址（媒体下载第 01 张）；别的记成没下成
-            return await fetcher.record(job, error)
+            guard await fetcher.record(job, error) else { return .stuck }
+            return (error as? MediaFetcher.Failure)?.kind == .retryLater ? .later : .settled
         }
     }
 

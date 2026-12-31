@@ -10,7 +10,9 @@ import Shared
 //   等 30 秒、1 分、2 分、5 分，往后每 10 分钟。等的时候那一行照旧「正在查找」，写着等到几点（Library.findWaiting），窗口写「稍后自动继续」；
 //   用户点「停止」照常停，点「继续」「查找」马上醒过来再问。
 // - 用户点了停下、分类删了：问完手上这一批就不再往后问（手上这批的答案照记，不碍事）。
-// - 没问通（密钥不对、余额不足、没选模型）：那一行写包装过的一句（接口的原话只进日志），用户点「重试」接着问这一批。
+// - 密钥不对、余额不足、所选的模型不在了：也等着，那一行写为什么、几点自己再试（待定第 300 张，隔多久照 ComebackPace）；改了模型设置马上再试。
+//   一条连着两回都这样，问一道不相干的：答得了就是这一条自己的事，跳过它。内容不让过的直接跳过。
+// - 没选模型、一条一问还是答非所要：停下，那一行写包装过的一句（接口的原话只进日志），用户点「重试」接着问这一批。
 // - 后台重开：接着问（AgentService 开起来时叫醒一次）。
 actor CategoryFinder {
     private let library: Library
@@ -25,6 +27,9 @@ actor CategoryFinder {
     private var single = false
     /// 连着等了几回
     private var waits = 0
+    /// 密钥、余额不行，连着等了几回；上一回停在哪一条
+    private var refusals = 0
+    private var stuck: Int64?
     private var pause: @Sendable (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
     /// 正等着：点了「继续」「查找」（wake）就不等了
     private var napping: Task<Void, Never>?
@@ -73,7 +78,7 @@ actor CategoryFinder {
         repeat {
             again = false
             single = false
-            waits = 0
+            (waits, refusals, stuck) = (0, 0, nil)
             while !Task.isCancelled, await askNext() {}
         } while again && !Task.isCancelled
         job = nil
@@ -87,12 +92,15 @@ actor CategoryFinder {
             guard try await library.findsLeft() else { return false }
             let decider: (any DecisionAsker)?
             do { decider = try await models.decider() } catch {
-                try await library.failFinding((error as? Rejection)?.message ?? "读不出所选模型的密钥")
-                return false
+                AgentLog.write("找一遍：读不出所选模型的密钥：\(error)")
+                return await wait(600, .refused, "无法读取所选模型的密钥")
             }
             guard let decider else {
-                try await library.failFinding("请先在设置的「AI 功能」中给「自动归类」选择模型")
-                return false
+                guard try await library.usesQuickDecide() else {
+                    try await library.failFinding("请先在设置的「AI 功能」中给「自动归类」选择模型")
+                    return false
+                }
+                return await refused("所选的模型不可用，请在设置的「AI 功能」中重新选择")
             }
             guard let batch = try await library.nextFindBatch(questions: decider.mostQuestions, items: single ? 1 : items) else { return false }
             guard !batch.questions.isEmpty else {
@@ -101,7 +109,7 @@ actor CategoryFinder {
             }
             let answer = await decider.decide(batch.questions, about: batch.material)
             guard !Task.isCancelled else { return false }
-            return try await settle(batch, answer, by: decider.label)
+            return try await settle(batch, answer, by: decider)
         } catch {
             AgentLog.write("新建分类以后找一遍出错，停下了：\(error)")
             return false
@@ -109,16 +117,16 @@ actor CategoryFinder {
     }
 
     /// 回来了：记下、等一会儿再问、退回一条一问，或者停下；还接着问回 true
-    private func settle(_ batch: FindBatch, _ answer: Result<[Double?], AIClient.Failure>, by label: String) async throws -> Bool {
+    private func settle(_ batch: FindBatch, _ answer: Result<[Double?], AIClient.Failure>, by decider: any DecisionAsker) async throws -> Bool {
         let failure: AIClient.Failure
         switch answer {
         case .success(let answers):
             if let split = batch.answers(answers) {
-                waits = 0
-                try await library.settleFinds(batch, by: label, answers: split)
+                (waits, refusals, stuck) = (0, 0, nil)
+                try await library.settleFinds(batch, by: decider.label, answers: split)
                 return true
             }
-            failure = .init(message: "\(label) 没有按要求回答，未作判断")
+            failure = .init(message: "\(decider.label) 没有按要求回答，未作判断", reach: .unsure)
         case .failure(let failed):
             failure = failed
         }
@@ -126,18 +134,51 @@ actor CategoryFinder {
             let seconds = Self.wait(failure, after: waits)
             waits += 1
             AgentLog.write("找一遍：接口暂时不通，等 \(Int(seconds)) 秒接着问：\(failure.message)")
-            await library.waitFinding(seconds, why: why, batch)
-            await nap(seconds)
-            await library.waitFinding(nil, why: why, batch)
-            return !Task.isCancelled
+            return await wait(seconds, why)
         }
         if !single, batch.works.filter(\.asks).count > 1 {
             single = true
             return true
         }
-        AgentLog.write("找一遍没问通，停下了：\(failure.message)")
-        try await library.failFinds(batch, failure.plain)
-        return false
+        AgentLog.write("找一遍没问通：\(failure.message)")
+        switch failure.reach {
+        case .thisOne:
+            return try await skip(batch, by: decider.label)
+        case .everything:
+            let item = batch.works.first(where: \.asks)?.item
+            if stuck == item, await decider.decide(["一加一等于二吗？"], about: "一加一等于二。").failure == nil {
+                return try await skip(batch, by: decider.label)
+            }
+            stuck = item
+            // 等完了从一批一批问起，不因为停过一回就一直一条一问
+            single = false
+            return await refused(failure.plain)
+        case .unsure, .shorter:
+            try await library.failFinds(batch, failure.plain)
+            return false
+        }
+    }
+
+    /// 这几条不看了，往后找
+    private func skip(_ batch: FindBatch, by label: String) async throws -> Bool {
+        stuck = nil
+        try await library.settleFinds(batch, by: label, answers: batch.works.map { _ in [] })
+        return !Task.isCancelled
+    }
+
+    /// 要用户去改的：写清为什么，隔一会儿自己再试
+    private func refused(_ problem: String) async -> Bool {
+        let steps = ComebackPace().refused
+        refusals += 1
+        return await wait(steps[min(refusals, steps.count) - 1], .refused, problem)
+    }
+
+    /// 在找的那几行写上等到几点、为什么，等完了接着问
+    private func wait(_ seconds: Double, _ why: FindAPI.Waiting.Why, _ problem: String? = nil) async -> Bool {
+        await library.waitFinding(seconds, why, problem)
+        await nap(seconds)
+        await library.waitFinding(nil, why)
+        return !Task.isCancelled
     }
 
     /// 等 seconds 秒；点了「继续」「查找」、后台要关了都马上醒

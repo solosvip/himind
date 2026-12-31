@@ -15,6 +15,8 @@ export interface StuckFilings {
   items: Item[];
   /** 一条都没有时是空的 */
   problem: string;
+  /** 整队停着（额度用完、余额不足、密钥不对……）：为什么、几点自己再试（正在试的是 null）、还剩几条；没停是 null */
+  stopped: { why: string; until: Date | null; left: number } | null;
 }
 
 export interface FilingApi {
@@ -33,7 +35,15 @@ export function parseStuck(body: unknown): StuckFilings | null {
   if (!isFields(body)) return null;
   const items = parseItems({ items: body.items });
   const problem = body.problem === undefined ? '' : body.problem;
-  return items && typeof problem === 'string' ? { items, problem } : null;
+  const stopped = parseStopped(body);
+  return items && typeof problem === 'string' && stopped !== undefined ? { items, problem, stopped } : null;
+}
+
+function parseStopped({ stopped, until, waiting }: Record<string, unknown>): StuckFilings['stopped'] | undefined {
+  if (stopped === undefined || stopped === null) return null;
+  const at = typeof until === 'string' ? new Date(until) : null;
+  if (typeof stopped !== 'string' || !isInteger(waiting) || (at && Number.isNaN(at.getTime()))) return undefined;
+  return { why: stopped, until: at, left: waiting as number };
 }
 
 export function parseFilingsRetried(body: unknown): number[] | null {

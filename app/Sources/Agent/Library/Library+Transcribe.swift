@@ -101,9 +101,20 @@ extension Library {
         return true
     }
 
-    /// speech 是 false 时只拿整理的（用什么转还没设好）
-    func takeTranscription(speech: Bool = true) throws -> TranscribeRecords.Job? {
-        try database.transcriptions.take(speech: speech)
+    /// 下一个要做的：speech 是 false 时不拿转文字的（用什么转还没设好），正歇着的不拿
+    func takeTranscription(speech: Bool = true, _ waits: TranscribeWaits = .init()) throws -> TranscribeRecords.Job? {
+        try database.transcriptions.take(without: waits.steps(now()).union(speech ? [] : [.speech]), besides: waits.jobs(now()), last: waits.doubted)
+    }
+
+    /// 一时不通：放回去排着
+    func putBackTranscription(_ job: TranscribeRecords.Job, _ reason: String) throws {
+        try database.transcriptions.putBack(job, reason)
+        changes.record([job.item])
+    }
+
+    /// 记成没成的，到点了自己再来
+    func retryTranscription(_ job: TranscribeRecords.Job) throws {
+        if try database.transcriptions.again(job) { changes.record([job.item]) }
     }
 
     func resumeTranscriptions() throws {

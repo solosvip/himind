@@ -120,12 +120,12 @@ extension Library {
     }
 
     /// 接口暂时不通，等 seconds 秒再问（nil 是等完了、接着问）：在找的那几行写上等到几点，窗口照它写「稍后自动继续」
-    func waitFinding(_ seconds: Double?, why: FindAPI.Waiting.Why, _ batch: FindBatch) {
-        findWaiting = seconds.map { .init(until: now().addingTimeInterval($0), why: why) }
-        changes.record(batch.works.prefix(1).map(\.item), content: false)
+    func waitFinding(_ seconds: Double?, _ why: FindAPI.Waiting.Why, _ problem: String? = nil) {
+        findWaiting = seconds.map { .init(until: now().addingTimeInterval($0), why: why, problem: problem) }
+        if let next = (try? finding.next()) ?? nil { changes.record([next.item], content: false) }
     }
 
-    /// 还没问就不通（没选模型、读不出密钥）：在找的都停下
+    /// 没选模型：在找的都停下
     func failFinding(_ problem: String) throws {
         guard let next = try finding.next() else { return }
         try finding.stop(try finding.rows().filter { $0.state == .finding }.map(\.category), problem: problem)

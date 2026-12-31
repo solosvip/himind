@@ -1,5 +1,6 @@
 // 「视频文字」那一行每颗胶囊照什么画（视频转文字待定第 29 张），状态都写在胶囊里，说法照 DESIGN.md「十五、界面文字」：
 // 还没转「转写」；排着灰点「正在排队」；在转呼吸的点「正在转写 34%」；在整理「正在校对」；转好了「文字稿」加向下的小箭头；没转成红点「转写失败 · 重试」。
+// 接口断了、没连上原网站，放回去排着的（后台给排着的也写了 error，待定第 300 张）写「稍后自动转写 / 校对 / 翻译」。
 // 为什么排着（等别的本地模型做完、在更新库、给搜索让路）、为什么没转成写在 why 里，鼠标停在胶囊上看。
 // 一条里不止一个视频时前面写「视频 2 · 」（后台数的第几个，和 内容.md 一样）；转好的就写「视频 2」。
 // 在转时转完了几段才写几成：一段还没转完（短视频只有一段）不写「0%」，免得看着像卡住了。
@@ -37,13 +38,17 @@ export function capLook(transcript: Transcript | null, name: string | null): Cap
   if (state === 'failed') return { dot: 'failed', label: named('转写失败 · 重试'), why: transcript.error, act: 'retry', phase: 'failed' };
   if (state === 'done') {
     const tidying = transcript.tidying;
-    if (tidying && tidying.state !== 'failed') return { dot: TIDY[tidying.state].dot, label: named('正在校对'), why: null, act: 'open', phase: 'tidying' };
+    if (tidying && tidying.state !== 'failed') {
+      const later = tidying.state === 'queued' && tidying.error;
+      return { dot: TIDY[tidying.state].dot, label: named(later ? '稍后自动校对' : '正在校对'), why: later || null, act: 'open', phase: 'tidying' };
+    }
     // 开着「外文的转完翻成中文」、排着翻、在翻（待定第 29 张）：和整理一样写在胶囊里，点开照样看原文
     const translating = transcript.translating;
     if (translating && translating.state !== 'failed') {
       const percent = translatedPercent(transcript.draftProgress);
-      const label = named(percent === null ? '正在翻译' : `正在翻译 ${percent}%`);
-      return { dot: TIDY[translating.state].dot, label, why: null, act: 'open', phase: 'translating' };
+      const later = translating.state === 'queued' && translating.error;
+      const label = named(later ? '稍后自动翻译' : percent === null ? '正在翻译' : `正在翻译 ${percent}%`);
+      return { dot: TIDY[translating.state].dot, label, why: later || null, act: 'open', phase: 'translating' };
     }
     return { dot: null, label: name ?? '文字稿', why: null, act: 'open', phase: 'done' };
   }
@@ -55,6 +60,7 @@ export function capLook(transcript: Transcript | null, name: string | null): Cap
     return { dot: 'running', label: named(`正在${blocker}${got}`), why: '只需下载一次，下载完成后自动开始转写', act: null, phase: 'running' };
   }
   if (blocker) return waiting(blocker === SEARCH_WORK ? '已暂停，搜索完成后自动继续' : memoryWaitText(blocker));
+  if (state === 'queued' && transcript.error) return { ...waiting(transcript.error), label: named('稍后自动转写') };
   if (state === 'queued') return waiting('正在等待其他视频完成');
   const done = transcript.progress > 0 ? ` ${Math.round(transcript.progress * 100)}%` : '';
   return { dot: 'running', label: named(`正在转写${done}`), why: null, act: null, phase: 'running' };
@@ -68,7 +74,8 @@ const TIDY: Record<TranscriptTidying['state'], { dot: DotState; label: string }>
 };
 
 export function tidyLook(tidying: TranscriptTidying): { dot: DotState; label: string; why: string | null } {
-  return { ...TIDY[tidying.state], why: tidying.state === 'failed' ? tidying.error : null };
+  const later = tidying.state === 'queued' && tidying.error;
+  return { ...TIDY[tidying.state], ...(later ? { label: '稍后自动校对' } : {}), why: tidying.state === 'running' ? null : tidying.error };
 }
 
 /**

@@ -224,7 +224,7 @@ import Testing
 
         ai.reply = { $0.hasPrefix("话") ? String($0.prefix(50)) + "。" : $0 }
         let cut = await tidy()
-        #expect(cut == .failure(.init(message: TranscriptTidier.tooShort)), "防：只第二回漏了，前面整理好的照样存了半份")
+        #expect(cut == .failure(.init(message: TranscriptTidier.tooShort, reach: .unsure)), "防：只第二回漏了，前面整理好的照样存了半份")
         ai.reply = { $0.hasPrefix("话") ? String($0.prefix(90)) + "。" : String($0.dropLast(300)) }
         #expect(try await tidy().get() == String(repeating: "字", count: TranscriptTidier.batchChars - 300) + "\n\n" + String(repeating: "话", count: 90) + "。",
                 "防：去掉口头禅少一成也当漏了内容")

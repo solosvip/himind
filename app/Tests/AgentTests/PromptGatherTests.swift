@@ -337,7 +337,7 @@ import Testing
         #expect(try await agent.get("\(PromptAPI.gathering)?id=\(items[3])").status == 404)
         model.now { _, _ in .fails(.init(message: "这一条不肯答", reach: .thisOne)) }
         try await Self.use(agent, "fake")
-        #expect(try await Self.gather(agent, items[0]).problem == "这一条不肯答，稍后自动重试")
+        #expect(try await Self.gather(agent, items[0]).problem == "这一条不肯答", "防：接口不让过的内容自己一遍遍再送")
         #expect(try await agent.agent.library.promptsStopped() == nil)
     }
 

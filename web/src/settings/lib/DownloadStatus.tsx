@@ -47,7 +47,7 @@ export function DownloadStatus({ shell, online, backfill, choice }: {
   const troubled = !!downloads && (downloads.failed > 0 || busy);
   if (!line && !troubled) return null;
   return (
-    <Group title="下载状态" note="网络中断或原内容已删除时，图片可能下载失败；重新打开 himind 时会自动重试。" data-group="下载状态">
+    <Group title="下载状态" note="网络中断或原内容已删除时，图片可能下载失败；网络中断的稍后会自动重试。" data-group="下载状态">
       {choice && <BackfillRow shell={shell} online={online} backfill={backfill} choice={choice} />}
       {troubled && (
         <div className="set-row" data-two="" data-row="重试">

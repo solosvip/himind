@@ -80,12 +80,12 @@ struct TranscriptTidier: Sendable {
             switch reply {
             case .failure(let failure): return .failure(failure)
             case .success(let said):
-                guard let text = Self.read(said) else { return .failure(.init(message: Self.empty)) }
-                guard Self.keepsEnough(batch, text) else { return .failure(.init(message: Self.tooShort)) }
+                guard let text = Self.read(said) else { return .failure(.init(message: Self.empty, reach: .unsure)) }
+                guard Self.keepsEnough(batch, text) else { return .failure(.init(message: Self.tooShort, reach: .unsure)) }
                 parts.append(text)
             }
         }
-        guard !parts.isEmpty else { return .failure(.init(message: Self.empty)) }
+        guard !parts.isEmpty else { return .failure(.init(message: Self.empty, reach: .unsure)) }
         return .success(parts.joined(separator: "\n\n"))
     }
 
