@@ -22,7 +22,7 @@ extension Knowledge {
         }
 
         var on: Bool
-        /// 设置里列不列这一组：真的模型考过以前先不列（Library.studyOffered），已经开着的照列
+        /// 设置里列不列这一组（Library.studyOffered）；已经开着的照列
         var offered: Bool
         /// 今天读了几条
         var today: Int

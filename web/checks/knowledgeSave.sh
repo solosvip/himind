@@ -205,6 +205,14 @@ no_page_errors "存到知识库：进度和结果"
 
 # 开着「每存一条，自己读一遍」
 open_save '&kbstudy=1'
+ab eval "$K.fake().cannot = '未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择'; $S.hit('KeyL', 'l')" >/dev/null
+expect "没选拆解的模型，只读、一个方向都不拆：照样能开始（防：读用的不是那个模型，却点不了「开始」）" \
+  "$K.checked() === '读进知识树' && !$K.start().disabled && $S.\$('.sheet .save-why').textContent === ''"
+ab eval "$S.\$\$('.sheet .save-row')[1].click()" >/dev/null
+expect "再勾一个要拆的：开始不了，写去哪选" \
+  "$K.checked() === '读进知识树,提示词' && $K.start().disabled && $S.\$('.sheet .save-why').textContent.startsWith('未选择模型')"
+ab eval "$K.esc(); $K.fake().cannot = null" >/dev/null
+expect "（小窗收了）" "!$K.sheet()"
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
 expect "开着自动读：小窗里不列「长到知识树」，没读过的多一行「读进知识树」，先勾着（防：自己会读的还要用户挑，花两回钱）" \
   "$K.title() === '存到知识库' && $K.checks().length === 5 && !$K.checks().some((one) => one.includes('长到知识树')) && $K.checked() === '读进知识树,提示词'"

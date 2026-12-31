@@ -91,4 +91,15 @@ expect "点「前往待归类」" "$S.title() === '待归类'"
 open_first '&kbsaved=0' "$chosen"
 expect "一条都没收过：照样有树苗，叫人先去保存（防：没有收藏时这一页出错）" "$grown && $says === '保存收藏后，在它下方点「存到知识库」' && !document.querySelector('.kt-date')"
 no_page_errors "知识树还空着：待归类和一条都没收过"
+
+# 开着「自动读取」：存一条自己读一条
+open_first '&kbstudy=1' "$chosen"
+expect "开着自动读取：不叫人一条条点「存到知识库」，只说发给读的那一个（防：开着自动读，页面还教老一套）" "$grown && $says === '新存的会自动读取，以前的在设置中选择' &&
+  $steps === '✓选择模型Claude Code｜✓›读取收藏已读取 38 条｜确认主干AI 提出，由你确认' && document.querySelectorAll('.kt-sends p').length === 1 && !$crowded.length"
+ab screenshot "$shots/知识库-还没有主题-自动读取.png" >/dev/null 2>&1
+ab eval "$pace.hold('study'); window.__fakeShell.study.put({ waiting: 9 })" >/dev/null
+expect "读着：写还有几条，跟着变（防：以为没在动）" "$says === '正在读取 9 条收藏' && !!document.querySelector('.kt-next .status-dot')"
+ab eval "$press_next" >/dev/null
+expect "点「前往设置」：到「知识库」，有「自动读取」那一组" "$S.title() === '知识库' && !!document.querySelector('.settings [data-group=自动读取]')"
+no_page_errors "知识树还空着：开着自动读取"
 fi

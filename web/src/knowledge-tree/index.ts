@@ -1,5 +1,6 @@
 // 知识树那一页。对外只有这一个入口。
 export { useAskPlace } from './lib/askPlace';
+export { readingWords, type Reading } from './lib/firstReading';
 export { firstWords, type FirstFacts, type FirstGo } from './lib/firstSteps';
 export { FirstTree } from './lib/FirstTree';
 export { KnowledgeTreeView } from './lib/KnowledgeTreeView';

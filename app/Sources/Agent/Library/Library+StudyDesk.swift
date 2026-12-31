@@ -4,8 +4,8 @@ import Shared
 // 自己读收藏要花额度：看得见读了几条、花了多少，关得掉；一次进来太多的先停住问一声；以前收的用户点了才补（知识库第 39 张）。
 // 用户点了要读的（补以前的、存到知识库的小窗里勾了的）记在 kb_study_asked，读完一条去掉一条，停下就把剩下的去掉。
 extension Library {
-    /// 窗口里先不亮出来：真的模型考过（第 17 张）再打开
-    static let studyOffered = false
+    /// 窗口里列不列「自动读取」这一组
+    static let studyOffered = true
     /// 一次进来超过这么多条，先停住等用户点头
     static let studyMost = 30
     /// 刚存进来的歇这么久再读：一大批正一条条进来时，头几条别先读掉了
