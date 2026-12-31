@@ -10,9 +10,10 @@ export type { AssistantApi, AssistantClosed, AssistantDoing, AssistantLine, Assi
 export type { AssistantRef } from './lib/assistantRead';
 export type { CheckApi, CheckSheet } from './lib/checkProtocol';
 export type {
-  EditBatch, EditDone, EditKnown, EditLooked, EditPlace, EditPrompt, EditQuote, EditRow, EditsApi, EditSpot, EditState, EditSummary,
+  EditBatch, EditDone, EditKnown, EditList, EditLooked, EditPlace, EditPrompt, EditQuote, EditRow, EditsApi, EditSpot, EditState, EditSummary,
 } from './lib/editProtocol';
-export type { Report, ReportBlock, ReportFigure, ReportPoint, ReportsApi, ReportSource, ReportState, ReportSummary } from './lib/reportProtocol';
+export type { Report, ReportBlock, ReportFigure, ReportPoint, ReportsApi, ReportShelf, ReportSource, ReportState, ReportSummary } from './lib/reportProtocol';
+export { MAX_REPORT_TITLE } from './lib/reportProtocol';
 export type { FindAsk, FoundClaim, FoundEntry, FoundTopic, KnowledgeFound } from './lib/knowledge/find';
 export type { ExtractApi } from './lib/knowledge/extractApi';
 export { STUDY_SIGN } from './lib/knowledge/study';

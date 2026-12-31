@@ -7,7 +7,10 @@ struct EditRoutes: Sendable {
 
     func handle(_ request: Request) async throws -> Response {
         switch (request.method, request.path) {
-        case ("GET", EditAPI.list): return .encoded(try await library.editBatches())
+        case ("GET", EditAPI.list):
+            let most = request.query["limit"].map(Int.init) ?? EditAPI.recent
+            guard let most, (1...EditAPI.mostListed).contains(most) else { throw Rejection.badRequest("limit 要写 1 到 \(EditAPI.mostListed) 的整数") }
+            return .encoded(try await library.editBatches(most))
         case ("GET", EditAPI.one):
             guard let id = request.query["id"].flatMap(Int64.init) else { throw Rejection.badRequest("id 要写哪一批的编号") }
             return .encoded(try await library.editBatch(id))

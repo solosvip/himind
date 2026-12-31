@@ -3,7 +3,7 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Report, ReportSource } from '../../bridge';
 import { Failed } from '../../library';
-import { Count, StatusDot, useStable } from '../../parts';
+import { Count, StatusDot, useKeptScroll, useStable } from '../../parts';
 import { dateText } from '../../shared';
 import { BlockView } from './BlockView';
 import { PickAsk } from './PickAsk';
@@ -50,6 +50,7 @@ function Written({ report, beside, opened, onOpen, onAsk }: { report: Report } &
   const spot = useSyncExternalStore(held.subscribe, held.get), body = useRef<HTMLDivElement>(null), lit = useRef<HTMLElement>(null);
   // 改过一段，后面的都挪了一位：不再是那一条的就不亮
   const on = spot?.report === report.id && spot.item === opened && spots[spot.at]?.source.item?.id === opened ? spot.at : null;
+  useKeptScroll(body, `report/${report.id}`);
   useSwap(report, body, lit);
   const peek = usePeek(spots);
   const open = useStable((at: number) => {

@@ -18,6 +18,14 @@ struct ReportRoutes: Sendable {
         case ("POST", ReportAPI.undo):
             try await assistant.undoReport(try Self.change(request))
             return .encoded(try await assistant.reports())
+        case ("POST", ReportAPI.rename):
+            let asked: ReportAPI.Rename = try Self.read(request, ["id", "title"], "id 要写那份报告的编号，title 要写新的题目")
+            try await assistant.library.renameReport(asked.id, to: asked.title)
+            return .encoded(try await assistant.reports())
+        case ("POST", ReportAPI.purge):
+            let asked: ReportAPI.Purge = try Self.read(request, ["ids"], "ids 要写废纸篓里哪几份的编号")
+            try await assistant.library.purgeReports(asked.ids)
+            return .encoded(try await assistant.reports())
         case ("POST", ReportAPI.remove):
             try await assistant.removeReport(try Self.change(request))
             return .encoded(try await assistant.reports())
@@ -29,8 +37,13 @@ struct ReportRoutes: Sendable {
     }
 
     private static func change(_ request: Request) throws -> Int64 {
-        _ = try RequestBody.fields(request.body, known: ["id"])
-        guard let asked = try? WindowAPI.decoder.decode(ReportAPI.Change.self, from: request.body) else { throw Rejection.badRequest("id 要写那份报告的编号") }
+        let asked: ReportAPI.Change = try read(request, ["id"], "id 要写那份报告的编号")
         return asked.id
+    }
+
+    private static func read<Asked: Decodable>(_ request: Request, _ known: Set<String>, _ help: String) throws -> Asked {
+        _ = try RequestBody.fields(request.body, known: known)
+        guard let asked = try? WindowAPI.decoder.decode(Asked.self, from: request.body) else { throw Rejection.badRequest(help) }
+        return asked
     }
 }

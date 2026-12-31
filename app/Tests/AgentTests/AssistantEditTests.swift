@@ -104,6 +104,25 @@ import Testing
         #expect(try Self.state(desk) == before)
     }
 
+    @Test("改过的几批：新的在前，写着他说的那一句；要几批给几批，另说一共几批；那句话没有了的不写，一批都没改过的是空的")
+    func lists() async throws {
+        let model = Desk.Listener("甲"), desk = try await Self.desk(model)
+        defer { desk.agent.stop() }
+        func list(_ query: String = "") async throws -> EditAPI.List { try Desk.read(try await desk.agent.get(EditAPI.list + query), EditAPI.List.self) }
+        #expect(try await list() == .init(batches: [], total: 0))
+        for (said, stars) in [("第一条标星", "1"), ("第二条标星", "2"), ("第三条标星", "3")] {
+            model.plays(#"{"do":[{"change":["x/970\#(stars)"],"star":true}]}"#, "标好了。")
+            try await desk.say(said)
+            desk.clock.advance(hours: 1)
+        }
+        let all = try await list()
+        #expect(all.batches.map(\.said) == ["第三条标星", "第二条标星", "第一条标星"] && all.total == 3 && all.batches.map(\.done) == [1, 1, 1], "\(all)")
+        #expect(try await list("?limit=2") == .init(batches: Array(all.batches.prefix(2)), total: 3))
+        for bad in ["0", "x", "2001"] { #expect(try await desk.agent.get(EditAPI.list + "?limit=\(bad)").status == 400) }
+        try desk.agent.sql("UPDATE assistant_batches SET line_id = NULL WHERE id = 1")
+        #expect(try await list().batches.map(\.said) == ["第三条标星", "第二条标星", nil])
+    }
+
     @Test("用户后来自己又动过的那一处不撤，别的照撤；一处都撤不了的直说；重开以后昨天的还撤得了")
     func keepsUsersOwn() async throws {
         let model = Desk.Listener("甲"), desk = try await Self.desk(model)

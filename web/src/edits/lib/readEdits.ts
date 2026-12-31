@@ -97,6 +97,10 @@ export const onIn = ({ rows }: Shelf) => doneIn(rows);
 /** 改了几处、撤了几处：整批撤、整批再改照它出 */
 export const turnsOf = ({ rows }: Pick<EditBatch, 'rows'>) => ({ done: doneIn(rows), undone: rows.filter((one) => one.state === 'undone').length });
 
+/** 「改了 20 处，撤销了 1 处」；一处都没有是空的 */
+export const turnedText = ({ done, undone }: { done: number; undone: number }) =>
+  [done > 0 && `改了 ${done} 处`, undone > 0 && `撤销了 ${undone} 处`].filter(Boolean).join('，');
+
 export interface Bar {
   key: string;
   place: EditPlace;

@@ -105,13 +105,24 @@ struct EditRecords {
     func batch(_ id: Int64) throws -> Batch? { try batches("id = ?", [.integer(id)]).first }
     /// 聊天里这一句叫它改的，先改的在前
     func batches(by line: Int64) throws -> [Batch] { try batches("line_id = ? ORDER BY id", [.integer(line)]) }
-    /// 最近几批。每日检查的只列以前那几张里他点过「改」的：眼下这一张有自己的一页
-    func recent(_ most: Int) throws -> [Batch] {
-        try batches("""
-            kind != 'check' OR (id != (SELECT MAX(id) FROM assistant_batches WHERE kind = 'check')
-                                AND EXISTS (SELECT 1 FROM assistant_changes WHERE batch_id = assistant_batches.id AND state = 'done'))
-            ORDER BY id DESC LIMIT ?
-            """, [.integer(Int64(most))])
+    /// 最近几批，和一共几批。一处都没有的不算，正在做的（busy）算；每日检查的只列以前那几张里他点过「改」的：眼下这一张有自己的一页
+    func recent(_ most: Int, busy: [Int64]) throws -> (batches: [Batch], total: Int) {
+        let which = """
+            CASE kind WHEN 'check' THEN id != (SELECT MAX(id) FROM assistant_batches WHERE kind = 'check')
+                AND EXISTS (SELECT 1 FROM assistant_changes WHERE batch_id = assistant_batches.id AND state = 'done')
+              ELSE id IN (\(KnowledgeStore.marks(busy.count))) OR EXISTS (SELECT 1 FROM assistant_changes WHERE batch_id = assistant_batches.id) END
+            """, busy = busy.map { SQLite.Value.integer($0) }
+        return (try batches("\(which) ORDER BY id DESC LIMIT ?", busy + [.integer(Int64(most))]),
+                Int(try database.rows("SELECT COUNT(*) FROM assistant_batches WHERE \(which)", busy)[0][0].integer ?? 0))
+    }
+
+    /// 这几批各是他说的哪一句叫它改的；那段聊天没有了的不在里面
+    func said(_ batches: [Batch]) throws -> [Int64: String] {
+        let lines = batches.compactMap(\.line)
+        guard !lines.isEmpty else { return [:] }
+        let said = try database.rows("SELECT id, said FROM assistant_lines WHERE id IN (\(KnowledgeStore.marks(lines.count)))", lines.map { .integer($0) })
+            .reduce(into: [Int64: String]()) { if let id = $1[0].integer { $0[id] = $1[1].text } }
+        return batches.reduce(into: [:]) { $0[$1.id] = $1.line.flatMap { said[$0] } }
     }
 
     private func batches(_ which: String, _ values: [SQLite.Value]) throws -> [Batch] {

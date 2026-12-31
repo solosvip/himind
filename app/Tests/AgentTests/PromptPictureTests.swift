@@ -220,6 +220,8 @@ import Testing
         eyes.on = true
         let agent = try await TestAgent.start(library: scene.agent.library, downloadMedia: false, promptEyes: Shut())
         defer { agent.stop() }
+        // 后台自己也有一个在配：先停下，不然两个一起写同一张图，下面读到写了一半的
+        await agent.agent.promptMatcher.stop()
         try agent.sql("UPDATE prompts SET said = NULL")
         try agent.sql("UPDATE prompt_jobs SET matched = NULL")
         let matcher = PromptMatcher(library: agent.agent.library, eyes: eyes)

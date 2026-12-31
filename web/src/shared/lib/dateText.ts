@@ -14,6 +14,9 @@ const dayStart = (at: Date) => new Date(at.getFullYear(), at.getMonth(), at.getD
 /** at 那天比 now 那天晚几天（昨天是 -1） */
 export const daysFrom = (at: Date, now: Date): number => Math.round((dayStart(at) - dayStart(now)) / DAY);
 
+/** 哪一天：「今天」「昨天」「11月15日」，不是今年的带年份 */
+export const dayText = (at: Date, now: Date): string => ({ 0: '今天', [-1]: '昨天' })[daysFrom(at, now)] ?? dateText(at, now);
+
 /** 几点几分：「9:05」 */
 export const hourText = (at: Date): string => `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
 

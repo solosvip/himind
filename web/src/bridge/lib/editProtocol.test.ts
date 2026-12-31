@@ -6,10 +6,15 @@ import { EDIT_PATHS, parseBatch, parseDone, parseEdits } from './editProtocol';
 import { createShell } from './shell';
 
 describe('助手改过的', () => {
-  test('改过的几批：改了几处、撤了几处、拿不准的几处', () => {
-    expect(parseEdits(samples.assistantEdits)).toEqual([
-      { id: 9, kind: 'change', title: '标星', state: 'done', beganAt: new Date('2026-11-10T01:09:00Z'), done: 2, undone: 0, unsure: 0 },
-      { id: 8, kind: 'sort', title: '整理尚未归类的', state: 'stopped', beganAt: new Date('2026-11-10T01:08:00Z'), done: 20, undone: 1, unsure: 4 },
+  test('改过的几批：当时说的那句、改了几处、撤了几处、拿不准的几处；一共几批', () => {
+    const { batches, total } = parseEdits(samples.assistantEdits)!;
+    expect(total).toBe(60);
+    expect(batches).toEqual([
+      { id: 9, kind: 'change', title: '标星', said: '讲折纸的都标星', state: 'done', beganAt: new Date('2026-11-10T01:09:00Z'), done: 2, undone: 0, unsure: 0 },
+      {
+        id: 8, kind: 'sort', title: '整理尚未归类的', said: null, state: 'stopped', beganAt: new Date('2026-11-10T01:08:00Z'),
+        done: 20, undone: 1, unsure: 4,
+      },
     ]);
   });
 
@@ -45,7 +50,7 @@ describe('助手改过的', () => {
 
   test('改了知识库、提示词的：哪一页哪一句、原来和现在、凭哪句原话；没有了的只剩名字和那句话', () => {
     expect(parseLine(samples.assistantKnown)!.edit!.at).toEqual({ topic: 'n0000000011', claim: 's0000000012' });
-    expect(parseEdits(samples.assistantEdits)![0]!.at).toBeUndefined();
+    expect(parseEdits(samples.assistantEdits)!.batches[0]!.at).toBeUndefined();
     const [worded, part, marked, moved, trashed] = parseBatch(samples.assistantEditKnown)!.rows;
     expect(worded).toMatchObject({ kind: 'worded', was: '第一遍水等两分钟', text: '第二遍水等两分钟', mine: true, prompt: null, place: null });
     expect(worded!.known).toEqual({ topic: 'n0000000011', name: '折纸船', claim: 's0000000012', said: null, section: null, passage: null });
@@ -65,21 +70,22 @@ describe('助手改过的', () => {
     expect(parseBatch({ ...batch, rows: [row, { ...row, kind: 'song' }] })).toBeNull();
     expect(parseBatch({ ...batch, rows: [{ ...row, to: [{ id: 3 }] }] })).toBeNull();
     expect(parseBatch({ ...batch, rows: [{ ...row, known: { topic: 'n1' } }] })).toBeNull();
-    expect(parseEdits({ batches: [{ id: 1, title: '缺日子', kind: 'sort', state: 'done' }] })).toBeNull();
+    expect(parseEdits({ batches: [{ id: 1, title: '缺日子', kind: 'sort', state: 'done' }], total: 1 })).toBeNull();
   });
 
-  test('网页发的和样例一样：要名单、要一批、撤整批、撤一处、再改一次、点放哪、又不放了', () => {
+  test('网页发的和样例一样：要名单、要全部的、要一批、撤整批、撤一处、再改一次、点放哪、又不放了', () => {
     const sent: object[] = [];
     const { edits } = createShell({ post: (message) => sent.push(message), listen: () => {} });
     void edits.list();
+    void edits.list(true);
     void edits.one(8);
     void edits.undo(8);
     void edits.undo(8, [81]);
     void edits.redo(8, [81]);
     void edits.pick(84, 3);
     void edits.pick(84, null);
-    const web = samples.webToShell, mine = sent.slice(-7);
-    (['requestEdits', 'requestEdit', 'undoEdits', 'undoEdit', 'redoEdit', 'pickEdit', 'unpickEdit'] as const)
+    const web = samples.webToShell, mine = sent.slice(-8);
+    (['requestEdits', 'requestAllEdits', 'requestEdit', 'undoEdits', 'undoEdit', 'redoEdit', 'pickEdit', 'unpickEdit'] as const)
       .forEach((name, at) => expect({ ...mine[at], id: web[name].id }, name).toEqual(web[name]));
     expect(EDIT_PATHS).toHaveLength(5);
   });

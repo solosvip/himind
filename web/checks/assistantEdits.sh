@@ -1,14 +1,15 @@
 # 网页检查：助手改过的收藏和分类（助手第 07 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
 # 归过一遍类的那一批：分四格、右边每类几条、撤一处和整批撤、拿不准的点一下放进去、换着看几条（1）；
 # 说一句就当场归：换到那一页、一条条长出来不挪、停下、走开了不拽（2）；点名改的一批、只改一条、说过的话里点得过去（3）；窄的、没开的、空着的（4）；
-# 指着几处各写一句，一起交回去重做（5），没改成、没看懂、换到别的格子去、点名改的那种和窄窗口里（6）。
+# 指着几处各写一句，一起交回去重做（5），没改成、没看懂、换到别的格子去、点名改的那种和窄窗口里（6）；列在一起的那一页（7）。
 # 每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 edit_tools=$(cat <<'JS'
 window.__ed = (() => {
   const S = window.__shell, F = window.__fakeShell, squash = (el) => el.textContent.replace(/\s+/g, '');
   const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
-  const batches = () => S.$$('.sb-scope [data-edit-row]');
+  const batches = () => S.$$('.sb-scope [data-edit-row]'), all_row = () => S.$('.sb-scope [data-edits-row]');
+  const days = () => S.$$('.ed-list-page h2').map((one) => one.textContent), rows = () => S.$$('.ed-batch');
   const open = (id) => { S.$('.sb-nav [data-assistant]').click(); setTimeout(() => S.$('[data-edit-row="' + id + '"]').click(), 60); };
   const lead = () => S.$('.ed-lead > span')?.textContent ?? null, all = () => S.$('.ed-all')?.textContent ?? null;
   const tabs = () => S.$$('.ed-tabs .segmented-option'), tab = (name) => tabs().find((one) => one.textContent === name).click();
@@ -43,7 +44,7 @@ window.__ed = (() => {
   // 聊天里我那句列着的几处
   const told = () => S.$$('.ask-notes li').map((one) => squash(one.querySelector('b')) + squash(one.querySelector('span').lastChild)).join();
   const lit = () => S.$$('[data-edit-lit]').map((one) => Number(one.dataset.editItem)).join();
-  return { S, F, squash, box, batches, open, lead, all, tabs, tab, here, counts, groups, items, turn, bars, left, picks, on, item, feet,
+  return { S, F, squash, box, batches, all_row, days, rows, open, lead, all, tabs, tab, here, counts, groups, items, turn, bars, left, picks, on, item, feet,
     toast, say, send, grey, does, go, note, field, write, noted, redone, chip, fire, told, lit };
 })();
 true
@@ -226,7 +227,12 @@ no_page_errors "助手改过的：窄的、没开的"
 
 open_shell "?empty"
 ab eval "$edit_tools; $S.\$('.sb-nav [data-assistant]').click()" >/dev/null
-expect "什么都没改过：侧栏不列「改动」（防：多一个空的标题）" "$S.title() === '写过的报告' && !$E.batches().length && !$S.\$('.sb-sec')"
+expect "（到助手那一页）" "$S.title() === '写过的报告' && !$E.batches().length"
+ab eval "$E.all_row().click()" >/dev/null
+expect "什么都没改过：「改动」照旧列着、不写数，点开说清怎么让助手改（防：不知道助手还能改东西）" "$S.title() === '改动' && $E.all_row().textContent === '改动' \
+  && $S.\$('.list-pane').textContent.includes('还没有改动') || $S.\$('.list-pane').textContent.slice(0, 80)"
+ab eval "$S.\$\$('.list-pane button').find((one) => one.textContent === '告诉助手').click()" >/dev/null
+expect "「告诉助手」：底下的框打开，等着打字" "document.activeElement === $S.\$('.askbar input')"
 no_page_errors "助手改过的：空着的"
 fi
 
@@ -331,4 +337,30 @@ expect "点名改的也照着改：这一处撤了，写着照哪句" "$E.lead()
 ab eval "$E.open(3)" >/dev/null
 expect "回到那一批：写好没发的还在" "$S.title() === '整理尚未归类的和放错的' && $E.chip() === '2 处标注'"
 no_page_errors "助手改过的：标注没改成的和别处的"
+fi
+
+if section 7 列在一起的那一页; then
+open_edits "?sources=all&projects=12&prompts=12&films=6&edits=100"
+ab eval "$S.\$('.sb-nav [data-assistant]').click()" >/dev/null
+expect "侧栏：一共几批、只列最近 8 批（防：改得多了，侧栏一眼望不到头）" "$E.all_row()?.textContent === '改动100' && $E.batches().length === 8 \
+  || JSON.stringify([$E.all_row()?.textContent, $E.batches().length])"
+ab eval "$E.all_row().click()" >/dev/null
+expect "点开：一百批都在，按哪天分开，新的在前（防：只看得到最近几十批，早先改的找不回来）" \
+  "$S.title() === '改动' && $E.rows().length === 100 && $E.days()[0] === '昨天' && new Set($E.days()).size === $E.days().length \
+  && $E.all_row().hasAttribute('aria-current') || JSON.stringify([$E.rows().length, $E.days().slice(0, 3)])"
+check "一批：做了什么、当时说的那句、改了几处、几处待选（防：一排「标星」分不出是哪回）" "(() => {
+  const words = [...$E.rows()[0].querySelectorAll('b, small, em')].map((one) => one.textContent);
+  return words[0] === '整理尚未归类的和放错的' && words[1] === $E.F.edits.list[0].said && words[2].startsWith('改了 ') && words[2].endsWith(' 处 · 7 处待选')
+    || JSON.stringify(words); })()"
+ab eval "$E.rows()[90].scrollIntoView({ block: 'center' })" >/dev/null
+ab eval "$E.rows()[90].click()" >/dev/null
+expect "点一批早先的：是它自己的名字、改了什么，侧栏里也列着、亮着（防：早先的打开，标题只写「改动」）" "$S.title() === $E.F.edits.list[90].title && $E.lead()?.startsWith('改了') === true \
+  && $E.batches().length === 9 && $E.batches()[8].hasAttribute('aria-current') || JSON.stringify([$S.title(), $E.lead(), $E.batches().length])"
+ab eval "$S.navKey('back')" >/dev/null
+expect "「‹」退回来，还在刚才读到的地方（防：每看一批都要从头滚）" "$S.title() === '改动' && $E.box($E.rows()[90]).y > 0 \
+  && $E.box($E.rows()[90]).bottom < innerHeight || $E.box($E.rows()[90]).y"
+ab set viewport 520 800 >/dev/null
+expect "窄了：字都在这一栏里（防：后面那几个字被切掉）" "!$S.animating() && $E.rows().every((one) => $E.box(one).right <= innerWidth && one.scrollWidth <= one.clientWidth)"
+ab set viewport 1440 900 >/dev/null
+no_page_errors "助手改过的：列在一起的那一页"
 fi

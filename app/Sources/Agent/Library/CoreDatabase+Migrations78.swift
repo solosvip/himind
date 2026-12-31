@@ -192,7 +192,7 @@ extension CoreDatabase {
         """,
         // 助手第 06 张：助手写的报告，一份一行。号给过人（聊天里写着 [[r12]]），删了也不再用。line_id 是为聊天里哪一句写的；
         // body 是 MD 样子的正文，每句凭哪条收藏的哪句原话写在里面（ReportText）；sources 是交给模型的那几条当时的样子（JSON，ReportRecords.Source）：
-        // 后来收藏删了，照它说是哪一条；file 是另存的 MD 在「报告」文件夹里的名字；trashed_at 是删了的，三十天内放得回来
+        // 后来收藏删了，照它说是哪一条；file 是另存的 MD 在「报告」文件夹里的名字；trashed_at 是什么时候移到废纸篓的
         """
         CREATE TABLE assistant_reports (
           id INTEGER PRIMARY KEY AUTOINCREMENT,

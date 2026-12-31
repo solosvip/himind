@@ -13,7 +13,9 @@ extension WindowMessageSamplesTests {
         let starring = API.Summary(id: 9, kind: .change, title: "标星", state: .done, beganAt: began.addingTimeInterval(60), done: 2)
         var stopped = sorting
         (stopped.state, stopped.undone) = (.stopped, 1)
-        #expect(try written(API.List(batches: [starring, stopped])) == json(sample("assistantEdits")))
+        var told = starring
+        told.said = "讲折纸的都标星"
+        #expect(try written(API.List(batches: [told, stopped], total: 60)) == json(sample("assistantEdits")))
         let line = AssistantAPI.Line(id: 15, said: "把没分类的归一下", askedAt: began, state: .running, answer: "",
                                      doing: .init(kind: .sort, what: "整理尚未归类的", edit: 8, seen: 24, total: 30), edit: sorting)
         #expect(try written(line) == json(sample("assistantSorting")))
@@ -39,7 +41,8 @@ extension WindowMessageSamplesTests {
         let noting = #"{"text":"","place":{"edit":8},"notes":[{"row":83,"text":"放进折纸"},{"row":82,"text":"叫船坞"}]}"#
         let saying = #"{"text":"第二条撤回来","place":{"page":"整理尚未归类的","edit":8}}"#
         let sent: [(String, Int, String, String, String?)] = [
-            ("requestEdits", 1055, "GET", API.list, nil), ("requestEdit", 1056, "GET", API.one + "?id=8", nil),
+            ("requestEdits", 1055, "GET", API.list, nil), ("requestAllEdits", 1070, "GET", API.list + "?limit=\(API.mostListed)", nil),
+            ("requestEdit", 1056, "GET", API.one + "?id=8", nil),
             ("undoEdits", 1057, "POST", API.undo, #"{"batch":8}"#), ("undoEdit", 1058, "POST", API.undo, #"{"batch":8,"rows":[81]}"#),
             ("redoEdit", 1059, "POST", API.redo, #"{"batch":8,"rows":[81]}"#), ("pickEdit", 1060, "POST", API.pick, #"{"row":84,"category":3}"#),
             ("unpickEdit", 1061, "POST", API.pick, #"{"row":84}"#), ("sayAboutEdit", 1062, "POST", AssistantAPI.say, saying),

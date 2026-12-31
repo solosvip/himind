@@ -128,7 +128,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const kbHere = inKb(nav.page), promptsHere = inPrompts(nav.page);
   useAnnounceDone(shell, (id) => navGo(kbPage(['topic', id])));
   const inbox = useInbox(shell), inboxHere = inInbox(nav.page);
-  const assistantHere = inAssistant(nav.page), paper = paperAt(shell, nav.page), papers = usePapers(shell, assistantHere), lane = papers.lane(paper);
+  const assistantHere = inAssistant(nav.page), paper = paperAt(shell, nav.page), papers = usePapers(shell, nav.page, paper), lane = papers.lane(paper);
   const listed = !settings && !directory && !kbHere && !promptsHere && !inboxHere && !assistantHere;
   // 收藏那一套看的「开着哪一条」：在知识库、提示词那一页是没有
   const itemNav = kbHere || promptsHere ? { ...nav, detail: null } : nav;
@@ -328,7 +328,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, prompts: promptsHere, assistant: assistantHere, lane, directory };
   const listCount = listed && !home && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
   const kbTotal = useKbCount(shell, kbHere, nav.page.path, useIdeaState(nav.page.path[1]));
-  const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, reports: paper ? undefined : papers.count, list: listCount };
+  const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, reports: papers.count, list: listCount };
   const pane = paneOf(at, source.look, counts);
   const titleHere = !listed || collected.size > 0 || trash || category !== null || author !== null || search ? titleOf(nav.page) : '';
 

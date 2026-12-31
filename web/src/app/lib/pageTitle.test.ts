@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantPage, checkPage, editPage, kbPage, originalPage, promptsPage, reportPage } from '../../nav';
+import { assistantPage, binPage, checkPage, editPage, editsPage, kbPage, originalPage, promptsPage, reportPage } from '../../nav';
 import { crumbed } from './KnowledgeCrumbs';
 import { pageTitle } from './pageTitle';
 
@@ -13,7 +13,7 @@ it('助手的几页：写过的报告，一份报告的题目，改过的一批�
     edit: (id: number) => (id === 7 ? '整理尚未归类的' : undefined),
   };
   expect([editPage(7), editPage(8)].map((page) => pageTitle(page, names))).toEqual(['整理尚未归类的', '改动']);
-  expect(pageTitle(checkPage(), names)).toBe('每日检查');
+  expect([checkPage(), editsPage(), binPage()].map((page) => pageTitle(page, names))).toEqual(['每日检查', '改动', '废纸篓']);
   expect([assistantPage(), reportPage(4), reportPage(5)].map((page) => pageTitle(page, names))).toEqual(['写过的报告', '纸船怎么折', '报告']);
 });
 

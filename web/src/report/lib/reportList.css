@@ -1,6 +1,10 @@
-/* 写过的报告：一份一行，题目、开头那段答、一行小字。只引用令牌 */
-.rp-list-page { box-sizing: border-box; max-width: var(--col-w); margin: 0 auto; padding: var(--list-top) var(--col-pad) var(--ask-room); list-style: none; }
-.rp-list-page > li + li { box-shadow: var(--sh-line-top); }
+/* 写过的报告、它们的废纸篓：一份一行，题目、开头那段答、一行小字。只引用令牌 */
+.rp-list-page {
+  container: report-list / inline-size; box-sizing: border-box; max-width: var(--col-w); margin: 0 auto;
+  padding: var(--list-top) var(--col-pad) var(--ask-room);
+}
+.rp-list-page > ul { margin: 0; padding: 0; list-style: none; }
+.rp-list-page li + li { box-shadow: var(--sh-line-top); }
 .rp-row {
   display: grid; gap: var(--sp-4); box-sizing: border-box; width: calc(100% + 2 * var(--sp-12)); margin: 0 calc(-1 * var(--sp-12));
   padding: var(--sp-16) var(--sp-12); border: 0; border-radius: var(--r-side); background: none; color: var(--c-text); text-align: left;
@@ -13,3 +17,19 @@
   font: var(--type-body-tight); color: var(--c-text-2); overflow-wrap: anywhere;
 }
 .rp-row > small { display: flex; align-items: center; gap: var(--sp-6); margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+
+/* 废纸篓里的：不点开，后面两颗按钮 */
+.rp-bin-note {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); padding-bottom: var(--sp-8);
+  font: var(--type-caption); color: var(--c-text-2);
+}
+.rp-bin-note > .button, .rp-bin-row > div { flex: none; }
+.rp-bin-row {
+  grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-16); width: auto; margin: 0; padding: var(--sp-16) 0; border-radius: 0; user-select: auto;
+}
+.rp-bin-row:hover { background: none; }
+.rp-bin-row > * { grid-column: 1; }
+.rp-bin-row > div { display: flex; grid-area: 1 / 2 / span 3; gap: var(--sp-6); align-self: center; }
+@container report-list (max-width: 459px) {
+  .rp-bin-row > div { grid-area: auto / 1; justify-self: start; margin-top: var(--sp-6); }
+}

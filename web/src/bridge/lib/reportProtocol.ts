@@ -1,5 +1,5 @@
 // 助手写的报告用的路和回话的格式（助手第 06 张），照后台的 app/Sources/Shared/ReportAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
-// 在聊天里说一句就开始写，写到哪了隔一会儿问一次（one）；写好、停下、改了一段、撤了、删了、放回来，外框推一声「assistant」。
+// 在聊天里说一句就开始写，写到哪了隔一会儿问一次（one）；写好、停下、改了一段、撤了、改了名、进出废纸篓，外框推一声「assistant」。
 import { every, known, words } from './assistantRead';
 import { isFields, isInteger, parseItems, parseTime, type Item } from './protocol';
 import type { ExportWire } from './exportProtocol';
@@ -8,10 +8,16 @@ import type { Result } from './shell';
 
 export const REPORTS_PATH = '/v1/assistant/reports';
 export const REPORT_PATH = '/v1/assistant/report';
+export const REPORT_RENAME_PATH = '/v1/assistant/report/rename';
 export const REPORT_REMOVE_PATH = '/v1/assistant/report/remove';
 export const REPORT_RESTORE_PATH = '/v1/assistant/report/restore';
+export const REPORT_PURGE_PATH = '/v1/assistant/report/purge';
 export const REPORT_UNDO_PATH = '/v1/assistant/report/undo';
-export const REPORT_PATHS = [REPORTS_PATH, REPORT_PATH, REPORT_REMOVE_PATH, REPORT_RESTORE_PATH, REPORT_UNDO_PATH];
+export const REPORT_PATHS = [
+  REPORTS_PATH, REPORT_PATH, REPORT_RENAME_PATH, REPORT_REMOVE_PATH, REPORT_RESTORE_PATH, REPORT_PURGE_PATH, REPORT_UNDO_PATH,
+];
+/** 题目最多几个字（后台的 ReportAPI.maxTitle） */
+export const MAX_REPORT_TITLE = 60;
 
 /** writing 正在写；stopped 用户停下的，或者写到一半 himind 关了；failed 没写成。后两样留着已经写出来的 */
 const STATES = ['writing', 'done', 'stopped', 'failed'] as const;
@@ -26,6 +32,12 @@ export interface ReportSummary {
   lead: string | null;
   /** 用了几条 */
   used: number;
+}
+
+/** 写过的，新的在前；废纸篓里的，刚移进去的在前 */
+export interface ReportShelf {
+  reports: ReportSummary[];
+  trashed: ReportSummary[];
 }
 
 /** 从收藏、提示词里拿来的一张图、一段视频；key 在 sources 里查 */
@@ -94,14 +106,16 @@ export interface Report {
 }
 
 export interface ReportsApi {
-  /** 写过的，新的在前 */
-  list(): Promise<Result<ReportSummary[]>>;
-  /** 没有这一份、已经删了 reason 是 gone */
+  list(): Promise<Result<ReportShelf>>;
+  /** 没有这一份、在废纸篓里 reason 是 gone */
   one(id: number): Promise<Result<Report>>;
-  remove(id: number): Promise<Result<ReportSummary[]>>;
-  restore(id: number): Promise<Result<ReportSummary[]>>;
+  rename(id: number, title: string): Promise<Result<ReportShelf>>;
+  /** 移到废纸篓；放回来；彻底删除废纸篓里的这几份 */
+  remove(id: number): Promise<Result<ReportShelf>>;
+  restore(id: number): Promise<Result<ReportShelf>>;
+  purge(ids: readonly number[]): Promise<Result<ReportShelf>>;
   /** 撤掉最近改的一处。没有可撤的 reason 是 gone，正在改的照后台的话 */
-  undo(id: number): Promise<Result<ReportSummary[]>>;
+  undo(id: number): Promise<Result<ReportShelf>>;
   /** 在访达中显示另存的那份 MD */
   reveal(id: number): Promise<Result<{ path: string }>>;
 }
@@ -110,14 +124,20 @@ export function reportsApi({ get, send, ask, read }: ExportWire): ReportsApi {
   return {
     list: () => get(REPORTS_PATH, [], parseReports, '报告'),
     one: (id) => get(REPORT_PATH, [`id=${id}`], parseReport, '报告'),
+    rename: (id, title) => send('POST', REPORT_RENAME_PATH, { id, title }, parseReports, '报告'),
     remove: (id) => send('POST', REPORT_REMOVE_PATH, { id }, parseReports, '报告'),
     restore: (id) => send('POST', REPORT_RESTORE_PATH, { id }, parseReports, '报告'),
+    purge: (ids) => send('POST', REPORT_PURGE_PATH, { ids }, parseReports, '报告'),
     undo: (id) => send('POST', REPORT_UNDO_PATH, { id }, parseReports, '报告'),
     reveal: async (item) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'report', item })), parseSaved, '文件位置'),
   };
 }
 
-export const parseReports = (body: unknown) => (isFields(body) ? every(body.reports, parseSummary) : null);
+export function parseReports(body: unknown): ReportShelf | null {
+  if (!isFields(body)) return null;
+  const reports = every(body.reports, parseSummary), trashed = every(body.trashed, parseSummary);
+  return reports && trashed && { reports, trashed };
+}
 
 function parseSummary(raw: unknown): ReportSummary | null {
   if (!isFields(raw) || !isInteger(raw.id) || typeof raw.title !== 'string') return null;
