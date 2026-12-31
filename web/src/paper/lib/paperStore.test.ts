@@ -6,7 +6,8 @@ const base: Settings = { imageQuality: 80, imageQualityMin: 70, imageQualityMax:
   mediaDownload: { enabled: true, images: ['x'], videos: ['x'] }, mediaSources: [{ id: 'x', images: true, videos: false }], advanced: false, shortcuts: {},
   exportAsk: false, exportFolder: '', wechatLook: 'rows', wechatAutoSave: false, inboxTweetAutoSave: false, xhsAutoSave: false,
   douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false, insAutoSave: false,
-  webDot: true, webDotHidden: [], photoFiling: true };
+  webDot: true, webDotHidden: [], photoFiling: true,
+  automatic: { filing: true, intros: true, prompts: true, check: true, drill: true } };
 
 /** 假外框：读设置、改设置都先压着，检查自己放 */
 function fakeShell(start: Partial<Settings> = {}) {

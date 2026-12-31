@@ -102,8 +102,8 @@ describe('恢复演练（第 30 张）', () => {
   });
 
   test('「恢复演练」那一行：没做过说每月一次；都通过说上回什么时候；没通过的说哪个为什么、标黄', () => {
-    expect(drillLine(backup([good]), now)).toEqual({ text: '尚未进行 · 每月自动进行一次' });
-    expect(drillLine(backup([passed]), now)).toEqual({ text: '1小时前已通过 · 每月自动进行一次' });
+    expect(drillLine(backup([good]), now)).toEqual({ text: '尚未进行' });
+    expect(drillLine(backup([passed]), now)).toEqual({ text: '1小时前已通过' });
     expect(drillLine(backup([passed, failed]), now)).toEqual({ text: '「NAS」5分钟前未通过：有 1 个文件与本机不一致：收藏/a.webp', tone: 'warn' });
     expect(drillLine(backup([failed, { ...failed, id: 'c', name: 'OSS' }]), now).tone).toBe('warn');
   });

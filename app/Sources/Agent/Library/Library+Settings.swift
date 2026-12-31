@@ -26,7 +26,7 @@ extension Library {
                              xhsAutoSave: try xhsAutoSave(), douyinAutoSave: try douyinAutoSave(),
                              redditAutoSave: try redditAutoSave(), youtubeAutoSave: try youtubeAutoSave(), biliAutoSave: try biliAutoSave(),
                              insAutoSave: try insAutoSave(),
-                             webDot: try webDot(), webDotHidden: try webDotHidden(), photoFiling: try photoFiling())
+                             webDot: try webDot(), webDotHidden: try webDotHidden(), photoFiling: try photoFiling(), automatic: try automatics())
     }
 
     /// 改几项。有一项不对（图片质量不在 70～95 里、纸的名字写法不对、不透明度不在 0～100 里、不认识或下不了的来源）回 Rejection，什么都不改
@@ -45,6 +45,10 @@ extension Library {
         if let shortcuts = change.shortcuts, !SettingsAPI.isShortcuts(shortcuts) { throw Rejection.badRequest("快捷键要写成「操作: 键」") }
         if let folder = change.exportFolder, !SettingsAPI.isExportFolder(folder) { throw Rejection.badRequest("导出到的文件夹要写完整路径（/ 开头）") }
         if let look = change.wechatLook, !SettingsAPI.wechatLooks.contains(look) { throw Rejection.badRequest("公众号列表只能是 rows（列表）或 cards（大图）") }
+        let automatic = try (change.automatic ?? [:]).sorted { $0.key < $1.key }.map { name, on in
+            guard let one = SettingsAPI.Automatic(rawValue: name) else { throw Rejection.badRequest("没有这个开关：\(name)") }
+            return (one, on)
+        }
         if let quality = change.imageQuality { try setImageQuality(quality) }
         if let paper = change.paper { try setPaper(paper) }
         if let tuned = change.paperAlpha, !tuned.isEmpty { try mergePaperAlphas(tuned) }
@@ -65,6 +69,7 @@ extension Library {
         if let on = change.webDot { try setWebDot(on) }
         if let site = change.webDotRestore { try restoreWebDot(on: site) }
         if let on = change.photoFiling { try setPhotoFiling(on) }
+        for (one, on) in automatic { try setAutomatic(one, on) }
         return try settings()
     }
 

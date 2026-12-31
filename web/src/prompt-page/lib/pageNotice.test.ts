@@ -3,17 +3,18 @@ import type { ComingItem } from '../../prompts';
 import { hide, noticeOf } from './PageNotice';
 
 const coming = (item: number, phase: ComingItem['phase'], problem: string | null = null): ComingItem => ({ item, phase, problem, kind: 'image', cover: null });
-const none = { unset: false, stopped: null, coming: [], manual: false };
+const none = { unset: false, stopped: null, coming: [], manual: false, off: false };
 
 test('都好好的不说话；先说要用户动手的那件', () => {
   expect(noticeOf({ ...none, coming: [coming(1, 'finding'), coming(2, 'waiting', '稍后自动重试')] })).toBeNull();
-  expect(noticeOf({ unset: true, stopped: '余额不足', coming: [coming(1, 'failed')], manual: true })).toMatchObject({ pick: 'promptGather' });
+  expect(noticeOf({ unset: true, stopped: '余额不足', coming: [coming(1, 'failed')], manual: true, off: false })).toMatchObject({ pick: 'promptGather' });
   expect(noticeOf({ ...none, stopped: '余额不足', coming: [coming(1, 'failed')], manual: true })).toMatchObject({ pick: null, text: '提示词整理已暂停：余额不足（稍后自动重试）' });
 });
 
-test('没给「自动归类」选模型的说一声，按钮选的是它；有没成的先说没成的', () => {
+test('没给「自动归类」选模型的说一声，按钮选的是它；有没成的先说没成的；他自己关掉自动识别的不说', () => {
   expect(noticeOf({ ...none, manual: true })).toMatchObject({ pick: 'quickDecide', text: '未选择自动归类的模型，新收藏中的提示词不会自动识别' });
   expect(noticeOf({ ...none, coming: [coming(1, 'failed')], manual: true })).toMatchObject({ pick: null });
+  expect(noticeOf({ ...none, manual: true, off: true })).toBeNull();
 });
 
 test('没成的写几条；都是同一个原因才写原因（防：三条里两条是别的原因，也说成超时）', () => {

@@ -5,6 +5,7 @@ import type { AutoTranslateAction, WindowShell } from '../../bridge';
 import { Button, showToast, StatusMark, Switch, useNow } from '../../parts';
 import { TRANSLATE_ACTIONS, translateRows } from './autoTranslateState';
 import { Row } from './Group';
+import { paidBy } from './paidBy';
 import { useRemote, valueOf } from './useRemote';
 
 const POLL_MS = 3000;
@@ -37,7 +38,7 @@ export function AutoTranslateRows({ shell, online, chosen, subscribed }: {
   const off = online === false || busy !== null;
   return (
     <>
-      <Row label={NAME} desc={`外文内容自动译为中文，${subscribed ? '使用订阅中的额度' : '会产生接口费用'}`} data-row={NAME}>
+      <Row label={NAME} desc={`外文内容自动译为中文，${paidBy(subscribed)}`} data-row={NAME}>
         <Switch
           checked={busy === 'on' || (busy !== 'off' && state.on)}
           label={NAME}

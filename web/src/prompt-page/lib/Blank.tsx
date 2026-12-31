@@ -19,7 +19,7 @@ const NOTES = [
   [48, 98, 66], [38, 80], [54, 58],
 ];
 
-/** manual：没给「自动归类」选模型，新收藏里的不会自己认；inSets：有，都收在成套的里头 */
+/** manual：没给「自动归类」选模型、或者他关掉了，新收藏里的不会自己认；inSets：有，都收在成套的里头 */
 export function Blank({ kind, width, tier, manual, inSets }: { kind: PromptKind; width: number; tier: Tier; manual: boolean; inSets: boolean }) {
   const { title, note } = blankText(kind, manual, inSets);
   return (

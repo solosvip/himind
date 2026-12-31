@@ -47,6 +47,7 @@ extension Library {
     /// 判断记录，带着现在问不问原因、问不问有没有提示词
     private func filingRecords() throws -> FilingRecords {
         var filing = database.categories.filing
+        filing.places = try automatic(.filing)
         filing.reasons = try storedAIModels().fillsReasons
         filing.prompts = try promptsSince()
         return filing
@@ -62,7 +63,7 @@ extension Library {
             guard try usesQuickDecide() else { return }
             // 它用的那一套里一个分类都没有、原因也不填、也不用问有没有提示词：没什么可问的
             let sets = Set(try database.categories.all().map(\.source))
-            let asked = try filing.reasons ? ids : ids.filter { try sets.contains(database.categories.set(of: $0)) || filing.unspotted($0) }
+            let asked = try filing.reasons ? ids : ids.filter { try filing.places && sets.contains(database.categories.set(of: $0)) || filing.unspotted($0) }
             guard !asked.isEmpty else { return }
             if try (changed ? filing.again(asked, at: now()) : filing.enqueue(asked, at: now())) > 0 { filingBell.ring() }
         } catch {
@@ -96,7 +97,7 @@ extension Library {
                     try filing.park(job.item)
                     continue
                 }
-                let work = FilingWork(job: job, material: material, questions: try filing.open(job.item) ? try filingQuestions(job.item) : [],
+                let work = FilingWork(job: job, material: material, questions: try filing.places && filing.open(job.item) ? try filingQuestions(job.item) : [],
                                       whys: filing.reasons ? try filingWhys(job.item) : [], spots: try filing.unspotted(job.item))
                 if try work.asking.isEmpty || filing.judged(job.item, material: work.fingerprint, categories: work.questions.map(\.category),
                                                             reasons: work.whys.map(\.reason), prompt: work.spots) {
@@ -117,7 +118,7 @@ extension Library {
         let refused = try database.categories.filing.refused(item)
         let set = try database.categories.set(of: item)
         // 选了写 GitHub 项目介绍的模型：写的那一回里一起挑分类（Library+IntroQueue），这里不再问一遍
-        if set == Source.github.id, try writesIntros() { return [] }
+        if set == Source.github.id, try writesIntros(), try automatic(.intros) { return [] }
         return try filingQuestions { $0.source == set && !refused.contains($0.id) }
     }
 
@@ -211,9 +212,9 @@ extension Library {
 
     /// 一直没问通的那几条，整队停着的写为什么、还剩几条（侧栏底部）
     func stuckFilings() throws -> FilingAPI.Stuck {
-        let filing = database.categories.filing, stuck = try filing.stuck()
+        let filing = try filingRecords(), stuck = try filing.places ? filing.stuck() : []
         var shown = FilingAPI.Stuck(items: try database.pages.lookup(stuck.map(\.item)), problem: stuck.first?.problem)
-        if let hold = filingHold, let why = hold.why, case let left = try filingRecords().left(), left > 0 {
+        if let hold = filingHold, let why = hold.why, case let left = try filing.left(), left > 0 {
             (shown.stopped, shown.waiting) = (why, left)
             shown.until = hold.until > now() ? hold.until : nil
         }

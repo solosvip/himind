@@ -127,10 +127,9 @@ export function drillLine(backup: Backup, now: Date): Line {
   }
   if (failed.length) return { text: `${failed.length} 个备份位置未通过：${failed.map((one) => `「${one.name}」`).join('')}。可在「管理」中选择「恢复演练」重新检查`, tone: 'warn' };
   const done = destinations.flatMap((one) => (one.drill ? [one.drill.at] : []));
-  const every = '每月自动进行一次';
-  if (!done.length) return { text: `尚未进行 · ${every}` };
+  if (!done.length) return { text: '尚未进行' };
   const latest = new Date(Math.max(...done.map((at) => at.getTime())));
-  return { text: `${agoText(latest, now)}${done.length > 1 ? '全部通过' : '已通过'} · ${every}` };
+  return { text: `${agoText(latest, now)}${done.length > 1 ? '全部通过' : '已通过'}` };
 }
 
 /** 点了演练、做完弹的那一句 */

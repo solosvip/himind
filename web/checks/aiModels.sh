@@ -40,6 +40,24 @@ expect "点整理视频文字的下拉（检查自己的准备）" "!!$A.menuIte
 ab eval "$A.menuItem('Gemini 轻量').click()" >/dev/null
 expect "整理视频文字选 Gemini 轻量：后台记下了，说明换成它做什么" \
   "$A.fake().uses.tidyTranscript === 'm00000001' && $T.row('校对').querySelector('.set-desc').textContent.startsWith('为文字稿添加标点')"
+# 自动做的那一半各有开关（待定第 302 张）：选了模型才出那一行，关了写清手动怎么做
+check "没选模型的功能下面没有自动做的开关（防：开着却什么都不会做）" "!$T.row('保存后自动识别提示词') && !$T.row('每天自动检查') && !$T.row('保存后自动归类') && !$T.row('保存后自动生成介绍')"
+ab eval "$T.row('整理提示词').querySelector('.select').click()" >/dev/null
+expect "点整理提示词的下拉（检查自己的准备）" "!!$A.menuItem('Gemini 轻量')"
+ab eval "$A.menuItem('Gemini 轻量').click()" >/dev/null
+auto="$T.row('保存后自动识别提示词')"
+expect "选了模型：下面多一行开关，默认开着，写花的是谁的钱" \
+  "$auto?.querySelector('[role=switch]').getAttribute('aria-checked') === 'true' && $auto.querySelector('.set-desc').textContent === '有提示词的自动整理，会产生接口费用'"
+ab eval "$auto.querySelector('[role=switch]').click()" >/dev/null
+expect "关掉：后台只记下这一个，那一行写怎么自己点（防：关了以后不知道还能不能用）" \
+  "JSON.stringify(window.__fakeShell.settings.automatic) === JSON.stringify({ filing: true, intros: true, prompts: false, check: true, drill: true })
+    && $auto.querySelector('.set-desc').textContent === '已关闭，可在收藏的右键菜单中选择「整理提示词」'"
+ab eval "$auto.querySelector('[role=switch]').click()" >/dev/null
+expect "再打开（后面的检查照开着走）" "window.__fakeShell.settings.automatic.prompts === true"
+ab eval "$T.row('整理提示词').querySelector('.select').click()" >/dev/null
+expect "点开下拉（检查自己的准备）" "!!$A.menuItem('不使用')"
+ab eval "$A.menuItem('不使用').click()" >/dev/null
+expect "改成不使用：那一行开关跟着收起来" "$A.fake().uses.promptGather === undefined && !$auto"
 to_tab 模型
 expect "回到「模型」：几行的「用在哪」跟着变（防：分了看不出用在哪）" \
   "$A.desc('Claude 强') === 'Anthropic · 用于翻译' && $A.desc('Gemini 轻量') === 'OpenRouter · 用于校对'"

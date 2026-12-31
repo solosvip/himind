@@ -1,17 +1,19 @@
 // 设置「备份」里的「备份方式」那一组（第 1 段第 29 张工单；照新原型 设置.js 的 backup「备份方式」）：
 // 什么时候备份（每小时……只手动，下面小字说下次大约几点、或者为什么现在不备份）、每天几点（选了每天一次才有）、只在插电时备份、留几份历史版本。
-// 第 30 张：恢复演练（每月自动一回，小字说上回通过没有；「现在演练」有好几个地方时先问演练哪一个，只列备份成过、连着的）。
+// 第 30 张：恢复演练（每月自动一回，能关，待定第 302 张；小字说上回通过没有；「现在演练」有好几个地方时先问演练哪一个，只列备份成过、连着的）。
 // 改了马上存：存的那一下先照改了的显示，后台不收就回到原来的、弹一句为什么。
 import { useState } from 'react';
 import type { Backup, BackupDestination, BackupSchedule, WindowShell } from '../../bridge';
 import { Button, openMenu, Select, showToast, Switch } from '../../parts';
+import { AutomaticRow } from './AutomaticRow';
 import { drillLine } from './backupState';
 import { Group, Row } from './Group';
 import { CHOICES, choiceOf, HOURS, KEEP_TEXT, nextText, withChoice } from './scheduleText';
 
-export function ScheduleGroup({ backup, shell, off, onSaved }: {
+export function ScheduleGroup({ backup, shell, online, off, onSaved }: {
   backup: Backup | undefined;
   shell: WindowShell;
+  online: boolean | null;
   /** 后台没开、还没读到、还没设密码：整组变淡 */
   off: boolean;
   onSaved(backup: Backup): void;
@@ -41,6 +43,8 @@ export function ScheduleGroup({ backup, shell, off, onSaved }: {
       <Row label="仅在接通电源时备份" desc="使用电池时不自动备份" data-row="插电">
         {schedule && <Switch checked={schedule.onlyOnPower} label="仅在接通电源时备份" disabled={draft !== null} onChange={(onlyOnPower) => void save({ ...schedule, onlyOnPower })} />}
       </Row>
+      <AutomaticRow {...{ shell, online }} which="drill" name="每月自动演练"
+        desc={(on) => (on ? '备份后随机还原一些文件，与本机比对' : '已关闭，可点「立即演练」')} />
     </Group>
   );
 }

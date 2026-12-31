@@ -58,7 +58,7 @@ struct SettingsRoutes: Sendable {
         let known: Set<String> = ["image_quality", "paper", "paper_alpha", "media_download", "advanced", "shortcuts", "export_ask", "export_folder",
                                   "wechat_look", "wechat_auto_save", "inbox_tweet_auto_save", "xhs_auto_save",
                                   "douyin_auto_save", "reddit_auto_save", "youtube_auto_save", "bili_auto_save", "ins_auto_save", "web_dot", "web_dot_restore",
-                                  "photo_filing"]
+                                  "photo_filing", "automatic"]
         if let unknown = fields.keys.sorted().first(where: { !known.contains($0) }) { throw .badRequest("不认识的设置：\(unknown)") }
         var change = SettingsAPI.Change()
         if let quality = fields["image_quality"] {
@@ -172,6 +172,16 @@ struct SettingsRoutes: Sendable {
         if let filing = fields["photo_filing"] {
             guard case .bool(let on) = filing else { throw .badRequest("photo_filing 要写 true 或 false") }
             change.photoFiling = on
+        }
+        if let automatic = fields["automatic"] {
+            // 待定第 302 张：自动做的几样的开关；认不认得名字在 Library.change 里看
+            guard case .object(let some) = automatic else { throw .badRequest("automatic 要写成「名字: true 或 false」") }
+            var switches: [String: Bool] = [:]
+            for (name, value) in some {
+                guard case .bool(let on) = value else { throw .badRequest("automatic 要写成「名字: true 或 false」") }
+                switches[name] = on
+            }
+            change.automatic = switches
         }
         return change
     }

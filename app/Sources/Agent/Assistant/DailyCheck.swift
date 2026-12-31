@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 /// 每日检查（助手第 09 张）：每天一回，把上回以后新存的收藏、新整理的提示词、知识库里新写的几句看一遍，像是不对的列成一张单子（Library+Check）。
-/// 只列不改，也不弹通知。没给它选模型就不动；没有新的就一次都不问；电脑睡着、关着错过了，醒来补一回。没问通的过一小时再来。
+/// 只列不改，也不弹通知。没给它选模型就不动，用户关了的只等他点「立即检查」；没有新的就一次都不问；电脑睡着、关着错过了，醒来补一回。没问通的过一小时再来。
 actor DailyCheck {
     struct Limits: Sendable {
         /// 一回最多看几条收藏、几条提示词、几句说法；看不完的下回接着
@@ -54,6 +54,9 @@ actor DailyCheck {
                 asked = false
                 return .rest(nil)
             }
+            // 关着：只等他点「立即检查」
+            let daily = try await library.automatic(.check)
+            guard asked || daily else { return .rest(nil) }
             let wait = try await library.checkWait()
             guard asked || wait <= 0 else { return .rest(min(wait, Self.nap)) }
             (asked, busy) = (false, true)

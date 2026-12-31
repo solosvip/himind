@@ -76,7 +76,8 @@ extension Library {
             try promptGathering(of: item).map { PromptAPI.Coming(item: item, phase: $0.phase, problem: $0.problem) }
         }
         return .init(categories: try database.prompts.categories(), prompts: try database.prompts.list(only: ids), coming: coming,
-                     stopped: try promptsStopped(), unset: try gathersPrompts() ? nil : true, manual: try usesQuickDecide() ? nil : true)
+                     stopped: try promptsStopped(), unset: try gathersPrompts() ? nil : true, manual: try usesQuickDecide() ? nil : true,
+                     off: try automatic(.prompts) ? nil : true)
     }
 
     // MARK: - 给模型看的

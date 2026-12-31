@@ -21,7 +21,7 @@ function shellWith(kept: Prompt[]) {
     if (!now.online) return offline;
     const prompts = now.kept.filter((one) => !ids || ids.includes(one.id));
     const categories = [{ id: 1, kind: 'image' as const, name: '食物', rest: false, own: false }];
-    return { ok: true, value: { categories, prompts, coming: now.coming, stopped: null, unset: false, manual: false } };
+    return { ok: true, value: { categories, prompts, coming: now.coming, stopped: null, unset: false, manual: false, off: false } };
   };
   const lookup = vi.fn(async (ids: readonly number[]): Promise<Result<Item[]>> => ({
     ok: true, value: ids.map((id) => ({ id, media: id === 50 ? [{ kind: 'video', thumb: 'file:50', width: 16, height: 9 }] : [] }) as unknown as Item),

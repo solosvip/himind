@@ -22,7 +22,7 @@ enum PromptSpotting {
 extension Library {
     /// 从哪一刻起存的要问；不问是 nil
     func promptsSince() throws -> Date? {
-        guard try gathersPrompts() else { return nil }
+        guard try gathersPrompts(), try automatic(.prompts) else { return nil }
         return try database.setting(PromptSpotting.sinceKey).flatMap(CoreDatabase.date(from:))
     }
 }

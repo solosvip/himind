@@ -214,7 +214,7 @@ export function BackupTab({ shell, online }: { shell: WindowShell; online: boole
     </Group>
   );
   const schedule = (
-    <ScheduleGroup key="方式" backup={backup} shell={shell} off={off || !backup.password} onSaved={set} />
+    <ScheduleGroup key="方式" {...{ backup, shell, online }} off={off || !backup.password} onSaved={set} />
   );
   const restoreGroup = (
     <RestoreGroup key="还原" restore={restore} shell={shell} off={online === false} onChange={setRestore}>

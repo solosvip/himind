@@ -21,6 +21,8 @@ export interface CheckSheet {
   left: number;
   /** 上回看完是什么时候；那回没有新存的也算 */
   checkedAt: Date | null;
+  /** 用户关掉了「每天自动检查」（待定第 302 张）：只等他点「立即检查」 */
+  off: boolean;
 }
 
 export interface CheckApi {
@@ -42,5 +44,6 @@ export function parseSheet(raw: unknown): CheckSheet | null {
   return {
     ...{ on: raw.on, running: raw.running, left: raw.left, batch: isInteger(raw.batch) ? raw.batch : null },
     checkedAt: raw.checked_at === undefined ? null : parseTime(raw.checked_at),
+    off: raw.off === true,
   };
 }

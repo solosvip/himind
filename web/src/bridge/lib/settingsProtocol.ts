@@ -1,5 +1,6 @@
 // 设置页用的几条路和回话的格式（第 1 段第 21 张工单），照后台的 app/Sources/Shared/SettingsAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 字段名在线上用下划线、时间是 ISO 8601（和列表一样）；读进来换成网页这边的写法。有一处读不懂就整个算读不懂。
+import { parseAutomatic, type Automatic } from './automatic';
 import { isCount, isFields, isInteger, parseTime } from './protocol';
 
 export const SETTINGS_PATH = '/v1/settings';
@@ -55,6 +56,8 @@ export interface Settings {
   webDotHidden: string[];
   /** 图片照画面自动归类（图片页第 02 张），默认开着；没开语义搜索时不归 */
   photoFiling: boolean;
+  /** 自动做的几样各开着没有（待定第 302 张） */
+  automatic: Record<Automatic, boolean>;
 }
 
 export type WechatLook = 'rows' | 'cards';
@@ -103,6 +106,8 @@ export interface SettingsChange {
   /** 要恢复小圆钮的那一个网站（域名） */
   webDotRestore?: string;
   photoFiling?: boolean;
+  /** 只写要改的那几个 */
+  automatic?: Partial<Record<Automatic, boolean>>;
 }
 
 /** 纸的名字的写法（和后台 SettingsAPI.isPaperName 一样）：小写字母、数字、连字符，1～32 个 */
@@ -181,12 +186,13 @@ export function parseSettings(body: unknown): Settings | null {
   if (typeof wechatAutoSave !== 'boolean' || typeof inboxTweetAutoSave !== 'boolean' || typeof xhsAutoSave !== 'boolean') return null;
   if (typeof douyinAutoSave !== 'boolean' || typeof redditAutoSave !== 'boolean' || typeof youtubeAutoSave !== 'boolean') return null;
   if (typeof biliAutoSave !== 'boolean' || typeof insAutoSave !== 'boolean') return null;
-  if (typeof webDot !== 'boolean' || !isTexts(webDotHidden) || typeof photoFiling !== 'boolean') return null;
+  const automatic = parseAutomatic(body.automatic);
+  if (typeof webDot !== 'boolean' || !isTexts(webDotHidden) || typeof photoFiling !== 'boolean' || !automatic) return null;
   return {
     imageQuality: quality, imageQualityMin: min, imageQualityMax: max, imageRatios: ratios,
     paper, paperAlpha: { ...(alphas as Record<string, number>) }, mediaDownload, mediaSources, advanced, shortcuts: { ...(shortcuts as Record<string, string>) },
     exportAsk, exportFolder, wechatLook, wechatAutoSave, inboxTweetAutoSave, xhsAutoSave, douyinAutoSave, redditAutoSave, youtubeAutoSave,
-    biliAutoSave, insAutoSave, webDot, webDotHidden, photoFiling,
+    biliAutoSave, insAutoSave, webDot, webDotHidden, photoFiling, automatic,
   };
 }
 
@@ -231,6 +237,7 @@ export function settingsChangeBody(change: SettingsChange): Record<string, unkno
     ...(change.webDot !== undefined && { web_dot: change.webDot }),
     ...(change.webDotRestore !== undefined && { web_dot_restore: change.webDotRestore }),
     ...(change.photoFiling !== undefined && { photo_filing: change.photoFiling }),
+    ...(change.automatic !== undefined && { automatic: change.automatic }),
   };
 }
 

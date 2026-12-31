@@ -29,13 +29,15 @@ export interface FakeEditsAround extends KnowledgeEditsAround {
   moved(): void;
   /** 各功能选了哪个模型 */
   uses(): Record<string, string | undefined>;
+  /** 每天自动检查开着没有 */
+  daily(): boolean;
 }
 
 /** 现场归类：一步看几条 */
 const TRIP = 6;
 const without = <T>(all: readonly T[], gone: readonly T[]) => all.filter((one) => !gone.includes(one));
 
-export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }: FakeEditsAround) {
+export function fakeEdits({ items, categories, put, moved, prompted, kb, uses, daily }: FakeEditsAround) {
   let list: WireBatch[] | null = null, nextRow = 10_000;
   const spots = fakeKnowledgeEdits({ items, prompted, kb });
   const empty = () => new URLSearchParams(globalThis.location?.search ?? '').has('empty');
@@ -170,7 +172,7 @@ export function fakeEdits({ items, categories, put, moved, prompted, kb, uses }:
   };
 
   const check = fakeCheck({
-    ...{ items, categories, prompted, moved, add, set, on: () => !!uses().dailyCheck, nextRow: () => nextRow++ },
+    ...{ items, categories, prompted, moved, add, set, on: () => !!uses().dailyCheck, daily, nextRow: () => nextRow++ },
     one: (id) => controls.list.find((had) => had.id === id),
   });
 

@@ -44,7 +44,10 @@ export function CheckPage({ feed, batch, sheet, categories, opened, onOpen, onSp
     <div className="ed ck" ref={page} {...menu}>
       <h2 className="ck-day">{dateText(told?.beganAt ?? now, now)}</h2>
       <p className="ed-lead" role="status">
-        <span>{running && <StatusDot state="running" />}{told ? checkText(told) : '正在检查……'}{later}{sheet && !sheet.on && '未选择模型，不再检查新内容。'}</span>
+        <span>
+          {running && <StatusDot state="running" />}{told ? checkText(told) : '正在检查……'}{later}
+          {sheet && (!sheet.on ? '未选择模型，不再检查新内容。' : sheet.off && '自动检查已关闭。')}
+        </span>
       </p>
       {groups.map(({ name, rows }) => (
         <section key={name} aria-label={name}>
@@ -77,6 +80,7 @@ function Nothing({ batch, sheet, now, onModel }: Pick<CheckPageProps, 'batch' | 
   }
   if (batch?.state === 'failed') return <EmptyState icon="alert" title="没有检查完" note={checkText(batch).replace(/^没有检查完：/, '')} />;
   const at = sheet?.checkedAt ?? batch?.beganAt, day = at ? dateText(at, now) : '', later = batch && sheet && laterText(batch, sheet, now);
-  const note = later ?? (batch ? `${day}${checkText(batch)}` : day ? `${day}已检查，没有新存的内容。` : '每天晚上 9 点检查一次。');
-  return <EmptyState icon="cat-checklist" title="没有需要确认的内容" note={note} />;
+  const note = later ?? (batch ? `${day}${checkText(batch)}` : day ? `${day}已检查，没有新存的内容。` : sheet?.off ? '' : '每天晚上 9 点检查一次。');
+  const off = sheet?.off ? '自动检查已关闭，可在设置中打开，或点「立即检查」。' : '';
+  return <EmptyState icon="cat-checklist" title="没有需要确认的内容" note={note + off} />;
 }

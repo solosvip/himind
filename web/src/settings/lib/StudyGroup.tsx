@@ -6,6 +6,7 @@ import { CHATGPT_ID, STUDY_SIGN, type StudyAct, type WindowShell } from '../../b
 import { Button, showToast, StatusMark, Switch, useNow } from '../../parts';
 import { Group, Row } from './Group';
 import { toolFor } from './localTools';
+import { paidBy } from './paidBy';
 import { StudyOlderSheet } from './StudyOlderSheet';
 import { STUDY_BUTTONS, studyRows } from './studyState';
 import { useRemote, valueOf } from './useRemote';
@@ -34,8 +35,8 @@ export function StudyGroup({ shell, online }: { shell: WindowShell; online: bool
     else showToast(result.reason === 'offline' ? '无法连接后台，操作未完成' : result.message, { icon: 'alert' });
     return result.ok;
   };
-  const paid = chosen === CHATGPT_ID || (ai && chosen && toolFor(ai, chosen)) ? '使用订阅中的额度' : '会产生接口费用';
-  const desc = ai && !chosen ? '尚未选择模型，请在「AI 功能」中为「知识树沉淀」选择' : `每存一条收藏读一遍，将其中的说法写进知识树，${paid}`;
+  const paid = chosen === CHATGPT_ID || !!(ai && chosen && toolFor(ai, chosen));
+  const desc = ai && !chosen ? '尚未选择模型，请在「AI 功能」中为「知识树沉淀」选择' : `每存一条收藏读一遍，将其中的说法写进知识树，${paidBy(paid)}`;
   return (
     <>
       <Group title={TITLE} warn="自己添加的文件在 10 分钟后读取；设为「不给其他 AI 看」的内容不会读取。" data-group={TITLE}>

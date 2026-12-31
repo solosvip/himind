@@ -30,8 +30,10 @@ public enum CheckAPI {
         public var left: Int
         /// 上回看完是什么时候；那回没有新存的也算
         public var checkedAt: Date?
-        public init(on: Bool, running: Bool = false, batch: Int64? = nil, left: Int = 0, checkedAt: Date? = nil) {
-            (self.on, self.running, self.batch, self.left, self.checkedAt) = (on, running, batch, left, checkedAt)
+        /// 用户关掉了「每天自动检查」（待定第 302 张）：只等他点「立即检查」；开着的不写
+        public var off: Bool?
+        public init(on: Bool, running: Bool = false, batch: Int64? = nil, left: Int = 0, checkedAt: Date? = nil, off: Bool? = nil) {
+            (self.on, self.running, self.batch, self.left, self.checkedAt, self.off) = (on, running, batch, left, checkedAt, off)
         }
     }
 }

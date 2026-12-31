@@ -18,9 +18,9 @@ describe('功能分配里列哪几样', () => {
     for (const id of ['claude', 'm1']) expect(desc('knowledgeSettle', id)).toBe('将收藏中的说法核对后写进知识树');
     expect(desc('knowledgeSplit', 'm1')).toBe('按拆解方向，从收藏中提取内容');
     expect(desc('quickDecide', 'm1')).toContain('准确度不如专门的决策模型');
-    expect(desc('quickDecide', 'm2')).toBe('新收藏自动归类，有把握的才放进分类');
+    expect(desc('quickDecide', 'm2')).toBe('按内容将收藏放进合适的分类');
     // 认提示词和归类是同一次提问：没选自动归类的，写着「自动找出」就是假话
-    expect(desc('promptGather', 'm1', { quickDecide: 'm2' })).toBe('自动找出新收藏中可直接复制的提示词，单独保存');
+    expect(desc('promptGather', 'm1', { quickDecide: 'm2' })).toBe('找出收藏中可直接复制的提示词，单独保存');
     expect(desc('promptGather', 'm1')).toBe('未选择自动归类的模型，新收藏中的提示词不会自动识别');
   });
 });

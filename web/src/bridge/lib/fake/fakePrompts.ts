@@ -51,7 +51,7 @@ export interface FakePromptsControls {
   chinese: FakePromptChinese;
 }
 
-type Around = () => { ai: { uses: Record<string, string | undefined> }; items: readonly WireItem[] };
+type Around = () => { ai: { uses: Record<string, string | undefined> }; settings: { automatic: { prompts: boolean } }; items: readonly WireItem[] };
 
 export function fakePrompts(around: Around, deliver: (message: unknown) => void, recordUndo: RecordUndo) {
   const params = new URLSearchParams(globalThis.location?.search ?? '');
@@ -143,7 +143,7 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void,
     return yes({
       categories: controls.categories, prompts: controls.list.filter((one) => !only || only.has(one.id)), coming: coming.reverse(),
       ...(controls.stopped && { stopped: controls.stopped }), ...(!around().ai.uses.promptGather && { unset: true }),
-      ...(!around().ai.uses.quickDecide && { manual: true }),
+      ...(!around().ai.uses.quickDecide && { manual: true }), ...(!around().settings.automatic.prompts && { off: true }),
     });
   }
 

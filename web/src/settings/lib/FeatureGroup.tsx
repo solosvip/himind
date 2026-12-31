@@ -19,11 +19,13 @@ import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 const NO_IMAGE_MODEL = '还没有图片生成模型，请先在「模型」中添加';
 
-export function FeatureGroup({ ai, chatgpt, disabled, photos, translating, intros, prompt, onUse }: {
+export function FeatureGroup({ ai, chatgpt, disabled, automatic, photos, translating, intros, prompt, onUse }: {
   ai: AIModels | undefined;
   /** ChatGPT 的登录状态（还没读到是 undefined） */
   chatgpt: ChatGPTState | undefined;
   disabled: boolean;
+  /** 选了模型就接在下面的那一行开关（AutomaticRow）：每日检查、自动归类、整理提示词、GitHub 项目介绍才有 */
+  automatic(feature: AIFeature, subscribed: boolean): ReactNode;
   /** 接在「自动归类」下面的一行：图片照画面归，不用选模型（PhotoFilingRow） */
   photos: ReactNode;
   // 下面两样没选模型时不画，但一直挂着：等知道选了哪个再去要数据，晚一拍，这一页露出来以后才冒出来几行（待定第 276 张）
@@ -97,6 +99,7 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, translating, intro
                 />
               )}
             </Row>
+            {chosen && automatic(feature.key, onPlan || !!tool)}
             {feature.key === 'translate' && translating(!!chosen, onPlan || !!tool)}
             {feature.key === 'quickDecide' && photos}
             {feature.key === 'projectIntro' && intros(!!chosen, onPlan || !!tool)}

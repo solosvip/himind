@@ -189,7 +189,7 @@ extension Library {
         let batch = try database.edits.sheet()
         let left = try batch.map(waiting)?.count ?? 0
         return .init(on: try storedAIModels().uses[AIModelAPI.Feature.dailyCheck.rawValue] != nil, running: checkingNow != nil, batch: batch, left: left,
-                     checkedAt: try checkMarks()?.last.flatMap(CoreDatabase.date))
+                     checkedAt: try checkMarks()?.last.flatMap(CoreDatabase.date), off: try automatic(.check) ? nil : true)
     }
 
     /// 单子上等他点的几处：没点过改，也没说不改
