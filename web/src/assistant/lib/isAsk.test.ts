@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import said from '../../../../app/Tests/Samples/AssistantSaid.json';
 import { isAsk } from './isAsk';
 
 test('问话、叫它做事、说得长的是一句话', () => {
@@ -17,10 +18,15 @@ test('叫它替他点的也是一句话（防：打「清空 X 的废纸篓」�
   ]) expect(isAsk(q), q).toBe(true);
 });
 
+test('himind 里点得到的，随口怎么说都到得了助手（防：打「废纸篓清空吧」回车，去搜这几个字了）', () => {
+  for (const q of [...Object.keys(said.asks), ...said.others.filter((one) => one.length > 2)]) expect(isAsk(q), q).toBe(true);
+  for (const q of ['算了换回去', '撤了吧', '先别下了', '以后都存桌面', '备份跑一次', '字清楚一点', '删掉这条', '列三个题目']) expect(isAsk(q), q).toBe(true);
+});
+
 test('防：打几个词也被交给助手，白等一趟、白花一回钱', () => {
   for (const q of [
     '露营灯', '阳台 番茄', '周老师', '@zhou_note', 'GPT-4o 价格', '哪吒', '哪吒 海报', '车把手', '整理', '多少', '写作', '周报 报告',
     '标星的', '防撤回', '撤销快捷键', '合并单元格', '改名', '新建', '去掉水印', '导出 PDF 工具', '下载工具', '打开方式', '恢复出厂', '关闭通知', '备份软件',
-    '翻译插件', '连接词', '看板', 'old bike repair', '', '？', '？！',
+    '翻译插件', '连接词', '看板', '网吧', '酒吧 设计', '时不时', '动不动', '算了笔账', '早一点', '标题公式', '自动驾驶', '归档方法', '列表', '退回机制', '改回车键', 'old bike repair', '', '？', '？！',
   ]) expect(isAsk(q), q).toBe(false);
 });
