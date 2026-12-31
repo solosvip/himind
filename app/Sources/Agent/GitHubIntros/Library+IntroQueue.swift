@@ -20,7 +20,7 @@ extension Library {
     func queueIntro(_ item: Int64, source: Source) {
         guard source == .github else { return }
         do {
-            guard try writesIntros(), try projectIntro(item: item) == nil else { return }
+            guard try writesIntros(), try automatic(.intros), try projectIntro(item: item) == nil else { return }
             try database.intros.add(item, .new)
             introBell.ring()
         } catch {

@@ -374,7 +374,8 @@ actor Backups {
                 running = BackupAPI.Running(phase: .prune, destination: target.id)
                 await prune(target, password: password, series: (look?.series ?? []) + [mac.tag])
             }
-            if outcome.result != .failed, !Task.isCancelled, BackupSchedule.drillDue(addedAt: target.addedAt, drilledAt: target.drill?.at, now: library.now()) {
+            if outcome.result != .failed, !Task.isCancelled, (try? await library.automatic(.drill)) != false,
+               BackupSchedule.drillDue(addedAt: target.addedAt, drilledAt: target.drill?.at, now: library.now()) {
                 running = BackupAPI.Running(phase: .drill, destination: target.id)
                 await drill(target, password: password)
             }

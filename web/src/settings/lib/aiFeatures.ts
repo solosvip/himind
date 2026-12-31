@@ -5,7 +5,7 @@ import type { AIFeature, AIModels } from '../../bridge';
 
 export const FEATURES: readonly { key: AIFeature; name: string; desc: string; unset: string }[] = [
   { key: 'assistant', name: '助手', desc: '在底部的框中提问，由它查找收藏和知识库后回答', unset: '未选择模型，只能搜索，无法提问' },
-  { key: 'dailyCheck', name: '每日检查', desc: '每天检查一次新存的内容，列出可能有误的，确认后才修改', unset: '未选择模型，不会检查新存的内容' },
+  { key: 'dailyCheck', name: '每日检查', desc: '检查新存的内容，列出可能有误的，确认后才修改', unset: '未选择模型，不会检查新存的内容' },
   { key: 'translate', name: '翻译', desc: '将外文内容译为中文', unset: '未选择模型，无法翻译' },
   {
     key: 'tidyTranscript',
@@ -16,7 +16,7 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
   {
     key: 'quickDecide',
     name: '自动归类',
-    desc: '新收藏自动归类，有把握的才放进分类',
+    desc: '按内容将收藏放进合适的分类',
     unset: '未选择模型，新收藏不会自动归类',
   },
   { key: 'knowledgeSplit', name: '知识库拆解', desc: '按拆解方向，从收藏中提取内容', unset: '未选择模型，无法拆解' },
@@ -29,13 +29,13 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
   {
     key: 'promptGather',
     name: '整理提示词',
-    desc: '自动找出新收藏中可直接复制的提示词，单独保存',
+    desc: '找出收藏中可直接复制的提示词，单独保存',
     unset: '未选择模型，无法整理提示词',
   },
   {
     key: 'projectIntro',
     name: 'GitHub 项目介绍',
-    desc: '新项目自动发送给所选模型，生成中文介绍并归类',
+    desc: '将项目发送给所选模型，生成中文介绍并归类',
     unset: '未选择模型，项目仅显示原有的简介',
   },
   { key: 'projectCover', name: '重做封面', desc: '在 GitHub 项目中点击「重做封面」时，生成一张新封面', unset: '未选择模型，无法重做封面' },
@@ -44,7 +44,7 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
 /** 选好了模型的一行写什么；选的这个有做不到的，换成说清楚的那一句 */
 export function chosenDesc({ key, desc }: Pick<(typeof FEATURES)[number], 'key' | 'desc'>, ai: AIModels): string {
   const id = ai.uses[key];
-  if (key === 'quickDecide' && !ai.models.find((one) => one.id === id)?.format) return '新收藏自动归类，准确度不如专门的决策模型';
+  if (key === 'quickDecide' && !ai.models.find((one) => one.id === id)?.format) return '按内容将收藏放进合适的分类，准确度不如专门的决策模型';
   // 认里面有没有提示词，和归类是同一次提问
   if (key === 'promptGather' && !ai.uses.quickDecide) return '未选择自动归类的模型，新收藏中的提示词不会自动识别';
   return desc;

@@ -87,7 +87,7 @@ gemini="[...document.querySelectorAll('.menu:not([data-leaving]) .menu-item')].f
 expect "点下拉（检查自己的准备）" "!!($gemini)"
 ab eval "$gemini.click()" >/dev/null
 expect "选了：写明项目会自动发给它；以前存的先说几个、大概多少钱（防：几百个悄悄发出去，花了一笔钱）" \
-  "$T.row('GitHub 项目介绍').querySelector('.set-desc').textContent === '新项目自动发送给所选模型，生成中文介绍并归类' \
+  "$T.row('GitHub 项目介绍').querySelector('.set-desc').textContent === '将项目发送给所选模型，生成中文介绍并归类' \
   && $(intro_label missing) === '357 个项目没有中文介绍' && $(intro_desc missing) === '接口费用约 12 元，按低价模型估算，以实际账单为准'"
 check "没点「全部生成」以前什么都没发" "$intro_posts.length === 0"
 ab eval "$pace.hold('intros'); $(intro_row missing).querySelector('button').click()" >/dev/null

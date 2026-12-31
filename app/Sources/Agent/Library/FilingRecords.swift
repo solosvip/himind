@@ -17,6 +17,8 @@ struct FilingRecords {
     static let mostMaybe = 2
 
     let database: SQLite
+    /// 问放进哪个分类；用户关了「保存后自动归类」就不问（待定第 302 张）
+    var places = true
     /// 连收藏原因一起问（第 14 张）：用户亲手放进分类的也要问，问到用户动过原因为止
     var reasons = false
     /// 连有没有提示词一起问：从哪一刻起存的才问（PromptSpotting）；不问是 nil
@@ -31,9 +33,9 @@ struct FilingRecords {
     static let openSQL = "trashed_at IS NULL AND \(ItemPages.Scope.unsortedSQL)"
     /// 还有东西可问的：能放的、原因还没被用户动过的、还没问过有没有提示词的，占一样就算
     private var askableSQL: String {
-        let any = [ItemPages.Scope.unsortedSQL] + (reasons ? ["id NOT IN (SELECT item_id FROM reason_touches)"] : [])
+        let any = (places ? [ItemPages.Scope.unsortedSQL] : []) + (reasons ? ["id NOT IN (SELECT item_id FROM reason_touches)"] : [])
             + (prompts.map { [Self.unspottedSQL(since: $0)] } ?? [])
-        return "trashed_at IS NULL AND (\(any.joined(separator: " OR ")))"
+        return "trashed_at IS NULL AND (\(any.isEmpty ? "0" : any.joined(separator: " OR ")))"
     }
 
     // MARK: - 排队

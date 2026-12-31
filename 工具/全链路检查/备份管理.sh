@@ -29,7 +29,7 @@ expect "换回每小时" "/^预计下次备份：/.test(document.querySelector('
 ev "document.querySelector('.settings [data-row=恢复演练] button').click(); true" >/dev/null
 expect "点「现在演练」：只有一个地方直接演练，做完弹一句通过、这一行写上回刚刚通过了（防：外框不转这条路、restic 的 check 和 ls 读法对不上）" \
   "[...document.querySelectorAll('.toast')].some((t) => t.textContent.startsWith('恢复演练已通过：')) && \
-  (document.querySelector('.settings [data-row=恢复演练] .set-desc')?.textContent ?? '').endsWith('已通过 · 每月自动进行一次')"
+  (document.querySelector('.settings [data-row=恢复演练] .set-desc')?.textContent ?? '').endsWith('已通过')"
 [[ -z "$(ls -A $library/缓存/恢复演练 2>/dev/null)" ]] || { print -r -- "✗ 恢复演练还原来对的文件留在资料库里：$(ls $library/缓存/恢复演练)"; exit 1; }
 print -r -- "✓ 恢复演练还原来对的文件对完就删了（防：每月在资料库里多留一份）"
 # 改备份密码（第 30 张工单）：「备份密码」那一行点「更改」，输旧密码、新密码两遍、勾抄下来、「改好」；后台用应用里带的 restic 把备份盘那份换成新密码。

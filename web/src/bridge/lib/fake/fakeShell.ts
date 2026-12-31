@@ -153,8 +153,8 @@ export function fakeTransport(): Transport {
   const filing = fakeFiling({ items: () => controls.items, changed, recordUndo: (custom) => undos.recordCustom(custom) });
   const models = fakeLocal(), comments = fakeComments(), translating = fakeAutoTranslate(() => ai.translator());
   const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator(), changed });
-  const { assistant, reports, edits } = fakeAssistant({ items: () => controls.items, categories: () => controls.categories,
-    prompted: () => prompts.controls, uses: () => ai.controls.uses, kb: kbChanged, moved: () => deliver({ type: 'assistant' }),
+  const { assistant, reports, edits } = fakeAssistant({ items: () => controls.items, categories: () => controls.categories, prompted: () => prompts.controls,
+    kb: kbChanged, uses: () => ai.controls.uses, daily: () => settings.controls.automatic.check, moved: () => deliver({ type: 'assistant' }),
     put: (next, ids) => void (Object.assign(controls, next), next.categories && deliver({ type: 'categories' }), ids.length && changed(ids)) });
   const saves = fakeSaves((folder) => settings.controls.exports.placed.includes(folder));
   // 一条的详情（删过的评论拿掉），和回给窗口的一样

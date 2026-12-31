@@ -74,6 +74,8 @@ actor Library {
     var autoTranslating: Int64?
     /// 存下的推文有视频缺地址（XVideoFiller）
     nonisolated let lostVideoBell = Bell()
+    /// 每日检查的开关动了
+    nonisolated let checkBell = Bell()
     /// 模型设置改过了：「拆」和「沉淀」停住的队伍接上（Library+AIModels）
     nonisolated let splitBell = Bell()
     /// 知识库改过了、有一件拆完了、停下了：按一下，归进知识树那件活（Settler）醒过来去看有没有要归的、要写的

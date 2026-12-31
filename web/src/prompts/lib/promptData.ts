@@ -23,6 +23,8 @@ export interface PromptsState {
   stopped: string | null;
   unset: boolean;
   manual: boolean;
+  /** 用户关掉了「保存后自动识别提示词」 */
+  off: boolean;
 }
 
 export interface PromptData {
@@ -46,7 +48,7 @@ export interface PromptData {
 type DataShell = Pick<WindowShell, 'prompts' | 'subscribe' | 'lookup'>;
 
 const START: PromptsState = {
-  status: 'loading', message: null, prompts: [], trash: [], categories: [], coming: [], stopped: null, unset: false, manual: false,
+  status: 'loading', message: null, prompts: [], trash: [], categories: [], coming: [], stopped: null, unset: false, manual: false, off: false,
 };
 const made = new WeakMap<WindowShell['prompts'], PromptData>();
 
@@ -101,9 +103,9 @@ export function createPromptData(shell: DataShell): PromptData {
         if (store.get().status !== 'ready') set({ status: reply.reason === 'offline' ? 'offline' : 'failed', message: reply.message });
         continue;
       }
-      const { prompts, stopped, unset, manual } = reply.value, coming = await dress(reply.value.coming), was = store.get();
+      const { prompts, stopped, unset, manual, off } = reply.value, coming = await dress(reply.value.coming), was = store.get();
       set({
-        status: 'ready', message: null, ...(only ? some(only, prompts) : split(prompts)), stopped, unset, manual,
+        status: 'ready', message: null, ...(only ? some(only, prompts) : split(prompts)), stopped, unset, manual, off,
         categories: kept(was.categories, reply.value.categories), coming: kept<readonly ComingItem[]>(was.coming, coming),
       });
     }

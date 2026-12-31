@@ -197,7 +197,7 @@ function Needs({ shell, facts, onPickModel }: Pick<HomeStartProps, 'shell' | 'fa
   return (
     <div className="home-start-needs">
       <Need icon="spark" name="中文介绍" done={!!intro && !old}
-        note={!intro ? '选择模型后，新收藏的项目自动发送给它，生成中文介绍并归类。' : old ? `${countText(old, ' ')} 个较早收藏的项目尚未生成。` : '已选择模型，收藏后自动生成。'}>
+        note={!intro ? '选择模型后，新收藏的项目自动发送给它，生成中文介绍并归类。' : old ? `${countText(old, ' ')} 个较早收藏的项目尚未生成。` : '已选择模型，可以生成中文介绍。'}>
         {!intro && <Button size="sm" onClick={pick('projectIntro')}>选择模型</Button>}
         {!!intro && old > 0 && <Button size="sm" busy={busy} disabled={busy} onClick={() => void fill()}>生成介绍</Button>}
       </Need>

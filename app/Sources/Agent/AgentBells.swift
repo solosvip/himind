@@ -53,6 +53,7 @@ struct AgentBells {
                 await assistant?.daily.wake()
             }
         }
+        library.checkBell.listen { [weak assistant] in Task { await assistant?.daily.wake() } }
         library.lostVideoBell.listen { [weak videoFiller] in Task { await videoFiller?.wake() } }
         library.settleBell.listen { [weak settler] in Task { await settler?.wake() } }
     }

@@ -20,11 +20,11 @@ export interface Notice {
 }
 
 /** 眼下该说哪一件，先说要用户动手的；收起来的跳过。没选整理的模型、整队停住的时候，别的都先不提 */
-export function noticeOf(state: Pick<PromptsState, 'unset' | 'stopped' | 'coming' | 'manual'>, hidden: readonly string[] = []): Notice | null {
+export function noticeOf(state: Pick<PromptsState, 'unset' | 'stopped' | 'coming' | 'manual' | 'off'>, hidden: readonly string[] = []): Notice | null {
   return noticesOf(state).find((one) => !hidden.includes(one.mark)) ?? null;
 }
 
-function noticesOf({ unset, stopped, coming, manual }: Parameters<typeof noticeOf>[0]): Notice[] {
+function noticesOf({ unset, stopped, coming, manual, off }: Parameters<typeof noticeOf>[0]): Notice[] {
   if (unset) return [{ mark: 'unset', text: '未选择整理提示词的模型，暂时无法整理收藏中的提示词', pick: 'promptGather' }];
   if (stopped) return [{ mark: `stopped:${stopped}`, text: `提示词整理已暂停：${stopped}（稍后自动重试）`, pick: null }];
   const failed = coming.filter((one) => one.phase === 'failed'), some: Notice[] = [];
@@ -34,7 +34,8 @@ function noticesOf({ unset, stopped, coming, manual }: Parameters<typeof noticeO
     const mark = `failed:${failed.map((one) => one.item).sort((a, b) => a - b).join()}`;
     some.push({ mark, text: `${countText(failed.length, ' ')} 条收藏的提示词整理失败${why ? `：${why}` : ''}`, pick: null });
   }
-  if (manual) some.push({ mark: 'manual', text: '未选择自动归类的模型，新收藏中的提示词不会自动识别', pick: 'quickDecide' });
+  // 他自己关掉的不再说
+  if (manual && !off) some.push({ mark: 'manual', text: '未选择自动归类的模型，新收藏中的提示词不会自动识别', pick: 'quickDecide' });
   return some;
 }
 

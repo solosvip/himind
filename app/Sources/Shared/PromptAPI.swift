@@ -61,14 +61,18 @@ public enum PromptAPI {
         public var unset: Bool?
         /// 没给「自动归类」选模型：新存的不会自己认出来，要用户一条条点「整理提示词」；选了的不写
         public var manual: Bool?
+        /// 用户关掉了「保存后自动识别提示词」（待定第 302 张）；开着的不写
+        public var off: Bool?
 
-        public init(categories: [Category], prompts: [Prompt], coming: [Coming] = [], stopped: String? = nil, unset: Bool? = nil, manual: Bool? = nil) {
+        public init(categories: [Category], prompts: [Prompt], coming: [Coming] = [], stopped: String? = nil, unset: Bool? = nil, manual: Bool? = nil,
+                    off: Bool? = nil) {
             self.categories = categories
             self.prompts = prompts
             self.coming = coming
             self.stopped = stopped
             self.unset = unset
             self.manual = manual
+            self.off = off
         }
     }
 

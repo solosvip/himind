@@ -5,8 +5,9 @@ import { parseSheet } from './checkProtocol';
 import { parseDone } from './editProtocol';
 
 test('现在什么样：选没选模型、哪一批、几处等着点、上回哪天看的；没选过、没看过的没有编号和日子', () => {
-  expect(parseSheet(samples.assistantCheck)).toEqual({ on: true, running: false, batch: 12, left: 2, checkedAt: new Date('2026-11-10T13:00:00Z') });
-  expect(parseSheet(samples.assistantCheckOff)).toEqual({ on: false, running: false, batch: null, left: 0, checkedAt: null });
+  expect(parseSheet(samples.assistantCheck)).toEqual({ on: true, running: false, batch: 12, left: 2, checkedAt: new Date('2026-11-10T13:00:00Z'), off: false });
+  expect(parseSheet(samples.assistantCheckOff)).toEqual({ on: false, running: false, batch: null, left: 0, checkedAt: null, off: false });
+  expect(parseSheet({ ...samples.assistantCheck, off: true })?.off, '用户关掉了自动检查').toBe(true);
   expect(parseSheet({ on: true, running: false }), '缺一样就不认，不猜').toBeNull();
 });
 

@@ -391,3 +391,4 @@ AgentTests.ComebackTests	9	1.60	4/7
 AgentTests.AutoFilingTroubleTests	4	1.60	2/7
 AgentTests.DownloadAgainTests	2	1.00	3/7
 AgentTests.TranscribeWaitsTests	5	2.00	5/7
+AgentTests.AutomaticTests	6	3.00	6/7

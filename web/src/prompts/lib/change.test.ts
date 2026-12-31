@@ -29,7 +29,7 @@ function shellWith(kept: Prompt[] = [prompt(1), prompt(2)]) {
     return Promise.resolve(message === undefined ? { ok: true, value } : { ok: false, reason: 'failed', message });
   };
   const undoable = (name: string, ...rest: unknown[]) => say(name, { value: [1], undo: ++step }, ...rest);
-  const list: PromptList = { categories: [FOOD, POSTER, REST, MOVES], prompts: kept, coming: [], stopped: null, unset: false, manual: false };
+  const list: PromptList = { categories: [FOOD, POSTER, REST, MOVES], prompts: kept, coming: [], stopped: null, unset: false, manual: false, off: false };
   const prompts = {
     list: async () => ({ ok: true, value: list }),
     star: (id: number, on: boolean) => undoable('star', id, on), retitle: (id: number, title: string) => undoable('retitle', id, title),

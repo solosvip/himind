@@ -27,6 +27,8 @@ export interface FakeCheckControls {
 export interface FakeCheckAround {
   /** 选了模型没有 */
   on(): boolean;
+  /** 每天自动检查开着没有 */
+  daily(): boolean;
   items(): readonly WireItem[];
   categories(): readonly Category[];
   prompted(): Pick<FakePromptsControls, 'list'>;
@@ -41,14 +43,14 @@ export interface FakeCheckAround {
 type Drafted = Partial<WireRow> & Pick<WireRow, 'kind'>;
 const LINES = ['讲的是怎么一步步做，没有能直接用的工具', '通篇在说怎么起标题', '推荐了一样能装上就用的东西'];
 
-export function fakeCheck({ on, items, categories, prompted, moved, add, one, set, nextRow }: FakeCheckAround) {
+export function fakeCheck({ on, daily, items, categories, prompted, moved, add, one, set, nextRow }: FakeCheckAround) {
   const scene = new URLSearchParams(globalThis.location?.search ?? '').get('check'), empty = scene === 'none';
   const controls: FakeCheckControls = { sheet: null, checkedAt: null, running: false, fresh: true, problem: null };
   const yes = (body: unknown) => ({ status: 200, body }), no = (status: number, error: string) => ({ status, body: { error } });
   const asked = () => one(controls.sheet)?.rows.filter((row) => row.state === 'asked') ?? [];
   const sheet = () => {
     const { running, sheet: batch, checkedAt } = controls;
-    return yes({ on: on(), running, batch: batch ?? undefined, left: asked().length, checked_at: checkedAt ?? undefined });
+    return yes({ on: on(), running, batch: batch ?? undefined, left: asked().length, checked_at: checkedAt ?? undefined, ...(!daily() && { off: true }) });
   };
 
   /** 两条没分类的，一条放错的 */
@@ -136,7 +138,7 @@ export function fakeCheck({ on, items, categories, prompted, moved, add, one, se
   }
 
   async function answer(method: string, path: string, raw: string | undefined) {
-    if (on() && controls.sheet === null && !controls.running) {
+    if (on() && daily() && controls.sheet === null && !controls.running) {
       if (scene === null) begin();
       else seen();
     }

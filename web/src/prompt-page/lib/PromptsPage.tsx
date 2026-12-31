@@ -112,7 +112,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
         {width === 0 || state.status === 'loading' ? null : state.status !== 'ready' ? (
           <Unread offline={state.status === 'offline'} message={state.message} again={() => data.again()} />
         ) : none && !bin ? (
-          <Blank kind={kind} width={width} tier={tier} manual={state.manual && !state.unset} inSets={all.some((one) => one.kind === kind)} />
+          <Blank kind={kind} width={width} tier={tier} manual={(state.manual || state.off) && !state.unset} inSets={all.some((one) => one.kind === kind)} />
         ) : !shown.length && !coming.length ? (
           <NoneHere view={view} found={found} empty={!all.length} />
         ) : (

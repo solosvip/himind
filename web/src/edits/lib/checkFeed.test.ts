@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { CheckSheet, EditBatch, ShellEvent } from '../../bridge';
 import { createCheckFeed } from './checkFeed';
 
-const sheet = (over: Partial<CheckSheet>): CheckSheet => ({ on: true, running: false, batch: null, left: 0, checkedAt: null, ...over });
+const sheet = (over: Partial<CheckSheet>): CheckSheet => ({ on: true, running: false, batch: null, left: 0, checkedAt: null, off: false, ...over });
 
 function desk() {
   const store = { sheet: sheet({}), asked: [] as number[] }, listeners = new Set<(event: ShellEvent) => void>();

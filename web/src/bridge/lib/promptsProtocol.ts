@@ -158,6 +158,8 @@ export interface PromptList {
   unset: boolean;
   /** 没给「自动归类」选模型：新收藏里的提示词不会自己认出来，要一条条点「整理提示词」 */
   manual: boolean;
+  /** 用户关掉了「保存后自动识别提示词」（待定第 302 张） */
+  off: boolean;
 }
 
 export interface PromptsApi {
@@ -238,7 +240,7 @@ export function parsePrompts(body: unknown): PromptList | null {
   if (!isFields(body)) return null;
   const categories = every(body.categories, parseCategory), prompts = every(body.prompts, parsePrompt), coming = every(body.coming, parseComing);
   return categories && prompts && coming
-    && { categories, prompts, coming, stopped: text(body.stopped), unset: body.unset === true, manual: body.manual === true };
+    && { categories, prompts, coming, stopped: text(body.stopped), unset: body.unset === true, manual: body.manual === true, off: body.off === true };
 }
 
 function every<T>(list: unknown, parse: (raw: Record<string, unknown>) => T | null): T[] | null {

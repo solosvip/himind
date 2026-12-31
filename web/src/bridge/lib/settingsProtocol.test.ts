@@ -38,6 +38,7 @@ describe('后台回的设置页那几条网页都读得懂', () => {
       webDot: false,
       webDotHidden: ['juejin.cn', 'sspai.com'],
       photoFiling: false,
+      automatic: { filing: false, intros: true, prompts: true, check: true, drill: true },
     });
     // 旧后台没写改过的快捷键：算没改过；写的不是字：读不懂（待定第 40 张）
     expect(parseSettings({ ...samples.settings, shortcuts: undefined })?.shortcuts).toEqual({});
@@ -81,6 +82,11 @@ describe('后台回的设置页那几条网页都读得懂', () => {
     expect(parseSettings({ ...samples.settings, web_dot: 'off' })).toBeNull();
     expect(parseSettings({ ...samples.settings, photo_filing: undefined })).toMatchObject({ photoFiling: true });
     expect(parseSettings({ ...samples.settings, photo_filing: 1 })).toBeNull();
+    // 自动做的几样（待定第 302 张）：旧后台没写的算开着，多出来不认识的不管，写的不是真假读不懂
+    expect(parseSettings({ ...samples.settings, automatic: undefined })?.automatic.check).toBe(true);
+    const checkOff = parseSettings({ ...samples.settings, automatic: { check: false, later: true } })?.automatic;
+    expect(checkOff).toEqual({ filing: true, intros: true, prompts: true, check: false, drill: true });
+    expect(parseSettings({ ...samples.settings, automatic: { check: 'no' } })).toBeNull();
     expect(parseSettings({ ...samples.settings, web_dot_hidden: [1] })).toBeNull();
   });
 
@@ -221,4 +227,7 @@ test('网页发给外框的设置页那几条和样例一样：读设置、改�
   expect(body()).toEqual({ web_dot_restore: 'sspai.com' });
   void shell.settings.change({ photoFiling: false });
   expect(body()).toEqual({ photo_filing: false });
+  // 只写要改的那一个：别的窗口刚改过的不会被盖回去
+  void shell.settings.change({ automatic: { check: false } });
+  expect(body()).toEqual({ automatic: { check: false } });
 });
