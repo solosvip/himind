@@ -146,8 +146,8 @@ public enum ReportAPI {
 
     /// 凭它写的一条
     public struct Source: Codable, Sendable, Equatable {
-        /// 窗口照这四组排
-        public enum Group: String, Codable, Sendable, CaseIterable { case knowledge, item, github, prompt }
+        /// 窗口照这几组排
+        public enum Group: String, Codable, Sendable, CaseIterable { case knowledge, item, github, prompt, web }
 
         public var key: String
         public var group: Group
@@ -162,11 +162,13 @@ public enum ReportAPI {
         public var item: WindowAPI.Item?
         /// 已经删了，点不开
         public var gone: Bool?
+        /// 网页的网址
+        public var url: String?
 
         public init(key: String, group: Group, kind: AssistantAPI.Ref.Kind, title: String, note: String? = nil, id: Int64? = nil,
-                    item: WindowAPI.Item? = nil, gone: Bool? = nil) {
+                    item: WindowAPI.Item? = nil, gone: Bool? = nil, url: String? = nil) {
             (self.key, self.group, self.kind, self.title) = (key, group, kind, title)
-            (self.note, self.id, self.item, self.gone) = (note, id, item, gone)
+            (self.note, self.id, self.item, self.gone, self.url) = (note, id, item, gone, url)
         }
     }
 }

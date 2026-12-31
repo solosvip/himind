@@ -25,6 +25,8 @@ struct Deed: Sendable {
     var back: Calls?
     /// 回话里本来会去掉、这一样要留下的；列出来的每一项只留哪几格
     var keeps: Set<String> = [], only: Set<String> = []
+    /// 这一格是网址：只认他写过、给模型看过的，也能写网页的编号（AssistantWeb.link）
+    var link: String?
     /// 一回收得下几条；多的分几回叫。整份一起交的写 nil
     var most: Int? = MarkAPI.maxIds
 

@@ -10,9 +10,10 @@ extension WindowMessageSamplesTests {
         let began = Date(timeIntervalSince1970: 1_794_272_400)
         let talk = API.Talk(lines: [
             .init(id: 10, said: "有条讲纸船漂出港口的，是哪条", askedAt: began, state: .done,
-                  answer: "是编的画师发的这条[[x/101|纸船漂出港口]]，知识库里也有[[n0000000301]]。",
+                  answer: "是编的画师发的这条[[x/101|纸船漂出港口]]，知识库里也有[[n0000000301]]；网上查到的一样[[w1|漂了四十分钟]]。",
                   refs: [.init(key: "x/101", kind: .item, title: "纸船遇见纸鲸", id: 7, author: "编的画师", source: "x"),
-                         .init(key: "n0000000301", kind: .topic, title: "纸船怎么折")]),
+                         .init(key: "n0000000301", kind: .topic, title: "纸船怎么折"),
+                         .init(key: "w1", kind: .web, title: "纸船下水试验", author: "paperboat.example", url: "https://paperboat.example/water?id=1")]),
             .init(id: 11, said: "再细说说", askedAt: began.addingTimeInterval(60), state: .failed, answer: "", problem: "余额不足"),
             .init(id: 12, said: "那条讲了什么", askedAt: began.addingTimeInterval(120), state: .running, answer: "",
                   quote: "漂出港口", doing: .init(kind: .read, what: "纸船遇见纸鲸")),
@@ -92,7 +93,8 @@ extension WindowMessageSamplesTests {
             .init(kind: .table, head: ["", "薄纸", "厚纸"], rows: [["漂多久", "一刻钟", "没写到"]]), .init(kind: .figures, figures: [film]),
         ], sources: [.init(key: "n0000000301", group: .knowledge, kind: .topic, title: "纸船怎么折", note: "手工 › 折纸"),
                      .init(key: "x/101", group: .item, kind: .item, title: "纸船遇见纸鲸", gone: true),
-                     .init(key: "p5", group: .prompt, kind: .prompt, title: "纸船出港", note: "视频提示词 · 编的模型", id: 5)])
+                     .init(key: "p5", group: .prompt, kind: .prompt, title: "纸船出港", note: "视频提示词 · 编的模型", id: 5),
+                     .init(key: "w1", group: .web, kind: .web, title: "纸船下水试验", note: "paperboat.example", url: "https://paperboat.example/water?id=1")])
         #expect(try written(done) == json(sample("assistantReport")))
         let writing = API.Report(id: 5, title: "纸鲸有几种", asked: "纸鲸都有哪几种", state: .writing, checking: true, beganAt: began.addingTimeInterval(120),
                                  blocks: [], sources: [])

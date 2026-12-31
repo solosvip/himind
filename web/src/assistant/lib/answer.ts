@@ -1,6 +1,6 @@
 // 助手答的一段话怎么排（纯函数）：一段段的话、一行一个的几点；里面指着哪一条的记号 [[编号|原话]] 换成小数字，
 // 指着的几样照头一回出现的先后另列在下面，点小数字、点那一样都是去看它。后来删了的（refs 里没有）那个记号不露。
-// 规矩里叫它别写标题、粗体，写了的也认，不把星号、井号露给用户看。
+// 标题、粗体写了的也认：加粗，不把星号、井号露给用户看。
 import type { AssistantDeed, AssistantLine, AssistantRef, EditSummary } from '../../bridge';
 import { bareText, CITE, citedBits, replaceCites, type Bit } from '../../shared';
 
@@ -20,6 +20,10 @@ export interface Answer {
 }
 
 const POINT = /^\s*(?:([-•*])\s+|\d+(?:[.)]\s+|、))/;
+/** 稿子里的小标题：井号不露，字加粗 */
+const HEAD = /^#{1,6}\s+/;
+/** 单独一行的 ```：把一段稿子、代码框起来用的，不给人看 */
+const FENCE = /^\s*```[\w-]*\s*$/;
 /** 冒号后面直接跟着的一个或几个记号 */
 const AFTER_COLON = new RegExp(`([:：][ \\t]*)((?:${CITE}[ \\t]*[、，,和]?[ \\t]*)+)`, 'g');
 /** 记号前后都收了句的 */
@@ -53,12 +57,14 @@ export function readAnswer({ answer, refs }: Pick<AssistantLine, 'answer' | 'ref
   const parts: Part[] = [];
   let open = false;
   for (const line of readable({ answer, refs }).split('\n')) {
-    if (!line.trim()) {
+    if (!line.trim() || FENCE.test(line)) {
       open = false;
       continue;
     }
     const point = POINT.exec(line), last = parts.at(-1);
-    if (!point) parts.push({ kind: 'say', bits: bitsOf(line.trim().replace(/^#{1,6}\s+/, '')) });
+    const named = line.trim().replace(HEAD, '');
+    if (!point && named !== line.trim()) parts.push({ kind: 'say', bits: bitsOf(named).map((bit) => (bit.kind === 'text' ? { ...bit, strong: true } : bit)) });
+    else if (!point) parts.push({ kind: 'say', bits: bitsOf(named) });
     else {
       const ordered = !point[1], bits = bitsOf(line.slice(point[0].length).trim());
       if (open && last?.kind === 'points' && last.ordered === ordered) last.points.push(bits);
@@ -71,8 +77,17 @@ export function readAnswer({ answer, refs }: Pick<AssistantLine, 'answer' | 'ref
 
 /** 一行写得下的样子：框收着时写它 */
 export const plainAnswer = (line: Pick<AssistantLine, 'answer' | 'refs'>) =>
-  bareText(readable(line)).split('\n')
-    .map((one) => one.replace(POINT, '').replace(/^#{1,6}\s+/, '').trim()).filter(Boolean).join(' ');
+  bareText(readable(line)).split('\n').filter((one) => !FENCE.test(one))
+    .map((one) => one.replace(POINT, '').replace(HEAD, '').trim()).filter(Boolean).join(' ');
+
+/** 拷出去的稿子：分段、一行一个的照旧，记号、标题和粗体的星号不带；拿掉记号以后，标点前面空着的一格也拿掉 */
+export const copiedAnswer = (line: Pick<AssistantLine, 'answer' | 'refs'>) =>
+  bareText(readable(line)).split('\n').filter((one) => !FENCE.test(one))
+    .map((one) => one.replace(HEAD, '').replace(/ +(?=[，。；：、！？]|$)/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+/** 这么长的多半是写好的稿子，下面给一颗「复制」 */
+const COPIED = 60;
+export const isCopied = ({ state, answer }: Pick<AssistantLine, 'state' | 'answer'>) => state !== 'running' && bareText(answer).trim().length >= COPIED;
 
 /** 改过的一批，当成一样指着的东西；只改了知识库里一处的，去的是那一处 */
 export const batchRef = ({ id, title, at }: Pick<EditSummary, 'id' | 'title' | 'at'>): AssistantRef =>
@@ -83,6 +98,7 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
   switch (doing?.kind) {
     case 'think': return '正在思考';
     case 'search': return doing.what ? `正在查找「${doing.what}」` : '正在查找';
+    case 'web': return doing.what ? `正在上网搜索「${doing.what}」` : '正在上网搜索';
     case 'read': return doing.what ? `正在阅读「${doing.what}」` : '正在阅读原文';
     case 'tree': return '正在查看知识树';
     case 'write': return '正在撰写报告';

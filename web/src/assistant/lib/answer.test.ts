@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import type { AssistantDeed, AssistantRef } from '../../bridge';
-import { batchRef, doingText, endText, plainAnswer, readAnswer, soleUndo } from './answer';
+import { batchRef, copiedAnswer, doingText, endText, isCopied, plainAnswer, readAnswer, soleUndo } from './answer';
 
 const ref = (key: string, title = key): AssistantRef => ({ key, kind: 'item', title, id: 1, author: null, source: 'x' });
 const text = (words: string) => ({ kind: 'text', text: words });
@@ -42,10 +42,10 @@ describe('助手答的一段话怎么排', () => {
     expect(plainAnswer({ answer: '数组写成 [[1, 2],\n[3]]', refs: [] })).toContain('[[1, 2],');
   });
 
-  test('一行一个的几点收成一组，空一行另起一组；3.5 开头的不是第 3 点；标题、粗体的记号不露', () => {
+  test('一行一个的几点收成一组，空一行另起一组；3.5 开头的不是第 3 点；标题、粗体的记号不露，字加粗', () => {
     const { parts } = readAnswer({ answer: '## 两点\n- 一\n- **二**\n\n1. 甲\n2、乙\n3.5 倍', refs: [] });
     expect(parts).toEqual([
-      { kind: 'say', bits: [text('两点')] },
+      { kind: 'say', bits: [{ kind: 'text', text: '两点', strong: true }] },
       { kind: 'points', ordered: false, points: [[text('一')], [{ kind: 'text', text: '二', strong: true }]] },
       { kind: 'points', ordered: true, points: [[text('甲')], [text('乙')]] },
       { kind: 'say', bits: [text('3.5 倍')] },
@@ -54,15 +54,26 @@ describe('助手答的一段话怎么排', () => {
 
   test('框收着时那一行：去掉记号，几行并成一行；停下、没答成说清楚；在做哪一步写得出在找什么', () => {
     const [done, failed, running] = samples.assistantTalk.lines;
-    expect(endText({ ...done!, state: 'done', problem: null, refs: [] })).toBe('是编的画师发的这条，知识库里也有。');
+    expect(endText({ ...done!, state: 'done', problem: null, refs: [] })).toBe('是编的画师发的这条，知识库里也有；网上查到的一样。');
     expect(endText({ ...failed!, state: 'failed', problem: failed!.problem!, refs: [] })).toBe('余额不足');
     expect(endText({ state: 'stopped', answer: '写了一半', problem: null, refs: [] })).toBe('已停止');
     expect(plainAnswer({ answer: '先说结论：\n- 一\n- 二', refs: [] })).toBe('先说结论： 一 二');
     expect(doingText({ doing: { kind: 'read', what: running!.doing!.what, report: null } })).toBe('正在阅读「纸船遇见纸鲸」');
     expect(doingText({ doing: null })).toBe('正在回答');
+    expect(doingText({ doing: { kind: 'web', what: '纸船 下水', report: null } })).toBe('正在上网搜索「纸船 下水」');
     expect(doingText({ doing: { kind: 'revise', what: '纸船怎么折', report: 4 } })).toBe('正在修改报告');
     expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'can' })).toBe('改好了这一段。');
     expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'done' })).toBe('已撤销修改');
+  });
+
+  test('写好的稿子：框起来的 ``` 不露；拷出去的分段、分点照旧，不带记号、星号、井号，标点前面不剩空格；话长的才有「复制」', () => {
+    const answer = '```\n## 纸船下水\n**三只**都漂走了 [[x/1|漂走了]]。\n\n\n\n- 纸要厚 [[x/1]]\n- 底要平\n```', line = { answer, refs: [ref('x/1')] };
+    expect(readAnswer(line).parts.map((one) => one.kind)).toEqual(['say', 'say', 'points']);
+    expect(copiedAnswer(line)).toBe('纸船下水\n三只都漂走了。\n\n- 纸要厚\n- 底要平');
+    expect(plainAnswer(line)).not.toContain('```');
+    expect(isCopied({ state: 'done', answer: '改好了。[[x/1|' + '很长的一句原话'.repeat(20) + ']]' }), '话短，只是抄的原话长').toBe(false);
+    expect(isCopied({ state: 'done', answer: '一段稿子。'.repeat(20) })).toBe(true);
+    expect(isCopied({ state: 'running', answer: '一段稿子。'.repeat(20) }), '还没写完').toBe(false);
   });
 
   test('改了收藏、分类的：在归类写看到第几条；做到一半的说改好了几处，话长的只写改好了几处（后面还有一颗「撤销」）', () => {

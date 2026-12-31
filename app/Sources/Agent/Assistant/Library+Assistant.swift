@@ -67,32 +67,44 @@ extension Library {
             case "b":
                 guard let id = Int64(key.dropFirst()), let batch = try database.edits.batch(id) else { return nil }
                 return .init(key: key, kind: .edit, title: batch.title, id: id)
+            case "w":
+                guard let id = WebPageRecords.number(key), let page = try database.webPages.page(id) else { return nil }
+                return .init(key: key, kind: .web, title: page.title, author: page.site, url: page.url)
             default: return nil
             }
         }
     }
 
-    /// 答里照抄的原话回原文里核对：对得上的换成原文里那一句，对不上的只留编号，点了照样打开那一条；没有这一条的整个去掉。
-    /// 编号直接写在话里的（「x/123」）换成记号：用户不认得编号。「照 b6 改了」这种不带斜杠的，这一句里给过它的才认，换成名字
-    func checkedCites(in answer: String, seen: [AssistantHands.Seen] = []) throws -> String {
+    /// 答里照抄的原话回原文里核对：对得上的换成原文里那一句，对不上的只留编号，点了照样打开那一条；没有这一条的整个去掉；去掉记号读不通的补上原话（ReportGap）。
+    /// 编号直接写在话里的（「x/123」）换成记号：用户不认得编号。「照 b6 改了」这种不带斜杠的，这一句里给过它的才认，换成名字；网页看过的都认。
+    /// web 是网页的编号和上面的字：网页不存正文，看过的那会儿才对得了
+    func checkedCites(in answer: String, seen: [AssistantHands.Seen] = [], web: [String: String] = [:]) throws -> String {
         let real = Set(try assistantRefs(answer.matches(of: AssistantCites.loose).map { String($0.output.key) }).map(\.key))
-        let names = Dictionary(seen.map { ($0.key, $0.title) }, uniquingKeysWith: { a, _ in a })
-        let answer = AssistantCites.outside(answer) { text in
+        let pages = try assistantRefs(web.keys.sorted()).map { ($0.key, $0.title) }, marked = Set(AssistantCites.all(in: answer).map(\.key))
+        let names = Dictionary(seen.map { ($0.key, $0.title) } + pages, uniquingKeysWith: { a, _ in a })
+        let answer = AssistantCites.outside(AssistantCites.titled(answer, names)) { text in
             text.replacing(AssistantCites.loose) { match in
                 let key = String(match.output.key)
                 return real.contains(key) ? AssistantCites.Cite(key: key).mark : String(match.output.0)
             }.replacing(AssistantCites.short) { match in
-                names[String(match.output.key)].map { $0.contains("「") ? "《\($0)》" : "「\($0)」" } ?? String(match.output.0)
+                let key = String(match.output.key)
+                guard let name = names[key] else { return String(match.output.0) }
+                // 网页的带上记号，点得开
+                return (name.contains("「") ? "《\(name)》" : "「\(name)」") + (web[key] == nil || marked.contains(key) ? "" : AssistantCites.Cite(key: key).mark)
             }
         }
         var texts: [String: QuoteFinder] = [:]
         let known = Set(try assistantRefs(AssistantCites.all(in: answer).map(\.key)).map(\.key))
-        return AssistantCites.rewritten(answer) { cite in
+        func checked(_ cite: AssistantCites.Cite) -> AssistantCites.Cite? {
             guard known.contains(cite.key) else { return nil }
-            guard let quote = cite.quote, cite.key.contains("/") else { return .init(key: cite.key) }
+            guard let quote = cite.quote else { return .init(key: cite.key) }
+            if let page = web[cite.key] { return .init(key: cite.key, quote: QuoteFinder(page).exact(quote)?.text) }
+            guard cite.key.contains("/") else { return .init(key: cite.key) }
             if texts[cite.key] == nil { texts[cite.key] = (try? knowledgeText(of: cite.key)).map { QuoteFinder($0.text) } }
             return .init(key: cite.key, quote: texts[cite.key]?.exact(quote)?.text)
         }
+        // 没有的那几个连前面的空格一起去掉，再补上去掉记号就读不通的地方
+        return ReportGap.told(AssistantCites.replaced(answer) { checked($0)?.mark ?? "\u{2}" }.replacing(/[ ]*\u{2}/, with: ""))
     }
 
     /// 没开着单子、话里说到「单子」的：说的多半是每日检查那张。这句接在「他」后面

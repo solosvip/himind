@@ -141,8 +141,8 @@ expect "归完：撤销都出来了，前面的字一点没挪，框里说改好
 check "右边：新建的那一类走到最上面" "$E.bars()[0].startsWith('出门走走新建') && $E.left() === '尚未归类274'"
 ab eval "$S.\$('.askbar-more').click()" >/dev/null
 expect "展开说过的话：下面列着这一批，写着正在看" "$S.\$('.askbar[data-open] .ask-ref')?.textContent === '整理尚未归类的正在看' && !$S.animating() || $S.\$('.ask-ref')?.textContent"
-ab eval "$S.\$('.ask-undo').click()" >/dev/null
-expect "在话里点撤销：整批都撤了，那一页跟着变" "$E.all() === '全部再改一次' && $E.left() === '尚未归类2727' && !$S.\$('.ask-undo')"
+ab eval "$S.\$('.ask-acts .button').click()" >/dev/null
+expect "在话里点撤销：整批都撤了，那一页跟着变" "$E.all() === '全部再改一次' && $E.left() === '尚未归类2727' && !$S.\$('.ask-acts .button')"
 
 # 停下、走开
 ab eval "$E.go('reddit')" >/dev/null
@@ -276,7 +276,7 @@ expect "照着改好：一条挪到那一类、一条拿出来，写着照哪句
 ab eval "$S.\$('.askbar-more').click()" >/dev/null
 expect "展开说过的话：标注的几处一条条列着，号和页面上的一样" "$E.told() === '1讲的是怎么做一个Skill,2拿出来'
   && $S.\$\$('.ask-notes small').every((one) => one.textContent.length > 2) && !$S.\$('.ask-me > p') && !$S.animating() || $S.\$('.ask-me')?.textContent"
-ab eval "$S.\$('.ask-undo').click()" >/dev/null
+ab eval "$S.\$('.ask-acts .button').click()" >/dev/null
 expect "撤这一句：只退回这两处，别的没动，照哪句改的那行也没了（防：撤一句，整批都撤了）" "$E.redone() === '' && $E.left() === '尚未归类347' && $E.all() === '全部撤销'
   && $E.lead() === '51 条都看过了，这 18 条放进了现有的分类。' && $E.groups()[0].querySelector('[data-edit-item=\"' + window.__two[0] + '\"]') !== null
   || JSON.stringify([$E.redone(), $E.left(), $E.lead()])"

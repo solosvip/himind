@@ -76,24 +76,34 @@ struct WebQuotes: Sendable {
 
     // MARK: - 开一页
 
-    private func open(_ address: String) async -> PageWords? {
-        guard var url = URL(string: address, encodingInvalidCharacters: true) else { return nil }
+    private func open(_ address: String) async -> PageWords? { (try? await fetch(address)).flatMap { Self.words($0.body, $0.type) } }
+
+    /// 打开一页收回来的：跳了几回以后真在哪个网址、是哪种、内容
+    struct Page: Sendable { let url: URL, type: String, body: Data }
+    /// 打不开：不是公开的网站、那边回的不是 200、没连上
+    enum Miss: Error, Equatable { case local, status(Int), lost }
+
+    /// patience 是等多少秒没有动静算没连上。助手上网查也用它
+    func fetch(_ address: String, patience: Double = 20) async throws(Miss) -> Page {
+        guard var url = URL(string: address, encodingInvalidCharacters: true) else { throw .local }
         let session = URLSession(configuration: network)
         defer { session.invalidateAndCancel() }  // 作废例外：太长的一页只收前面一截，要掐断剩下的；Linux 上这个会话里没有任务
         for _ in 0...Self.hops {
-            guard Self.isPublic(url), let (body, response) = try? await load(url, session) else { return nil }
+            guard Self.isPublic(url) else { throw .local }
+            guard let (body, response) = try? await load(url, session, patience) else { throw .lost }
             if (300..<400).contains(response.statusCode) {
-                guard let next = response.value(forHTTPHeaderField: "Location").flatMap({ URL(string: $0, relativeTo: url)?.absoluteURL }) else { return nil }
+                guard let next = response.value(forHTTPHeaderField: "Location").flatMap({ URL(string: $0, relativeTo: url)?.absoluteURL }) else { throw .lost }
                 url = next
                 continue
             }
-            return response.statusCode == 200 ? Self.words(body, response.value(forHTTPHeaderField: "Content-Type") ?? "") : nil
+            guard response.statusCode == 200 else { throw .status(response.statusCode) }
+            return .init(url: url, type: (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased(), body: body)
         }
-        return nil
+        throw .lost
     }
 
-    private func load(_ url: URL, _ session: URLSession) async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: ask(url), timeoutInterval: 20)
+    private func load(_ url: URL, _ session: URLSession, _ patience: Double) async throws -> (Data, HTTPURLResponse) {
+        var request = URLRequest(url: ask(url), timeoutInterval: patience)
         request.setValue("*/*", forHTTPHeaderField: "Accept")
         request.setValue("*", forHTTPHeaderField: "Accept-Language")
         request.setValue("PageCheck/1.0", forHTTPHeaderField: "User-Agent")
@@ -111,18 +121,19 @@ struct WebQuotes: Sendable {
     // MARK: - 是哪种、什么编码
 
     private static func words(_ body: Data, _ type: String) -> PageWords? {
-        let type = type.lowercased()
-        if type.hasPrefix("application/pdf") || body.starts(with: Array("%PDF".utf8)) { return pdf(body) }
+        if isPDF(body, type) { return pdf(body).map { PageWords(text: $0) } }
         guard !["image/", "video/", "audio/", "font/"].contains(where: type.hasPrefix) else { return nil }
         return type.hasPrefix("text/plain") ? PageWords(text: text(body, type)) : PageWords(html: text(body, type))
     }
 
     /// 图书、论文多半是 PDF。一页用完就放掉取字时占的内存
-    private static func pdf(_ body: Data) -> PageWords? {
+    static func pdf(_ body: Data) -> String? {
         guard let document = PDFDocument(data: body), !document.isLocked else { return nil }
         let pages = (0..<min(document.pageCount, 500)).map { index in autoreleasepool { document.page(at: index)?.string ?? "" } }
-        return PageWords(text: pages.joined(separator: "\n"))
+        return pages.joined(separator: "\n")
     }
+
+    static func isPDF(_ body: Data, _ type: String) -> Bool { type.hasPrefix("application/pdf") || body.starts(with: Array("%PDF".utf8)) }
 
     /// 先当 UTF-8 读；不是的照回话头、网页自己说的编码；都没说的，中文老网站多半是 GBK
     static func text(_ body: Data, _ type: String) -> String {

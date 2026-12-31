@@ -26,7 +26,7 @@ export function FeatureGroup({ ai, chatgpt, own, disabled, automatic, photos, tr
   /** 「语义搜索」里本地模型那一项后面的短话：「未下载」；下好了没有 */
   own: string | undefined;
   disabled: boolean;
-  /** 选了模型就接在下面的那一行开关（AutomaticRow）：每日检查、自动归类、整理提示词、GitHub 项目介绍才有 */
+  /** 选了模型就接在下面的那一行开关（AutomaticRow）：助手、每日检查、自动归类、整理提示词、GitHub 项目介绍才有 */
   automatic(feature: AIFeature, subscribed: boolean): ReactNode;
   /** 接在「自动归类」下面的一行：图片照画面归，不用选模型（PhotoFilingRow） */
   photos: ReactNode;

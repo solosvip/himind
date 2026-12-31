@@ -67,7 +67,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
       ref.kind === 'item' ? ref.id === detail
         : ref.kind === 'prompt' ? ref.id === prompt
           : ref.kind === 'report' ? ref.id === report
-            : ref.kind === 'edit' ? ref.id === (edit ?? walk?.batch) : ref.key === topic && page.path.length <= 2,
+            : ref.kind === 'edit' ? ref.id === (edit ?? walk?.batch) : ref.kind !== 'web' && ref.key === topic && page.path.length <= 2,
     [spot, walk?.batch],
   );
 

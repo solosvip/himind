@@ -7,7 +7,7 @@ const base: Settings = { imageQuality: 80, imageQualityMin: 70, imageQualityMax:
   exportAsk: false, exportFolder: '', wechatLook: 'rows', wechatAutoSave: false, inboxTweetAutoSave: false, xhsAutoSave: false,
   douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false, insAutoSave: false,
   webDot: true, webDotHidden: [], photoFiling: true,
-  automatic: { filing: true, intros: true, prompts: true, check: true, drill: true } };
+  automatic: { filing: true, intros: true, prompts: true, check: true, drill: true, web: true } };
 
 /** 假外框：改设置先压着，检查自己放 */
 function fakeShell(shortcuts: Record<string, string>, online = true) {

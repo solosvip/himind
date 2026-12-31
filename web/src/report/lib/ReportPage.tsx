@@ -102,5 +102,6 @@ function Meta({ report: { state, checking, problem, beganAt, sources }, now }: {
   }
   const used = sources.length > 0 && `用了 ${sources.length} 条`, date = dateText(beganAt, now);
   if (state === 'failed') return <p className="rp-meta" data-bad="">{[date, used, `未写完：${problem ?? '模型没有回应'}`].filter(Boolean).join(' · ')}</p>;
-  return <p className="rp-meta">{[date, used, state === 'stopped' ? '写到一半停下了' : '只在你的收藏里查找，没有上网'].filter(Boolean).join(' · ')}</p>;
+  const pages = sources.filter((one) => one.kind === 'web').length, from = pages ? `其中 ${pages} 条来自网页` : '只在你的收藏里查找，没有上网';
+  return <p className="rp-meta">{[date, used, state === 'stopped' ? '写到一半停下了' : from].filter(Boolean).join(' · ')}</p>;
 }

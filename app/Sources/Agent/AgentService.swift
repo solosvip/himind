@@ -239,7 +239,7 @@ struct AgentService: Sendable {
         let saver = SaverTools(library: library, links: LinkSaver(library: library, collector: links, waiting: waiting), files: localFiles, desk: desk)
         // 助手找和读的也是给其他 AI 的那一套
         let tools = ReaderTools(library: library, search: search, finder: knowledgeFinder), door = MCPDoor(tools: tools, saver: saver), deeds = DeedDoor()
-        let assistant = Assistant(library: library, models: ai, tools: tools, door: deeds, limits: assistantLimits)
+        let assistant = Assistant(library: library, models: ai, tools: tools, door: deeds, web: .init(library, settleWeb, network), limits: assistantLimits)
         let (sharingServer, sharingError) = SharingServer.open(port: sharingPort, sharing: sharing, models: shared, readers: readers, door: door)
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, localQueue: localQueue, photoFiler: photoFiler, filer: filer,
@@ -281,7 +281,7 @@ struct AgentService: Sendable {
             let models = AIModelRoutes(book: ai, semantic: semantic)
             let chatgptRoutes = ChatGPTRoutes(account: chatgpt)
             let translate = TranslateRoutes(library: library, book: ai, translator: translator, auto: autoTranslator)
-            let phone = PhoneRoutes(inbox: inbox, bot: bot, waiting: waiting)
+            let phone = PhoneRoutes(inbox: inbox, bot: bot, waiting: waiting, links: saver.links)
             let starRoutes = StarRoutes(follower: stars, library: library)
             let backup = BackupRoutes(backups: backups)
             let restore = RestoreRoutes(restorer: restorer)

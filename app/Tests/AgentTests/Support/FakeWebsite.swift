@@ -18,10 +18,10 @@ final class FakeWebsite: @unchecked Sendable {
         return fake
     }
 
-    /// 打开公开的网址时换成打开这里（路径照原样）
+    /// 打开公开的网址时换成打开这里（路径照原样；Linux 上 .path 会吃掉末尾的斜杠，「/html/」就成了「/html」）
     var web: WebQuotes {
         let port = server?.port ?? 0
-        return WebQuotes(network: Downloads.offlineNetwork) { URL(string: "http://127.0.0.1:\(port)\($0.path)")! }
+        return WebQuotes(network: Downloads.offlineNetwork) { URL(string: "http://127.0.0.1:\(port)\($0.path(percentEncoded: true))")! }
     }
 
     var asked: [String] { lock.withLock { paths } }

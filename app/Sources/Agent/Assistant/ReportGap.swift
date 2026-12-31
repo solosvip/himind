@@ -1,7 +1,7 @@
 import Foundation
 
 /// 去掉记号读不通的地方。用户只看到一个小数字，看不到记号里的字，AI 却常拿记号里的原话当话用：「绿屋说¹。」「巴西在¹。」「水温也有讲究。¹，还容易发酸。」
-/// 前面没话的，照抄的原话写出来就通；话说到一半的，先让 AI 说全，说不全再照抄。只用在报告里，核对（ReportCheck）逐句叫。
+/// 前面没话的，照抄的原话写出来就通；话说到一半的，先让 AI 说全，说不全再照抄。报告核对（ReportCheck）逐句叫，聊天里的答话一行行叫（told）。
 enum ReportGap {
     enum Kind: Equatable {
         /// 前面没有话，或者说的是「谁说」「比如」：补上原话就通
@@ -43,6 +43,23 @@ enum ReportGap {
             case .half(let repeated): (repeated, words(quote))
             }
         }
+    }
+
+    /// 聊天里的答话：没有话的补上原话，外文的也补；话说到一半的认不准，不动。表格不管：竖线和记号里的分不开
+    static func told(_ answer: String) -> String {
+        answer.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            guard line.contains("[["), !line.contains(/^\s*\|/) else { return String(line) }
+            let head = line.prefixMatch(of: /\s*(?:(?:[-*+>]|\d+[.、)]|#+)\s+)?/)?.output ?? ""
+            let whole = walked(String(line.dropFirst(head.count))) { quote, kind in
+                switch kind {
+                case .stopped: (1, "")
+                case .empty: (0, words(quote))
+                case .half: nil
+                }
+            }
+            // 「收藏里说，¹，后面」：没有原话可补的，少一个逗号
+            return head + whole.replacing(/[，、；,;](?<marks>\s*(?:\[\[[^\[\]]*\]\]\s*)+)(?=[，。、；！？,;])/) { String($0.output.marks) }
+        }.joined(separator: "\n")
     }
 
     private static func words(_ quote: String) -> String {

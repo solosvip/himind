@@ -9,6 +9,7 @@ struct PhoneRoutes: Sendable {
     let inbox: PhoneInbox
     let bot: TelegramBot
     let waiting: WaitingLinks
+    let links: LinkSaver
 
     func handle(_ request: Request) async -> Response {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
@@ -31,6 +32,11 @@ struct PhoneRoutes: Sendable {
                 }
                 _ = try await waiting.record(github: [link], via: .window)
                 return .encoded(try await waiting.list())
+            case ("POST", PhoneAPI.save):
+                guard case .string(let url)? = try Self.only("url", request.body), !url.isEmpty else { throw Rejection.badRequest("url 要写成一段字") }
+                let outcome = try await links.save(url, via: .helper), said = try outcome.said()
+                if case .failed = outcome { throw Rejection(status: 502, message: said) }
+                return .encoded(PhoneAPI.Saved(said: said))
             case ("GET", TelegramAPI.bot): return .encoded(await bot.status())
             case ("POST", TelegramAPI.token):
                 guard case .string(let token)? = try Self.only("token", request.body) else { throw Rejection.badRequest("token 要写成一段字") }

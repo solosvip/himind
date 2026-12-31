@@ -50,7 +50,7 @@ expect "选了模型：下面多一行开关，默认开着，写花的是谁的
   "$auto?.querySelector('[role=switch]').getAttribute('aria-checked') === 'true' && $auto.querySelector('.set-desc').textContent === '有提示词的自动整理，会产生接口费用'"
 ab eval "$auto.querySelector('[role=switch]').click()" >/dev/null
 expect "关掉：后台只记下这一个，那一行写怎么自己点（防：关了以后不知道还能不能用）" \
-  "JSON.stringify(window.__fakeShell.settings.automatic) === JSON.stringify({ filing: true, intros: true, prompts: false, check: true, drill: true })
+  "JSON.stringify(window.__fakeShell.settings.automatic) === JSON.stringify({ filing: true, intros: true, prompts: false, check: true, drill: true, web: true })
     && $auto.querySelector('.set-desc').textContent === '已关闭，可在收藏的右键菜单中选择「整理提示词」'"
 ab eval "$auto.querySelector('[role=switch]').click()" >/dev/null
 expect "再打开（后面的检查照开着走）" "window.__fakeShell.settings.automatic.prompts === true"

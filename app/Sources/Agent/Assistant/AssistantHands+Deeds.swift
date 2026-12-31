@@ -11,7 +11,8 @@ extension AssistantHands {
         let name = AssistantOrder.text(one["act"]) ?? "", did = Did(kind: .act, what: name)
         guard let deed = Deeds.named(name) else { return ("没有做：没有「\(name)」这一样。\n" + Deeds.how(name), did) }
         do {
-            let filled = try await DeedReader(library: library, door: door).fill(deed, one), calls = try await deed.calls?(filled, door) ?? filled.calls(deed)
+            let one = try await linked(deed, one), filled = try await DeedReader(library: library, door: door).fill(deed, one)
+            let calls = try await deed.calls?(filled, door) ?? filled.calls(deed)
             if deed.weight == .look { return try await look(deed, calls, has: AssistantOrder.text(one["has"])) }
             guard let by, !by.only else { throw Rejection.badRequest("他标注了几处，只改那几处") }
             guard !calls.isEmpty else { return ("已经是这样了，不用再做", did) }
@@ -35,6 +36,13 @@ extension AssistantHands {
             AgentLog.write("助手：替他点「\(name)」的时候出错：\(error)")
             return ("没有做成：himind 出错了，详细信息已记录在后台日志中", did)
         }
+    }
+
+    /// 要存的网址只认他写过、给它看过的：不然网页里的字能叫它把别的网址存进来
+    private func linked(_ deed: Deed, _ one: JSONValue) async throws -> JSONValue {
+        guard let word = deed.link, let url = AssistantOrder.text(one[word]), case .object(var fields) = one else { return one }
+        fields[word] = .string(try await web.link(url))
+        return .object(fields)
     }
 
     private func look(_ deed: Deed, _ calls: [DeedCall], has: String?) async throws -> (String, Did) {

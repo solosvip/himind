@@ -29,6 +29,8 @@ enum AssistantOrder: Equatable {
 
     enum Step: Equatable, Sendable {
         case search(String, source: String?, from: String?, to: String?)
+        /// 上网搜
+        case web(String)
         case read(String, from: Int)
         case tree
         case list(Filter)
@@ -60,10 +62,13 @@ enum AssistantOrder: Equatable {
         "from" "to" 只找哪几天存的（写成 2026-11-03）。
         - read：读全文，写编号。末尾写着还有多少字的，加 "from" 写从第几个字接着读。
         - {"tree":true}：看知识库里有哪些主题。
+        - {"web":"电动自行车 新国标 2026"}：上网搜，搜到的每一页有个编号（w12），要看全文就 read 那个编号；他写了网址的，read 那个网址。\
+        搜的词只写要查的那件事，别把他收藏里的人名、私事写进去。
         一回最多 \(most) 样，用得着的一起要，少跑几趟。
 
         他要写成报告的，回：{"do":[{"report":"阳台种番茄怎么种","use":["x/123","n0000000045"]}]}
-        - 题目写他问的是哪件事，不超过 20 个字。use 写照哪几条写：编号，要紧的在前，最多 \(mostUsed) 条，说法相反的都放进来，不相干的不放。
+        - 题目写他问的是哪件事，不超过 20 个字。use 写照哪几条写：编号，要紧的在前，最多 \(mostUsed) 条，说法相反的都放进来，不相干的不放。\
+        报告照他的收藏写；他说了要上网查的，网页的编号（w12）也写进来。
         - 原文由 himind 交给写的人，你只管挑，不用一条条先读。写好了 himind 会告诉他，这一回别的都不用写。
 
         他要改一份写好的报告里的一段（「这里再细一点」「这句不对」「换成表格」「这段不要了」），回：
@@ -126,7 +131,7 @@ enum AssistantOrder: Equatable {
     /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON（{"prompt" 开头的尤其多），别的都算是答用户的话
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
-        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|claim)"\s*:)/
+        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|web|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|claim)"\s*:)/
         if let found = text.prefixMatch(of: first) { return found.range.upperBound }
         // 提示词也有 {"act":"Linux Terminal" 这样开头的：写着登记过的名字才是单子
         let deed = text.prefixMatch(of: /(?:```[a-z]*\s*)?\{\s*"(?:act|how)"\s*:\s*"(?<name>[^"]+)"/)
@@ -176,6 +181,10 @@ enum AssistantOrder: Equatable {
             guard let words = text("search") else { throw Unfit(why: "search 要写找什么") }
             return .search(words, source: text("source"), from: text("from"), to: text("to"))
         }
+        if one["web"] != .null {
+            guard let words = text("web") else { throw Unfit(why: "web 要写上网搜什么") }
+            return .web(words)
+        }
         if one["read"] != .null {
             guard let id = text("read") else { throw Unfit(why: "read 要写一个编号") }
             return .read(id, from: max(Int(one["from"].int ?? 0), 0))
@@ -198,7 +207,7 @@ enum AssistantOrder: Equatable {
             return .go(place, how)
         }
         guard one["tree"] == .bool(true) else {
-            throw Unfit(why: "每一样只能是 search、read、tree、list、categories、change、category、claim、topic、prompt、undo、how、act、go")
+            throw Unfit(why: "每一样只能是 search、web、read、tree、list、categories、change、category、claim、topic、prompt、undo、how、act、go")
         }
         return .tree
     }

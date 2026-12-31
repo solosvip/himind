@@ -6,7 +6,7 @@ import { Button, RowButton, StatusDot, tokenPx } from '../../parts';
 import { dateText, daysFrom, hourText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { AnswerText, type AnswerTextProps } from './AnswerText';
-import { doingText } from './answer';
+import { doingText, isCopied } from './answer';
 import { DeedRows, type DeedRowsProps } from './DeedRows';
 import type { useGrip } from './useGrip';
 
@@ -19,6 +19,7 @@ export interface TalkPaneProps extends RowActs {
   grip: ReturnType<typeof useGrip>;
   onAgain(line: AssistantLine): void;
   onUndo(line: AssistantLine): void;
+  onCopy(line: AssistantLine): void;
   onOlder(at: HTMLElement): void;
   onRenew(): void;
   onFold(): void;
@@ -28,7 +29,7 @@ export interface TalkPaneProps extends RowActs {
 const GAP = 3_600_000;
 const whenText = (at: Date, now: Date) => (daysFrom(at, now) ? `${dateText(at, now)} ${hourText(at)}` : hourText(at));
 
-export function TalkPane({ lines, older, grip, onAgain, onUndo, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
+export function TalkPane({ lines, older, grip, onAgain, onUndo, onCopy, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
   const log = useRef<HTMLDivElement>(null), follow = useRef(true), put = useRef(0), key = useKeyText(), now = new Date(), last = lines.at(-1);
   useLayoutEffect(() => void (follow.current = true), [last?.id]);
   useLayoutEffect(() => {
@@ -63,7 +64,7 @@ export function TalkPane({ lines, older, grip, onAgain, onUndo, onOlder, onRenew
             return (
               <Fragment key={line.id}>
                 {Math.abs(since) > GAP && <time className="ask-when">{whenText(line.askedAt, now)}</time>}
-                <Said line={line} {...answer} onUndo={onUndo} onAgain={line === last ? onAgain : undefined} />
+                <Said line={line} {...answer} {...{ onUndo, onCopy }} onAgain={line === last ? onAgain : undefined} />
               </Fragment>
             );
           })}
@@ -76,12 +77,13 @@ export function TalkPane({ lines, older, grip, onAgain, onUndo, onOlder, onRenew
 interface SaidProps extends RowActs {
   line: AssistantLine;
   onUndo(line: AssistantLine): void;
+  onCopy(line: AssistantLine): void;
   /** 最后一句没答成的，能再来一回 */
   onAgain?(line: AssistantLine): void;
 }
 
-const Said = memo(function Said({ line, onAgain, onUndo, onPick, onGoing, ...answer }: SaidProps) {
-  const { said, quote, notes, state, problem, doing, undo, deeds } = line, running = state === 'running';
+const Said = memo(function Said({ line, onAgain, onUndo, onCopy, onPick, onGoing, ...answer }: SaidProps) {
+  const { said, quote, notes, state, problem, doing, undo, deeds } = line, running = state === 'running', copied = isCopied(line);
   return (
     <section className="ask-said">
       <div className="ask-me" data-content="">
@@ -104,7 +106,12 @@ const Said = memo(function Said({ line, onAgain, onUndo, onPick, onGoing, ...ans
             {onAgain && <Button variant="secondary" size="sm" onClick={() => onAgain(line)}>重试</Button>}
           </p>
         )}
-        {undo === 'can' && <Button className="ask-undo" variant="secondary" size="sm" onClick={() => onUndo(line)}>撤销</Button>}
+        {(undo === 'can' || copied) && (
+          <div className="ask-acts">
+            {undo === 'can' && <Button variant="secondary" size="sm" onClick={() => onUndo(line)}>撤销</Button>}
+            {copied && <RowButton icon="copy" label="复制" onClick={() => onCopy(line)} />}
+          </div>
+        )}
         {undo === 'done' && <p className="ask-doing">已撤销修改</p>}
       </div>
     </section>

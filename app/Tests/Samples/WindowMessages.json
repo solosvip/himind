@@ -2365,7 +2365,7 @@
     "web_dot": false,
     "web_dot_hidden": ["juejin.cn", "sspai.com"],
     "photo_filing": false,
-    "automatic": {"filing": false, "intros": true, "prompts": true, "check": true, "drill": true},
+    "automatic": {"filing": false, "intros": true, "prompts": true, "check": true, "drill": true, "web": true},
     "image_quality": 90,
     "image_quality_max": 95,
     "image_quality_min": 70,
@@ -3859,10 +3859,11 @@
         "said": "有条讲纸船漂出港口的，是哪条",
         "asked_at": "2026-11-10T01:00:00Z",
         "state": "done",
-        "answer": "是编的画师发的这条[[x/101|纸船漂出港口]]，知识库里也有[[n0000000301]]。",
+        "answer": "是编的画师发的这条[[x/101|纸船漂出港口]]，知识库里也有[[n0000000301]]；网上查到的一样[[w1|漂了四十分钟]]。",
         "refs": [
           { "key": "x/101", "kind": "item", "title": "纸船遇见纸鲸", "id": 7, "author": "编的画师", "source": "x" },
-          { "key": "n0000000301", "kind": "topic", "title": "纸船怎么折" }
+          { "key": "n0000000301", "kind": "topic", "title": "纸船怎么折" },
+          { "key": "w1", "kind": "web", "title": "纸船下水试验", "author": "paperboat.example", "url": "https://paperboat.example/water?id=1" }
         ]
       },
       {
@@ -4221,7 +4222,8 @@
     "sources": [
       { "key": "n0000000301", "group": "knowledge", "kind": "topic", "title": "纸船怎么折", "note": "手工 › 折纸" },
       { "key": "x/101", "group": "item", "kind": "item", "title": "纸船遇见纸鲸", "gone": true },
-      { "key": "p5", "group": "prompt", "kind": "prompt", "title": "纸船出港", "note": "视频提示词 · 编的模型", "id": 5 }
+      { "key": "p5", "group": "prompt", "kind": "prompt", "title": "纸船出港", "note": "视频提示词 · 编的模型", "id": 5 },
+      { "key": "w1", "group": "web", "kind": "web", "title": "纸船下水试验", "note": "paperboat.example", "url": "https://paperboat.example/water?id=1" }
     ]
   },
   "assistantReportWriting": {

@@ -15,6 +15,7 @@ describe('和助手说话', () => {
     expect(first!.refs).toEqual([
       { key: 'x/101', kind: 'item', title: '纸船遇见纸鲸', id: 7, author: '编的画师', source: 'x' },
       { key: 'n0000000301', kind: 'topic', title: '纸船怎么折', id: null, author: null, source: null },
+      { key: 'w1', kind: 'web', title: '纸船下水试验', id: null, author: 'paperboat.example', source: null, url: 'https://paperboat.example/water?id=1' },
     ]);
     expect(second).toMatchObject({ state: 'failed', problem: '余额不足', refs: [] });
     expect(third).toMatchObject({ state: 'running', quote: '漂出港口', doing: { kind: 'read', what: '纸船遇见纸鲸' } });
@@ -26,6 +27,7 @@ describe('和助手说话', () => {
     expect(parseTalk({ lines: [{ ...done, refs: [{ key: 'x/1' }] }] })).toBeNull();
     expect(parsePast({ talks: [{ id: 3, said: '纸船' }] })).toBeNull();
     expect(parseLine({ ...asked, doing: { kind: 'dance' } })).toMatchObject({ state: 'running', doing: null });
+    expect(parseLine({ ...asked, doing: { kind: 'web', what: '纸船' } })).toMatchObject({ doing: { kind: 'web', what: '纸船' } });
   });
 
   test('改报告的一段：在改哪一份、改好了撤不撤得了都读得懂；撤掉、带上选中的字在哪一段，发的和样例一样', () => {

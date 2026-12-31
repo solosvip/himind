@@ -1,5 +1,6 @@
 // 假外框里和助手说话那几条路（助手第 05 张，照后台 app/Sources/Agent/Assistant/ 的样子回）：说过的记在内存里，刷新复原。
 // 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；「写成报告」写一份、看着报告说「再细一点」改选中的那一段（fakeReports.ts）；
+// 「上网查」指着网上的两页，「写一段」给一段够长的稿子；
 // 「归一下」归一遍类、「标星」「放进」点名改几条、带着标注的照着改那几处（fakeEdits.ts），开着主题、提示词说「这里写的不对」这类的改它（fakeKnowledgeEdits.ts）；
 // 「清空」「米灰」「打开备份设置」这类替他点（fakeDeeds.ts）；别的只回一句话。
 // 一步步走：在想 → 在找 → 在读 → 写一半 → 答完（pace 的「assistant」管一步）。没给「助手」选模型照后台回 428。
@@ -18,11 +19,12 @@ import { later } from './pace';
 
 interface WireRef {
   key: string;
-  kind: 'item' | 'topic' | 'entry' | 'prompt' | 'report';
+  kind: 'item' | 'topic' | 'entry' | 'prompt' | 'report' | 'web';
   title: string;
   id?: number;
   author?: string;
   source?: string;
+  url?: string;
 }
 
 interface WireLine {
@@ -35,7 +37,7 @@ interface WireLine {
   quote?: string;
   notes?: AssistantNote[];
   doing?: {
-    kind: 'think' | 'search' | 'read' | 'tree' | 'write' | 'check' | 'revise' | 'change' | 'sort' | 'act';
+    kind: 'think' | 'search' | 'web' | 'read' | 'tree' | 'write' | 'check' | 'revise' | 'change' | 'sort' | 'act';
     what?: string;
     report?: number;
     edit?: number;
@@ -60,6 +62,11 @@ export interface FakeAssistantControls {
 export type FakeAssistantAround = Omit<FakeReportsAround, 'prompts'> & Omit<FakeEditsAround, 'daily'> & FakeDeedsAround;
 
 const CLIP = 24;
+/** 写出来的一段稿子：够长，下面有「复制」 */
+const DRAFT = [
+  '## 纸船下水', '周末折了三只纸船，一只比一只大。头一只刚下水就歪了，**船底没有压平**；第二只漂到了对岸，被一只鸭子当成了伴。', '',
+  '- 纸要厚一点', '- 船底压两遍',
+].join('\n');
 
 export function fakeAssistant(around: FakeAssistantAround) {
   const { items, moved } = around, reports = fakeReports({ ...around, prompts: () => around.prompted().list });
@@ -91,7 +98,16 @@ export function fakeAssistant(around: FakeAssistantAround) {
   });
   const quoteOf = (item: WireItem) => item.lead.split(/[\n。！？]/)[0]!.trim().slice(0, CLIP);
 
+  /** 上网查到的两页：一页有原话，一页只提到 */
+  const WEB: WireRef[] = [
+    { key: 'w1', kind: 'web', title: '纸船下水试验记录', author: 'paperboat.example', url: 'https://paperboat.example/water?id=1' },
+    { key: 'w2', kind: 'web', title: '哪种纸泡了水不散', author: 'zhi.example', url: 'https://zhi.example/a' },
+  ];
+  const FOUND = '收藏里没有讲到，下面是网上查到的：\n\n- 牛皮纸折的漂得最久[[w1|牛皮纸折的漂了四十分钟]]\n- 打过蜡的泡了水也不散[[w2]]\n\n两页说的都是静水，流水里没有查到。';
+
   function reply(said: string): Pick<WireLine, 'answer' | 'refs'> {
+    if (said.includes('上网查')) return { answer: FOUND, refs: WEB };
+    if (said.includes('写一段')) return { answer: DRAFT, refs: [] };
     const from = items().filter((one) => one.source === 'x' && !one.trashed && one.lead), one = from[6] ?? from[0], other = from[8] ?? from[0];
     if (!one || !other) return { answer: '收藏里还没有内容。', refs: [] };
     if (said.includes('是哪条')) {
@@ -235,7 +251,7 @@ export function fakeAssistant(around: FakeAssistantAround) {
     controls.outcome = null;
     const half = answer.slice(0, Math.floor(answer.length / 2)).replace(/\[\[[^\]]*$/, '');
     const steps: Partial<WireLine>[] = [
-      { doing: { kind: 'search', what: line.said.slice(0, 80) } },
+      { doing: { kind: refs[0]?.kind === 'web' ? 'web' : 'search', what: line.said.slice(0, 80) } },
       ...(refs[0] ? [{ doing: { kind: 'read', what: refs[0].title } } as Partial<WireLine>] : []),
       ...(half ? [{ doing: undefined, answer: half }] : []),
       { doing: undefined, answer, refs, state, ...(problem && { problem }), ...(done && { deeds: done }) },

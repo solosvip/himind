@@ -4,7 +4,7 @@
 import { LOCAL_VECTORS_ID, type AIFeature, type AIModels } from '../../bridge';
 
 export const FEATURES: readonly { key: AIFeature; name: string; desc: string; unset: string }[] = [
-  { key: 'assistant', name: '助手', desc: '在底部的框中提问，由它查找收藏和知识库后回答', unset: '未选择模型，只能搜索，无法提问' },
+  { key: 'assistant', name: '助手', desc: '在底部的框中提问或提出要求，由它查找、撰写或代为操作', unset: '未选择模型，只能搜索，无法提问' },
   { key: 'semanticSearch', name: '语义搜索', desc: '按含义搜索文字，图片和视频画面需使用本地模型才能搜索', unset: '未选择模型，只能按关键词搜索' },
   { key: 'dailyCheck', name: '每日检查', desc: '检查新存的内容，列出可能有误的，确认后才修改', unset: '未选择模型，不会检查新存的内容' },
   { key: 'translate', name: '翻译', desc: '将外文内容译为中文', unset: '未选择模型，无法翻译' },

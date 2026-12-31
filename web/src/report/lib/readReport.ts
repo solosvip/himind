@@ -87,7 +87,7 @@ export function reportText(report: Report, now: Date): string {
   };
   const sources = report.sources.map((one, at) => {
     const title = bareText(titleOf(one)).replace(/\s+/g, ' ').slice(0, 80);
-    return `${at + 1}. ${[title, one.item?.authorName, one.item?.url].filter(Boolean).join('，')}`;
+    return `${at + 1}. ${[title, one.item?.authorName, one.item?.url ?? one.url].filter(Boolean).join('，')}`;
   });
   const parts = [`# ${report.title}`, dateText(report.beganAt, now), ...report.blocks.map(block), '## 来源', sources.join('\n')];
   return parts.filter((one) => one !== null).join('\n\n');

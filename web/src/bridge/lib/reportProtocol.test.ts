@@ -29,7 +29,9 @@ describe('助手写的报告', () => {
     expect(report.blocks[4]).toMatchObject({ figures: [{ key: 'p5', film: true, width: null }] });
     expect(report.sources.map((one) => [one.group, one.kind, one.gone, one.note, one.id])).toEqual([
       ['knowledge', 'topic', false, '手工 › 折纸', null], ['item', 'item', true, null, null], ['prompt', 'prompt', false, '视频提示词 · 编的模型', 5],
+      ['web', 'web', false, 'paperboat.example', null],
     ]);
+    expect(report.sources.map((one) => one.url)).toEqual([undefined, undefined, undefined, 'https://paperboat.example/water?id=1']);
     expect(parseReport(samples.assistantReportWriting)).toMatchObject({ state: 'writing', checking: true, blocks: [], sources: [] });
     expect(parseLine(samples.assistantReporting)).toMatchObject({ doing: { kind: 'write', what: '纸船怎么折', report: 4 }, refs: [{ kind: 'report', id: 4 }] });
   });

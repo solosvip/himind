@@ -72,9 +72,9 @@ actor Assistant {
     /// 没压成的那回原话有多长：再攒四分之一才又试，不每句都白问一回
     var unfolded = 0
 
-    init(library: Library, models: AIModelBook, tools: ReaderTools, door: DeedDoor = DeedDoor(), limits: Limits = Limits()) {
+    init(library: Library, models: AIModelBook, tools: ReaderTools, door: DeedDoor = DeedDoor(), web: AssistantWeb, limits: Limits = Limits()) {
         (self.library, self.models, self.limits) = (library, models, limits)
-        hands = AssistantHands(library: library, tools: tools, door: door)
+        hands = AssistantHands(library: library, tools: tools, door: door, web: web)
         daily = DailyCheck(library: library, models: models, limits: limits.daily)
     }
 
@@ -193,7 +193,8 @@ actor Assistant {
             switch result {
             case .success(let text):
                 let seen = try await library.assistantSeen(for: [line.id])[line.id] ?? []
-                try await library.endAssistantLine(line.id, .done, answer: try await library.checkedCites(in: text, seen: seen))
+                let web = await hands.web.words(of: AssistantCites.all(in: text).map(\.key) + AssistantCites.pages(in: text))
+                try await library.endAssistantLine(line.id, .done, answer: try await library.checkedCites(in: text, seen: seen, web: web))
             case .failure where Task.isCancelled: try await library.endAssistantLine(line.id, .stopped, answer: draft.shown)
             case .failure(let failure): try await library.endAssistantLine(line.id, .failed, answer: draft.shown, problem: failure.plain)
             }
@@ -207,12 +208,15 @@ actor Assistant {
     /// 问一回；它回的是单子就照着做，把结果交回去再问，直到它答话
     private func reply(to line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?], _ draft: Draft) async -> Result<String, AIClient.Failure> {
         draft.begin(line.notes.isEmpty ? .init(kind: .search, what: String(line.said.prefix(80))) : .init(kind: .change))
-        let found = await hands.look(for: line, most: limits.first), by = Library.EditBy(line, asker.name)
+        // 网址要在这段聊天里出现过才打得开
+        await hands.web.begin(line.talk, ((try? await library.assistantLines(of: line.talk, all: true)) ?? []).flatMap { [$0.said, $0.answer] })
+        let by = Library.EditBy(line, asker.name), found = await looked(for: line, by, draft)
         var turn = Turn(line: line, chosen: chosen, said: AssistantScript.said(line, library.timeZone), found), broken = 0, isMade = false
         // left：这一回以后还能再问几回
         for left in (0..<limits.rounds).reversed() {
             if Task.isCancelled { return .failure(LocalTalk.cancelled) }
             draft.begin(.init(kind: .think))
+            await hands.web.hear(turn.now)
             let said: String
             switch await ask(turn, asker, draft) {
             case .success(let text): said = text
@@ -223,6 +227,10 @@ actor Assistant {
                 isMade = true  // 只提一回
                 turn.next(said, AssistantOrder.unmadeTold)
             case .answer(let text):
+                if left > 0, !isMade, let told = turn.unsaved(await hands.web.knowsAny) {
+                    turn.remind(said, told)
+                    continue
+                }
                 answered(line.id)
                 return .success(text)
             case .report(let title, var use):
@@ -261,6 +269,17 @@ actor Assistant {
             }
         }
         return .failure(.init(message: "连续查找 \(limits.rounds) 次仍没有得出答案，已停止。请把问题说得更具体一些，再试一次"))
+    }
+
+    /// 头一遍先找好的。他写了网址的，那一页也先打开：弱的模型常常不去开，转去搜别的
+    private func looked(for line: AssistantRecords.Line, _ by: Library.EditBy, _ draft: Draft) async -> (text: String, did: [AssistantHands.Did]) {
+        let found = await hands.look(for: line, most: limits.first), pages = AssistantWeb.addresses(in: line.said)
+        guard !pages.isEmpty, !Task.isCancelled else { return found }
+        await hands.web.hear(line.said)
+        let opened = await hands.run(pages.map { .read($0, from: 0) }, by: by) { draft.begin($0) }
+        // 只在规矩里写了怎么存，弱的模型想不起来，读完就去总结
+        let saving = AssistantOrder.asksSaving(line.said) ? #"他叫你把网址存下来的，写 {"do":[{"act":"\#(Deeds.saveLink)","url":"\#(pages[0])"}]}。"# : nil
+        return ([found.text, opened.text, saving].compactMap(\.self).joined(separator: "\n\n"), found.did + opened.did)
     }
 
     /// 照标注改到哪了：都改好了的回聊天里答的那句，还有没改的说是哪几处
