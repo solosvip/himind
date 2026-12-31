@@ -17,7 +17,7 @@ struct AgentBells {
     let autoTranslator: AutoTranslator
     let videoFiller: XVideoFiller
 
-    func listen(to library: Library) {
+    func listen(to library: Library, _ assistant: Assistant) {
         // 视频下好了、选了马上转：资料库排上以后叫它接着转；新存的排进语义索引，叫它接着算
         library.transcriptionBell.listen { [weak transcriber] in Task { await transcriber?.wake() } }
         library.semanticBell.listen { [weak semanticWorker, weak photoFiler] in
@@ -39,13 +39,16 @@ struct AgentBells {
         }
         library.shotBell.listen { [weak shotFinder] in Task { await shotFinder?.wake() } }
         library.translateBell.listen { [weak autoTranslator] in Task { await autoTranslator?.wake() } }
-        library.splitBell.listen { [weak extractor, weak settler, weak introWriter, weak promptGatherer, weak autoTranslator] in
+        // 每日检查：到点没到点它自己算，开机时、改过模型以后叫它看一眼
+        Task { await assistant.daily.wake() }
+        library.splitBell.listen { [weak extractor, weak settler, weak introWriter, weak promptGatherer, weak autoTranslator, weak assistant] in
             Task {
                 await extractor?.carryOn()
                 await settler?.carryOn()
                 await introWriter?.carryOn()
                 await promptGatherer?.carryOn()
                 await autoTranslator?.carryOn()
+                await assistant?.daily.wake()
             }
         }
         library.lostVideoBell.listen { [weak videoFiller] in Task { await videoFiller?.wake() } }

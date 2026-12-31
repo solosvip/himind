@@ -10,6 +10,7 @@ struct AssistantRoutes: Sendable {
         do {
             if ReportAPI.paths.contains(request.path) { return try await ReportRoutes(assistant: assistant).handle(request) }
             if EditAPI.paths.contains(request.path) { return try await EditRoutes(library: assistant.library).handle(request) }
+            if CheckAPI.paths.contains(request.path) { return try await CheckRoutes(daily: assistant.daily, library: assistant.library).handle(request) }
             switch (request.method, request.path) {
             case ("GET", AssistantAPI.talk): return .encoded(try await assistant.talk())
             case ("GET", AssistantAPI.line):

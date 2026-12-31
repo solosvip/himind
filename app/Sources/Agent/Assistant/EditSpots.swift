@@ -29,7 +29,7 @@ struct KnownEdit: Codable, Equatable, Sendable {
     var quote: Quote?
     /// 原来那样是用户自己改的
     var mine = false
-    /// 知识库的哪一回
+    /// 知识库的哪一回；空着的是每日检查列的，还没改过
     var turn = ""
 
     /// 退回时报「后来又改过」，说的是不是它
@@ -58,6 +58,9 @@ struct PromptEdit: Codable, Equatable, Sendable {
     var did: Did
     /// 原来那样是用户自己改的
     var mine = false
+
+    /// 放进废纸篓
+    var isTrashing: Bool { if case .trashed(nil, _?) = did { true } else { false } }
 }
 
 extension KnownEdit {

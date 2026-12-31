@@ -329,7 +329,7 @@ extension Library {
     func edit(_ one: AssistantOrder.Undo, by: EditBy? = nil) throws -> String {
         let name = "b\(one.batch)"
         guard try database.edits.batch(one.batch) != nil else { throw Rejection.badRequest("没有 \(name) 这一批改动") }
-        let rows = Self.counted(try database.edits.rows(of: one.batch))
+        let rows = try counted(in: one.batch)
         var picked: [Int64]?
         if !one.only.isEmpty {
             let ids = try one.only.flatMap { key -> [Int64] in
@@ -340,6 +340,11 @@ extension Library {
             guard !ids.isEmpty else { throw Rejection.badRequest("\(name) 里没有这几处。先 read \(name) 看它改了哪几处") }
             picked = ids
         }
+        // 每日检查列的，他说不用改
+        let isSheet = try !one.redo && one.batch == database.edits.sheet()
+        let waiting = isSheet ? rows.filter { $0.state == .undone && picked?.contains($0.id) == true }.map(\.id) : []
+        if !waiting.isEmpty { _ = try decline(.init(batch: one.batch, rows: waiting, on: true)) }
+        if !waiting.isEmpty, waiting.count == picked?.count { return "记下了，这 \(waiting.count) 处不改，以后也不再列" }
         // 他标注了几处的：没写是哪几处就是那几处；没写别的话，没标注的不动
         let notes = (by?.notes ?? []).filter { $0.batch == one.batch }, before = Set(rows.filter { $0.state == .done }.map(\.id))
         var kept = Set(try unpicked(notes, picked, redo: one.redo, by)), others = picked

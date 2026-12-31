@@ -19,7 +19,7 @@ public enum AssistantAPI {
     public static let reopen = "/v1/assistant/reopen"
     /// POST One 撤掉这一句改的，回 Talk。后来又改过的、正在改的 409；改了好几处的，撤得了的都撤，一处都撤不了才 409
     public static let undo = "/v1/assistant/undo"
-    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo]).union(ReportAPI.paths).union(EditAPI.paths)
+    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo]).union(ReportAPI.paths).union(EditAPI.paths).union(CheckAPI.paths)
 
     public static let noModelStatus = 428
     public static let noModel = "未选择模型，请在设置的「AI 功能」中为「助手」选择"

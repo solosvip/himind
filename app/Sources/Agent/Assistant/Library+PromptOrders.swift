@@ -88,14 +88,16 @@ extension Library {
 
     private static let kindNames: [(kind: PromptAPI.Kind, name: String)] = [(.image, "图片"), (.video, "视频"), (.web, "前端"), (.text, "文字")]
 
-    private func promptShelves() throws -> [PromptEdit.Shelf] {
+    func promptShelves() throws -> [PromptEdit.Shelf] {
         try database.prompts.categories().map { one in
             .init(kind: one.kind.rawValue, id: one.id, path: "\(Self.kindNames.first { $0.kind == one.kind }?.name ?? "") › \(one.name)")
         }
     }
 
+    func hasPromptShelf(_ id: Int64) throws -> Bool { try promptShelves().contains { $0.id == id } }
+
     /// 「图片 › 风景」；只写了小类名的，先在它现在那一类里找
-    private func promptShelf(_ name: String, beside kind: String) throws -> PromptEdit.Shelf {
+    func promptShelf(_ name: String, beside kind: String) throws -> PromptEdit.Shelf {
         let all = try promptShelves(), parts = name.split(separator: /\s*[›>]\s*/).map(String.init), last = parts.last ?? ""
         let found = all.filter { $0.path.hasSuffix(" › " + last) && (parts.count < 2 || $0.path == "\(parts[0]) › \(last)") }
         if let one = found.first(where: { $0.kind == kind }) ?? found.first { return one }

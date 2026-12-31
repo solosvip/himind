@@ -321,6 +321,7 @@ AgentTests.AssistantSortTests	5	-	1/7
 AgentTests.AssistantNoteTests	6	-	1/7
 AgentTests.AssistantKnowledgeTests	8	-	1/7
 AgentTests.AssistantPromptTests	3	-	2/7
+AgentTests.DailyCheckTests	7	-	1/7
 AgentTests.AIEffortTests	6	4.34	3/7
 AgentTests.BiliCaptionsTests	7	1.45	7/7
 AgentTests.BiliCommentsTests	6	0.66	1/7

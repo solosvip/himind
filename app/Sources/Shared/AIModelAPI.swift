@@ -58,6 +58,8 @@ public enum AIModelAPI {
         case promptGather
         /// 助手：用户和它说话，它替他找、读、写、改（助手第 02 张）
         case assistant
+        /// 每日检查：每天把新存的看一遍，像是不对的列出来等用户点（助手第 09 张）。选用以前也要用户点一回同意
+        case dailyCheck
     }
 
     /// 思考深度：答以前想多少（本机 AI 工具第 12 张，2026-12-25 用户要的）。越深答得越仔细，也越慢、越费额度。
@@ -148,8 +150,10 @@ public enum AIModelAPI {
         public var looked: [String]
         /// 用来快速决策以前还要用户点一回同意的那几个的编号：内容会发到这台电脑外面、发给的这一家还没同意过
         public var toAgree: [String]
+        /// 用来每日检查以前还要同意的那几个：多发知识库里的句子，另外问一回
+        public var toAgreeChecks: [String]
         public init(models: [Model], uses: [String: String], toolModels: [String: String] = [:], efforts: [String: Effort] = [:], local: [LocalTool] = [],
-                    searching: Bool = false, looked: [String] = [], toAgree: [String] = []) {
+                    searching: Bool = false, looked: [String] = [], toAgree: [String] = [], toAgreeChecks: [String] = []) {
             self.models = models
             self.uses = uses
             self.toolModels = toolModels
@@ -158,6 +162,7 @@ public enum AIModelAPI {
             self.searching = searching
             self.looked = looked
             self.toAgree = toAgree
+            self.toAgreeChecks = toAgreeChecks
         }
     }
 
