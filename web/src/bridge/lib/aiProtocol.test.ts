@@ -123,7 +123,7 @@ test('名单写得不对整个算读不懂；后台多了这一版不认的功�
 
 test('测试的结果：通的、不通的', () => {
   expect(parseTested(samples.tested)).toEqual({ ok: true, seconds: 0.8, message: '' });
-  expect(parseTested(samples.testFailed)).toEqual({ ok: false, seconds: 0.25, message: '密钥无效或没有权限（401）。接口返回：Incorrect API key provided' });
+  expect(parseTested(samples.testFailed)).toEqual({ ok: false, seconds: 0.25, message: '密钥无效（401）。接口返回：Incorrect API key provided' });
   expect(parseTested({ ok: true, seconds: -1, message: '' })).toBeNull();
 });
 

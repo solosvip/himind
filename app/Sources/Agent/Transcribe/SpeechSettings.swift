@@ -11,12 +11,14 @@ actor SpeechSettings {
     private let library: Library
     private let secrets: any AISecrets
     private let session: URLSession
+    private let again: AskAgain
     private let local: SpeechSetup
 
-    init(library: Library, secrets: any AISecrets, network: URLSessionConfiguration, local: SpeechSetup) {
+    init(library: Library, secrets: any AISecrets, network: URLSessionConfiguration, local: SpeechSetup, pace: AskPace = AskPace()) {
         self.library = library
         self.secrets = secrets
         session = OnlineSpeech.session(network)
+        again = AskAgain(pace)
         self.local = local
     }
 
@@ -51,7 +53,8 @@ actor SpeechSettings {
 
     func test(_ trial: TranscribeAPI.Trial) async -> TranscribeAPI.Tested {
         let key = trial.key ?? (try? secrets.key(for: Self.account)) ?? nil
-        return await OnlineSpeech(url: trial.url, model: trial.model.trimmingCharacters(in: .whitespacesAndNewlines), key: key, session: session).test()
+        return await OnlineSpeech(url: trial.url, model: trial.model.trimmingCharacters(in: .whitespacesAndNewlines), key: key, session: session,
+                                  again: AskAgain(.test)).test()
     }
 
     /// 现在转不了（engine 是 nil）时怎么说：没选、选了网上的没填好是 noEngine；选了本机模型的说它没下好还是关着
@@ -71,7 +74,7 @@ actor SpeechSettings {
         guard stored.ready else { return nil }
         if stored.engine == .local { return await local.engine() }
         let key = try? secrets.key(for: Self.account)
-        return OnlineSpeech(url: stored.url, model: stored.model, key: key ?? nil, session: session)
+        return OnlineSpeech(url: stored.url, model: stored.model, key: key ?? nil, session: session, again: again)
     }
 
 }

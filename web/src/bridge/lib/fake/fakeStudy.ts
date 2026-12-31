@@ -65,7 +65,7 @@ export function fakeStudy(push: (ids: string[]) => void) {
     money && Object.fromEntries(Object.entries(money).map(([name, value]) => [name, (value as number) * count]));
   const state = () => {
     const { today, waiting, filling, held, failed, items, each, week, stopped, paused, until } = controls;
-    const why = stopped ? { stopped } : paused && controls.on ? { paused, ...(until ? { until } : {}) } : {};
+    const stuck = stopped ? { stopped } : paused && controls.on ? { paused } : null, why = stuck && { ...stuck, ...(until ? { until } : {}) };
     return {
       on: controls.on, offered: controls.offered, today, waiting, filling, held, failed, older: sum(controls.olderItems),
       month: { items, ...(items && each ? { money: times(each, items) } : {}) }, ...(each ? { each } : {}), ...(week ? { week } : {}), ...why,

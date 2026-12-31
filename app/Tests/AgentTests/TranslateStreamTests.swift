@@ -72,7 +72,7 @@ import Testing
         let ai = try FakeAIServer.start()
         defer { ai.stop() }
         ai.reply = { _ in "你好，世界" }
-        let client = AIClient(network: .ephemeral)
+        let client = AIClient(network: .ephemeral, pace: .once)
         func ask(_ model: String = FakeAIServer.model) async -> (Result<String, AIClient.Failure>, [String]) {
             let log = Log()
             let said = await client.stream(url: ai.base, model: model, key: FakeAIServer.key, messages: [.init(role: "user", content: "hi")]) { log.add($0) }

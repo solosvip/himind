@@ -85,8 +85,8 @@ extension Library {
     }
 
     /// 到时候了的下一个；原始数据不在了、没有简介也没有说明书的记成没写成，接着看下一个
-    func nextIntro() throws -> IntroWork? {
-        while let job = try database.intros.next(at: now()) {
+    func nextIntro(besides skipped: [Int64] = []) throws -> IntroWork? {
+        while let job = try database.intros.next(at: now(), besides: skipped) {
             do {
                 if let material = try introMaterial(job.item, filing: true) { return IntroWork(job: job, material: material) }
                 try missIntro(job, "项目没有简介和说明书，无法生成", again: nil)

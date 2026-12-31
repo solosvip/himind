@@ -4,7 +4,7 @@ import Shared
 /// 整理提示词那件活（提示词第 01 张）：照队伍一条一条来。先把这条收藏的图和视频下到电脑上，认出图里的字，再去问模型，圈好存下。
 /// - 图还在下的先跳过、做后面的，下好了有铃响；视频不等，先整理，下好了再补进来。
 /// - 长的问到一半后台停了，回来接着问。圈得对不上的过一会儿、过一小时各再来，往后等用户点。
-/// - 模型忙、连不上：整队等着。密钥不对、余额不足、连着几条都没成：整队停住写清原因，改了模型设置再接上（和 IntroWriter 一套）。
+/// - 模型忙、连不上：整队等着。密钥不对、余额不足、连着几条都没成：整队停住写清原因，隔一会儿自己放一条出去试，改了模型设置马上接上（和 IntroWriter 一套）。
 actor PromptGatherer {
     struct Pace: Sendable {
         /// 接口没说等多久时，头几回各等多少秒
@@ -17,6 +17,8 @@ actor PromptGatherer {
         var keyless: TimeInterval = 600
         /// 图最多等多久；等的时候隔多久看一眼（没下成的不响铃）
         var media: TimeInterval = 600, look: TimeInterval = 5
+        /// 整队停住以后多久自己再试
+        var comeback = ComebackPace()
     }
 
     private let library: Library
@@ -29,6 +31,7 @@ actor PromptGatherer {
     private var pause: (until: Date, why: String)?
     private var busy = 0
     private var missed: Set<Int64> = []
+    private var comeback: Comeback<PromptJobs.Job>
     /// 正在问的是哪一条
     private var working: Int64?
 
@@ -40,6 +43,7 @@ actor PromptGatherer {
         self.matcher = matcher
         self.reader = reader
         self.pace = pace
+        comeback = Comeback(pace.comeback)
     }
 
     func wake() async { await loop.wake() }
@@ -50,6 +54,7 @@ actor PromptGatherer {
     /// 换了模型、用户又点了整理：停住的、在等的接上
     func carryOn() async {
         (busy, missed, pause) = (0, [], nil)
+        comeback.reset()
         do { try await library.setPromptsStopped(nil) } catch { AgentLog.write("提示词：没接上：\(error)") }
         await loop.wake()
     }
@@ -98,11 +103,13 @@ actor PromptGatherer {
     private func step() async -> StepLoop.Next {
         await library.fillArrivedPrompts()
         do {
-            guard try await library.promptsStopped() == nil else { return .rest(nil) }
+            // 停住了，到时候放一条出去试
+            if try await library.promptsStopped() != nil, case let left = comeback.left(library.now()), left > 0 { return .rest(left) }
             if let left = pause?.until.timeIntervalSinceNow, left > 0 { return .rest(left) }
             pause = nil
             var downloading = false
-            for job in try await library.waitingPrompts() {
+            let aside = comeback.aside
+            for job in try await library.waitingPrompts() where !aside.contains(job.item) {
                 guard !Task.isCancelled else { return .rest(nil) }
                 do {
                     switch try await library.promptReady(job) {
@@ -117,6 +124,7 @@ actor PromptGatherer {
                     return .more
                 }
             }
+            if !downloading, comeback.takesBack() { return .more }
             let again = try await library.promptWait()
             return .rest(downloading ? min(pace.look, again ?? pace.look) : again)
         } catch {
@@ -147,8 +155,9 @@ actor PromptGatherer {
         guard let asker else {
             // 拿起这一条以后用户刚好选了「不使用」：换模型那一下已经清掉，不是模型坏了
             guard try await library.gathersPrompts() else { return .more }
+            comeback.stopped(library.now())
             try await library.setPromptsStopped("所选的模型不可用，请在设置的「AI 功能」中重新选择")
-            return .rest(nil)
+            return .more
         }
         working = job.item
         defer { working = nil }
@@ -168,6 +177,7 @@ actor PromptGatherer {
             working = nil
             await library.promptsMoved([job.item], made: made)
             (busy, missed) = (0, [])
+            try await over()
             return .more
         }
         // 问到一半用户换了模型、不用了：是原来那个模型的事，不拿它停住新选的
@@ -195,11 +205,13 @@ actor PromptGatherer {
         switch outcome {
         case .done, .stopped: break
         case .failed(let failure):
-            if let temporary = failure.temporary {
+            if let waits = failure.waits {
                 busy += 1
-                pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
+                pause = (Date().addingTimeInterval(failure.rests(busy, pace.delays)), waits)
                 await library.promptsMoved([job.item])
-            } else if failure.reach == .everything {
+            } else if failure.reach == .everything, !comeback.blames(job.item) {
+                AgentLog.write("整理提示词停住了：\(failure.message)")
+                comeback.stopped(on: job, job.item, failure, library.now())
                 try await library.setPromptsStopped(failure.plain)
                 await library.promptsMoved([job.item])
             } else {
@@ -213,8 +225,16 @@ actor PromptGatherer {
         AgentLog.write("提示词：第 \(job.item) 条收藏没整理成：\(why)")
         let again = job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
         try await library.missPrompts(job, why, again: again, clean: clean)
-        guard counts else { return }
-        missed.insert(job.item)
-        if missed.count >= pace.most { try await library.setPromptsStopped("连续 \(pace.most) 条收藏未能整理：\(why)") }
+        if counts { missed.insert(job.item) }
+        guard counts, missed.count >= pace.most else { return try await over() }
+        comeback.stopped(costly: true, library.now())
+        try await library.setPromptsStopped("连续 \(pace.most) 条收藏未能整理：\(why)")
+    }
+
+    /// 接口答话了：停着的接上；为它们停过整队的几条，记在它们自己头上
+    private func over() async throws {
+        let guilty = comeback.over()
+        if try await library.promptsStopped() != nil { try await library.setPromptsStopped(nil) }
+        for one in guilty { try await miss(one.job, one.failure.plain, counts: false, clean: false) }
     }
 }

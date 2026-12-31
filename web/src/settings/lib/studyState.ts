@@ -3,7 +3,7 @@
 import type { StudyMoney, StudyState } from '../../bridge';
 import type { MarkState } from '../../parts';
 import { countText } from '../../shared';
-import { heldText } from './introsState';
+import { heldText, stoppedText } from './introsState';
 
 /** 一颗按钮点了做什么；older 是打开挑来源、分类的窗口 */
 export type StudyButton = 'start' | 'skip' | 'stop' | 'retry' | 'older';
@@ -44,18 +44,18 @@ export function studyRows(state: StudyState, now: Date): StudyRow[] {
   if (!state.on) return [];
   const rows: StudyRow[] = [];
   const add = (row: StudyRow) => rows.push(row);
-  const rest = `还剩 ${many(state.waiting)} 条`;
+  const rest = `还剩 ${many(state.waiting)} 条`, until = state.until ? new Date(state.until) : null;
   if (state.held) {
     const cost = expected(state, state.held);
     add({ key: 'held', label: `新存入 ${many(state.held)} 条，等待确认`, desc: cost ? `一次存入较多，${cost}` : '一次存入较多，确认后开始读取', mark: 'attention',
           buttons: ['skip', 'start'] });
   }
   if (state.waiting && state.stopped) {
-    add({ key: 'now', label: `自动读取已停止，${rest}`, desc: state.stopped, tone: 'error', mark: 'failed', buttons: ['retry'] });
+    add({ key: 'now', label: `自动读取已停止，${rest}`, desc: stoppedText(state.stopped, until, now), tone: 'error', mark: 'failed', buttons: ['retry'] });
   } else if (state.waiting) {
     const buttons: StudyButton[] = state.filling ? ['stop'] : [];
     add(state.paused
-      ? { key: 'now', label: `等待读取，${rest}`, desc: heldText(state.paused, state.until ? new Date(state.until) : null, now), mark: 'attention', buttons }
+      ? { key: 'now', label: `等待读取，${rest}`, desc: heldText(state.paused, until, now), mark: 'attention', buttons }
       : { key: 'now', label: `正在读取，${rest}`, desc: '逐条读取，期间可正常使用', mark: 'busy', buttons });
   }
   if (state.failed && !(state.waiting && state.stopped)) {

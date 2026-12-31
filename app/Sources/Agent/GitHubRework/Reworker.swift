@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 /// 重新整理那件活（GitHub这条线第 16 张）：照名单一次问一个项目（Library+Rework），后台重开接着来，整理好的不重问。
-/// 模型忙、连不上：在等，自己会好。密钥不对、余额不足、连着几个都没整理成：停住写清原因，等用户点继续；没轮到的不算没整理成。
+/// 模型忙、连不上：在等，自己会好。密钥不对、余额不足、连着几个都没整理成：写清原因，隔一会儿自己放一个出去试（Comeback）；没轮到的不算没整理成。
 actor Reworker {
     typealias API = ProjectReworkAPI
 
@@ -14,11 +14,13 @@ actor Reworker {
     /// 模型忙了几回、连着几个没整理成；成一个清零
     private var busy = 0
     private var missed = 0
+    private var comeback: Comeback<Never>
 
     init(library: Library, models: AIModelBook, pace: IntroWriter.Pace = .init()) {
         self.library = library
         self.models = models
         self.pace = pace
+        comeback = Comeback(pace.comeback)
     }
 
     func wake() async { await loop.wake() }
@@ -47,6 +49,7 @@ actor Reworker {
         }
         if act.action != .pause {
             (busy, missed, pause) = (0, 0, nil)
+            comeback.reset()
             await loop.wake()
         }
         return try await state()
@@ -100,12 +103,13 @@ actor Reworker {
         case .written(let fresh):
             try await library.keepRework(fresh, for: job)
             (busy, missed) = (0, 0)
+            _ = comeback.over()
         case .failed(let failure):
-            if let temporary = failure.temporary {
+            if let waits = failure.waits {
                 busy += 1
-                pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
+                pause = (Date().addingTimeInterval(failure.rests(busy, pace.delays)), waits)
             } else if failure.reach == .everything {
-                try await library.pauseRework(failure.plain)
+                hold(failure.plain)
             } else {
                 try await miss(job, failure.plain, counts: failure.reach == .unsure)
             }
@@ -118,6 +122,13 @@ actor Reworker {
         try await library.missRework(job, why)
         guard counts else { return }
         missed += 1
-        if missed >= pace.most { try await library.pauseRework("连续 \(pace.most) 个项目未能整理：\(why)") }
+        if missed >= pace.most { hold("连续 \(pace.most) 个项目未能整理：\(why)", costly: true) }
+    }
+
+    /// 停住，写清为什么；隔一会儿自己放一个出去试
+    private func hold(_ why: String, costly: Bool = false) {
+        AgentLog.write("重新整理停住了：\(why)")
+        comeback.stopped(costly: costly, Date())
+        pause = (Date().addingTimeInterval(comeback.left(Date())), why + "，稍后自动继续")
     }
 }

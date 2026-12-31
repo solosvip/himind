@@ -33,7 +33,7 @@ actor StepLoop {
             again = true
             return
         }
-        job = Task(priority: .utility) { await run() }
+        job = Task(priority: .utility) { await AskAgain.$queued.withValue(true) { await run() } }
     }
 
     /// 停了就不再开；手上那一步收了尾才回

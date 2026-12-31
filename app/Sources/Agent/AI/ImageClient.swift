@@ -4,7 +4,7 @@ import Shared
 // 向画图接口要一张图（GitHub这条线第 09 张）：OpenAI 兼容的 POST <接口地址>/images/generations。各家回法有三种：当场给图（base64 或一个网址）；
 // 先给任务号，隔几秒去 <接口地址>/tasks/<任务号> 看一眼，画好了给网址（中转站多是这样）。
 // 画一张要花钱，所以：下单只发一次，没成的不自己再下；拿到任务号就交出去记着，后台重开了接着等同一个任务。
-// 例外是接口说不收这个尺寸——没画、没花钱，换一种写法再下。封面要 2:1，各家认的写法不一样，挨个试。
+// 例外是一定没画、没花钱的：接口说太频繁、没连上的隔一会儿再下（AskAgain）；说不收这个尺寸的，换一种写法再下。封面要 2:1，各家认的写法不一样，挨个试。
 struct ImageClient: Sendable {
     let client: AIClient
     /// 隔多久去看一眼画好没有
@@ -153,7 +153,7 @@ struct ImageClient: Sendable {
         switch found {
         case .bytes(let bytes): data = bytes
         case .address(let url):
-            switch await client.get(url) {
+            switch await client.fetch(url) {
             case .success(let bytes): data = bytes
             case .failure(let failure): return .failure(Failure(message: "\(Self.stuck)：\(failure.message)", brief: Self.stuck))
             }
@@ -168,15 +168,12 @@ struct ImageClient: Sendable {
         return ["size", "ratio", "dimension", "resolution", "pixel", "尺寸", "比例", "分辨率", "像素"].contains(where: said.contains)
     }
 
-    /// 内容审核没过的说法，各家不一样：OpenAI 是 safety system、content policy，中转站多是 content safety review，国内的写中文
-    private static let reviewWords = ["safety system", "safety review", "content safety", "content policy", "content_policy", "moderation",
-                                      "内容审核", "内容安全", "审核未通过", "未通过审核", "不合规", "违规", "敏感"]
     private static let review = "未通过图片生成服务的内容审核，可以重试，或更换图片生成模型"
 
     /// 接口的原话给人看以前：密钥遮掉；内容审核没过的换成一句说得清该怎么办的，原话记进日志
     private func told(_ failure: Failure, _ target: Target) -> Failure {
-        let failure = masked(failure, target), said = failure.message.lowercased()
-        guard failure.temporary == nil, Self.reviewWords.contains(where: said.contains) else { return failure }
+        let failure = masked(failure, target)
+        guard failure.temporary == nil, AIClient.isReview(failure.message) else { return failure }
         AgentLog.write("画图：内容审核没过：\(failure.message)")
         return Failure(message: Self.review, brief: Self.review, reach: failure.reach)
     }

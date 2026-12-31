@@ -96,7 +96,7 @@ check "什么都没填：「添加」「测试」都点不了（防：存进去�
 ab eval "$A.type('url', 'https://openrouter.ai/api/v1'); $A.type('model', 'deepseek/deepseek-chat'); $A.type('key', 'sk-or-wrong')" >/dev/null
 expect "地址、模型名填了：能点了" "!$A.button('添加').disabled && !$A.button('测试').disabled"
 ab eval "$A.button('测试').click()" >/dev/null
-expect "照填的测：密钥不对，框下面红字说清楚" "$A.status() === '连接失败：密钥无效或没有权限（401）。接口返回：Incorrect API key provided' && $A.\$('.sheet .set-form-status').dataset.tone === 'error'"
+expect "照填的测：密钥不对，框下面红字说清楚" "$A.status() === '连接失败：密钥无效（401）。接口返回：Incorrect API key provided' && $A.\$('.sheet .set-form-status').dataset.tone === 'error'"
 ab eval "$A.type('key', 'sk-or-v1-good')" >/dev/null
 check "改了填的：刚才测的结果不算了" "$A.status() === ''"
 ab eval "$A.button('测试').click()" >/dev/null

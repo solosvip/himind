@@ -3,7 +3,8 @@ import Shared
 
 /// 写介绍那件活（GitHub这条线第 08 张）：照队伍一次问一个项目（Library+IntroQueue），后台重开接着写，写好的不重问。
 /// - 写回来的不合格（IntroAnswer）当场说清哪里不对再问一回；还不行过一会儿、过一小时各再来，往后等用户点重试。
-/// - 模型忙、连不上：整队等着，自己会好。密钥不对、余额不足、连着几个都没写成：整队停住写清原因，改了模型设置、点了重试再接上。
+/// - 模型忙、连不上：整队等着，自己会好。密钥不对、余额不足、连着几个都没写成：整队停住写清原因，隔一会儿自己放一个出去试（Comeback），
+///   改了模型设置、点了重试的马上接上。
 actor IntroWriter {
     struct Pace: Sendable {
         /// 接口没说等多久时，头几回各等多少秒
@@ -14,6 +15,8 @@ actor IntroWriter {
         var most = 3
         /// 读不出密钥时隔多久再试
         var keyless: TimeInterval = 600
+        /// 整队停住以后多久自己再试
+        var comeback = ComebackPace()
     }
 
     private let library: Library
@@ -24,11 +27,13 @@ actor IntroWriter {
     /// 模型忙了几回、连着没写成的是哪几个（同一个自己再试的不重复算）；写成一个清零
     private var busy = 0
     private var missed: Set<Int64> = []
+    private var comeback: Comeback<IntroRecords.Job>
 
     init(library: Library, models: AIModelBook, pace: Pace = Pace()) {
         self.library = library
         self.models = models
         self.pace = pace
+        comeback = Comeback(pace.comeback)
     }
 
     func wake() async { await loop.wake() }
@@ -40,6 +45,7 @@ actor IntroWriter {
     /// 换了模型、点了重试：停住的、在等的接上
     func carryOn() async {
         (busy, missed, pause) = (0, [], nil)
+        comeback.reset()
         do { try await library.setIntrosStopped(nil) } catch { AgentLog.write("项目介绍：没接上：\(error)") }
         await loop.wake()
     }
@@ -47,6 +53,7 @@ actor IntroWriter {
     func state() async throws -> ProjectIntroAPI.State {
         var state = try await library.introState()
         if state.waiting > 0, state.stopped == nil, let pause, pause.until > Date() { (state.held, state.until) = (pause.why, pause.until) }
+        if state.stopped != nil { state.until = comeback.next(library.now()) }
         return state
     }
 
@@ -74,10 +81,13 @@ actor IntroWriter {
 
     private func step() async -> StepLoop.Next {
         do {
-            guard try await library.introsStopped() == nil else { return .rest(nil) }
+            // 停住了，到时候放一个出去试
+            if try await library.introsStopped() != nil, case let left = comeback.left(library.now()), left > 0 { return .rest(left) }
             if let left = pause?.until.timeIntervalSinceNow, left > 0 { return .rest(left) }
             pause = nil
-            guard let work = try await library.nextIntro() else { return .rest(try await library.introWait()) }
+            guard let work = try await library.nextIntro(besides: comeback.aside) else {
+                return comeback.takesBack() ? .more : .rest(try await library.introWait())
+            }
             let chosen = try await library.chosenModel(for: .projectIntro)
             let asker: (any AIAsker)?
             do { asker = try await models.asker(for: .projectIntro) } catch {
@@ -89,8 +99,9 @@ actor IntroWriter {
                 // 拿起这一个以后用户刚好选了「不使用」：换模型那一下已经清掉，不是模型坏了
                 guard try await library.writesIntros() else { return .more }
                 // 选着的认不得了（本机 AI 工具卸掉了）
+                comeback.stopped(library.now())
                 try await library.setIntrosStopped("所选的模型不可用，请在设置的「AI 功能」中重新选择")
-                return .rest(nil)
+                return .more
             }
             let answer = await Self.ask(asker, work.material)
             // 停后台时断掉的不算没写成
@@ -136,11 +147,14 @@ actor IntroWriter {
         case .written(let answer):
             try await library.keepIntro(answer, for: job, by: model)
             (busy, missed) = (0, [])
+            try await over()
         case .failed(let failure):
-            if let temporary = failure.temporary {
+            if let waits = failure.waits {
                 busy += 1
-                pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
-            } else if failure.reach == .everything {
+                pause = (Date().addingTimeInterval(failure.rests(busy, pace.delays)), waits)
+            } else if failure.reach == .everything, !comeback.blames(job.item) {
+                AgentLog.write("项目介绍停住了：\(failure.message)")
+                comeback.stopped(on: job, job.item, failure, library.now())
                 try await library.setIntrosStopped(failure.plain)
             } else {
                 try await miss(job, failure.plain, counts: failure.reach == .unsure)
@@ -153,8 +167,16 @@ actor IntroWriter {
         AgentLog.write("项目介绍：第 \(job.item) 条没写成：\(why)")
         let again = job.tries < pace.retries.count ? await library.now().addingTimeInterval(pace.retries[job.tries]) : nil
         try await library.missIntro(job, why, again: again)
-        guard counts else { return }
-        missed.insert(job.item)
-        if missed.count >= pace.most { try await library.setIntrosStopped("连续 \(pace.most) 个项目未能生成：\(why)") }
+        if counts { missed.insert(job.item) }
+        guard counts, missed.count >= pace.most else { return try await over() }
+        comeback.stopped(costly: true, library.now())
+        try await library.setIntrosStopped("连续 \(pace.most) 个项目未能生成：\(why)")
+    }
+
+    /// 接口答话了：停着的接上；为它们停过整队的几个，记在它们自己头上
+    private func over() async throws {
+        let guilty = comeback.over()
+        if try await library.introsStopped() != nil { try await library.setIntrosStopped(nil) }
+        for one in guilty { try await miss(one.job, one.failure.plain, counts: false) }
     }
 }

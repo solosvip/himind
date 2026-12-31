@@ -15,7 +15,7 @@ import Testing
     /// 影像 1、设计 2；第 7 条放在影像里（放错了），第 8 条放在设计里（对的）
     private func desk(_ model: Desk.Listener, trip: Int = 24) async throws -> Desk {
         var limits = Assistant.Limits()
-        (limits.sorting, limits.pause) = (trip, .zero)
+        limits.sorting = trip
         let desk = try await Desk.start(model, limits: limits), library = desk.agent.agent.library
         for (index, text) in (Self.texts + ["字体怎么配"]).enumerated() {
             _ = try await KnowledgeLibraryTests.keep(library, "980\(index + 1)", text)

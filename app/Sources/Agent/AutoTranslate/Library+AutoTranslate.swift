@@ -154,7 +154,7 @@ extension Library {
 
     /// 到时候了的下一个；关着、没选模型、停住了是 nil。补翻以前的不看开关。skipped 是先跳过的那几行
     func nextTranslation(besides skipped: [Int64]) throws -> TranslateJobs.Job? {
-        guard try hasTranslateModel(), try translatingStopped() == nil else { return nil }
+        guard try hasTranslateModel() else { return nil }
         return try database.translateJobs.next(at: now(), besides: skipped)
     }
 
@@ -163,7 +163,7 @@ extension Library {
 
     /// 还有多久该再看一眼；没有在等的是 nil
     func translationWait() throws -> TimeInterval? {
-        guard try hasTranslateModel(), try translatingStopped() == nil, let again = try database.translateJobs.nextAt() else { return nil }
+        guard try hasTranslateModel(), let again = try database.translateJobs.nextAt() else { return nil }
         return max(0, again.timeIntervalSince(now()))
     }
 

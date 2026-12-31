@@ -100,7 +100,7 @@ export function fakeTranscribe(asr: () => FakeAsr) {
     const result = !isWeb(trial.url)
       ? failed('url', '接口地址应以 http:// 或 https:// 开头，例如 https://api.openai.com/v1')
       : key === 'sk-wrong'
-        ? failed('key', '密钥无效或没有权限（401）。接口返回：Incorrect API key provided')
+        ? failed('key', '密钥无效（401）。接口返回：Incorrect API key provided')
         : trial.model === 'nope' || !trial.model.trim()
           ? failed('model', `接口地址或模型名有误（404）。接口返回：The model \`${trial.model}\` does not exist`)
           : { ok: true, seconds, message: '' };

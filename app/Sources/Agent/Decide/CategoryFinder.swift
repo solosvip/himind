@@ -34,8 +34,7 @@ actor CategoryFinder {
     static let longestWait: Double = 24 * 60 * 60
 
     static func wait(_ failure: AIClient.Failure, after waits: Int) -> Double {
-        if let said = failure.wait { return min(said + 1, longestWait) }
-        return unsaidWaits[min(waits, unsaidWaits.count - 1)]
+        min(failure.rests(waits + 1, unsaidWaits) + (failure.wait == nil ? 0 : 1), longestWait)
     }
 
     init(library: Library, models: AIModelBook) {
@@ -55,7 +54,7 @@ actor CategoryFinder {
             napping?.cancel()
             return
         }
-        job = Task { await run() }
+        job = Task { await AskAgain.$queued.withValue(true) { await run() } }
     }
 
     /// 后台停了：手上那批不问了，下回开后台接着问

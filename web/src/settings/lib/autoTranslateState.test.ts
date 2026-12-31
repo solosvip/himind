@@ -30,6 +30,7 @@ describe('「翻译」下面那几行', () => {
     expect(rows({ waiting: 2, held: '模型繁忙，稍后自动继续', until })).toEqual([['等待翻译，还剩 2 条', '模型繁忙，11:20 自动继续', null]]);
     const stopped = translateRows({ ...none, waiting: 2, stopped: '余额不足', failed: 3 }, false, now);
     expect(stopped.map(({ label, desc, tone, action }) => [label, desc, tone, action])).toEqual([['自动翻译已停止，还剩 2 条', '余额不足', 'error', 'retry']]);
+    expect(rows({ waiting: 2, stopped: '余额不足', until })[0]![1]).toBe('余额不足（11:20 自动重试）');
     expect(rows({ failed: 3, items: 5 }).map(([label, , action]) => [label, action]))
       .toEqual([['3 条内容未能翻译', 'retry'], ['5 条收藏尚未翻译', 'fill']]);
   });

@@ -24,9 +24,8 @@ actor Assistant {
         var wide = 20
         /// 答一句最多问几回
         var rounds = 12
-        /// 归一遍类时一趟看几条；暂时不通的，等多久再来
+        /// 归一遍类时一趟看几条
         var sorting = 24
-        var pause: Duration = .seconds(5)
         /// 接着说的那一问多快就断了，算会话早就没了（不是这一句的事），另开一段再问一回
         var quick: Duration = .seconds(30)
         /// 每日检查一回看多少

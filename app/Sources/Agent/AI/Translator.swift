@@ -8,6 +8,7 @@ import Shared
 // 模型爱在外面包一层 ```json 或者先说两句：取第一个 [ 到最后一个 ] 之间的来读。回成空的当没回。
 // 一段本身就超过 batchChars 个字的先切成几截（LongPieces，待定第 277 张）。
 // 回来还是外文的段（Untranslated，待定第 197 张）单独再问一回，还不行照 askAgain 定算不算没翻成。
+// 有几段接口按内容不让过的：对半分开问，找出是哪几段，留着原文，别的照翻（待定第 300 张）。
 // 提示词（PromptTranslation）换一份说明书，也宽一些（lenient）：里面常有整段照原样留的英文。
 struct Translator: Sendable {
     struct Piece: Sendable, Equatable {
@@ -26,6 +27,9 @@ struct Translator: Sendable {
 
     /// 一回交的几段最多问几回
     static let rounds = 3
+
+    /// 找是哪几段不让过，一条最多多问几回：再多就不细分了，没分开的那几段都留着原文
+    static let splits = 16
 
     /// 翻好了一段：哪一段、中文
     typealias Done = @Sendable (Piece, String) -> Void
@@ -55,16 +59,37 @@ struct Translator: Sendable {
     }
 
     private func run(_ pieces: [Piece], with asker: any AIAsker, already: Int, _ done: @escaping Done) async -> Result<[String: String], AIClient.Failure> {
-        var out: [String: String] = [:]
-        for batch in Self.batches(pieces) {
+        var out: [String: String] = [:], refused: (pieces: [Piece], failure: AIClient.Failure)?, splits = Self.splits
+        // 照先后问；不让过的一回对半分开，插回最前面接着问
+        var todo = Self.batches(pieces)
+        while !todo.isEmpty {
+            let batch = todo.removeFirst()
             switch await whole(batch, with: asker, done) {
-            case .failure(let failure): return .failure(failure)
             case .success(let texts): out.merge(texts) { $1 }
+            case .failure(let failure) where failure.reach == .thisOne:
+                if batch.count > 1, splits > 1 {
+                    splits -= 2
+                    todo.insert(contentsOf: [Array(batch.prefix(batch.count / 2)), Array(batch.dropFirst(batch.count / 2))], at: 0)
+                } else {
+                    refused = ((refused?.pieces ?? []) + batch, failure)
+                }
+            case .failure(let failure): return .failure(failure)
             }
         }
-        let failure = lenient ? await askOnce(pieces, into: &out, with: asker, already: already, done)
-            : await askAgain(pieces, into: &out, with: asker, already: already, done)
-        return failure.map { .failure($0) } ?? .success(out)
+        let kept = refused?.pieces ?? [], left = Set(kept.map(\.id))
+        if let refused {
+            guard kept.count < pieces.count else { return .failure(refused.failure) }
+            AgentLog.write("翻译：\(kept.count) 段接口不处理，留着原文：\(refused.failure.message)")
+        }
+        let rest = kept.isEmpty ? pieces : pieces.filter { !left.contains($0.id) }
+        let failure = lenient ? await askOnce(rest, into: &out, with: asker, already: already, done)
+            : await askAgain(rest, into: &out, with: asker, already: already, done)
+        if let failure { return .failure(failure) }
+        for piece in kept {
+            out[piece.id] = piece.text
+            done(piece, piece.text)
+        }
+        return .success(out)
     }
 
     /// 一回交的几段都要回来：少了的只再问少的

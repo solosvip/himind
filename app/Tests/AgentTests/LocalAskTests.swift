@@ -119,6 +119,8 @@ import Testing
              "回复过长，超出了 Claude Code 单次回复的上限"),
             ("用密钥的额度", FakeClaude.failure("Credit balance is too low", error: "billing_error"), "Claude 账户的额度已用完"),
             ("网络", FakeClaude.failure("API Error: Connection error."), "无法连接 Claude，请检查网络"),
+            ("太忙", FakeClaude.failure("API Error: Overloaded", error: "overloaded"), "Claude Code 的服务暂时繁忙或出错，请稍后重试"),
+            ("服务出错", FakeClaude.failure("API Error: 500 Internal server error", error: "server_error"), "Claude Code 的服务暂时繁忙或出错，请稍后重试"),
             ("版本太旧", "echo \"error: unknown option '--safe-mode'\" >&2; exit 1", "Claude Code 版本过旧，请在终端中运行 claude update"),
             ("它自己报的", FakeClaude.failure("Something odd happened.\\nMore lines"), "Claude Code 报错：Something odd happened."),
             ("异常退出", "echo boom >&2; exit 2", "Claude Code 异常退出（退出码 2）：boom"),
@@ -131,6 +133,8 @@ import Testing
             #expect(message?.hasPrefix(expected) == true, "\(name)：\(message ?? "成了")")
             // 太长的两样归「短一点就行」，拆的时候对半分开再问
             if name == "输入太长" || name == "回得太长", case .failure(let failure) = answer { #expect(failure.reach == .shorter, "\(name)") }
+            // 它自己已经再问过十回了：算暂时的，排着队的过一会儿再来
+            if name == "太忙" || name == "服务出错", case .failure(let failure) = answer { #expect(failure.temporary == .server, "\(name)") }
         }
         let quota = try FakeClaude(in: folder.appending(path: "额度2"), reply: FakeClaude.failure("x", error: "rate_limit", extra: [rejected]))
         let format = DateFormatter()

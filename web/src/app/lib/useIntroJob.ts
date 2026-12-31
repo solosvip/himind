@@ -2,6 +2,7 @@
 // 新收的一两个自己写着，不占这一行。
 import type { IntrosAction, ProjectIntros, WindowShell } from '../../bridge';
 import { showToast } from '../../parts';
+import { heldText, stoppedText } from '../../settings';
 import { countText } from '../../shared';
 import type { Moving } from './useMoving';
 import { useJobState } from './useJobState';
@@ -17,13 +18,14 @@ export function useIntroJob(shell: WindowShell, openTab: (tab: string) => void):
       if (result.ok) setNow(result.value);
       else showToast(result.reason === 'offline' ? '无法连接后台，操作未完成' : result.message, { icon: 'alert' });
     });
+  const at = new Date(), why = now.stopped ? stoppedText(now.stopped, now.until, at) : now.held && heldText(now.held, now.until, at);
   const rest = `还剩 ${countText(now.waiting, ' ')} 个`;
   const stop = { label: now.stopped ? '取消生成' : '停止生成', icon: 'close', onSelect: () => act('stop') } as const;
   return {
     state: now.stopped ? 'failed' : now.held ? 'waiting' : 'running',
     text: now.stopped ? `项目介绍已停止生成，${rest}` : now.held ? `项目介绍等待生成，${rest}` : `正在生成项目介绍，${rest}`,
     menu: [
-      { kind: 'heading', label: now.stopped ?? now.held ?? '逐个生成 GitHub 项目的中文介绍' },
+      { kind: 'heading', label: why || '逐个生成 GitHub 项目的中文介绍' },
       ...(now.stopped ? [{ label: '重试', icon: 'retry', onSelect: () => act('retry') } as const] : []),
       ...(now.filling ? [stop] : []),
       { label: 'AI 功能设置', icon: 'gear', onSelect: () => openTab('AI 功能') },

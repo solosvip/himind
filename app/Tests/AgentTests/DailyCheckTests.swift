@@ -201,9 +201,7 @@ import Testing
 
     @Test("没问通：说清为什么，过一小时自己再来，换了模型马上来；太长的对半分；看到一半关掉的下回接着看")
     func fails() async throws {
-        var limits = Assistant.Limits()
-        limits.daily.pause = .zero
-        let model = Desk.Listener("甲"), other = Desk.Listener("乙"), desk = try await Self.desk(model, other, limits: limits)
+        let model = Desk.Listener("甲"), other = Desk.Listener("乙"), desk = try await Self.desk(model, other)
         defer { desk.agent.stop() }
         model.answer = { _ in .failure(.init(message: "余额不足")) }
         try await Self.choose(desk, "甲")
@@ -238,7 +236,7 @@ import Testing
         desk.agent.stop(keepLibrary: true)
 
         other.writes = { _ in nil }
-        let again = try await Desk.start(model, other, limits: limits, library: desk.agent.library)
+        let again = try await Desk.start(model, other, library: desk.agent.library)
         defer { again.agent.stop() }
         again.clock.advance(hours: 2)
         await Self.look(again)

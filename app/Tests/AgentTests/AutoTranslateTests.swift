@@ -266,7 +266,7 @@ import Testing
     @Test("没翻成：过 5 分钟、1 小时、6 小时各再来，还不行停下，详情里写着为什么；自己点「翻译」翻成了，评论接着翻完") func fails() async throws {
         let speaker = Speaker(), clock = TestClock(), agent = try await Self.start(speaker, clock: clock)
         defer { agent.stop() }
-        speaker.fails = .init(message: "编的：这一段不肯翻", reach: .thisOne)
+        speaker.fails = .init(message: "编的：没回内容", reach: .unsure)
         try await Self.save(agent, Self.thread())
         await Self.settle(agent)
         for (n, wait) in [300, 3600, 21600].enumerated() {
@@ -277,7 +277,7 @@ import Testing
             clock.advance(seconds: Double(wait) + 1)
             await Self.settle(agent)
         }
-        #expect(try await Self.detail(agent).auto == .init(phase: .failed, problem: "编的：这一段不肯翻"))
+        #expect(try await Self.detail(agent).auto == .init(phase: .failed, problem: "编的：没回内容"))
         #expect(try await Self.state(agent).failed == 1)
         clock.advance(seconds: 100_000)
         await Self.settle(agent)
@@ -301,7 +301,8 @@ import Testing
         speaker.fails = .init(message: "余额不足")
         try await Self.act(agent, "retry")
         await Self.settle(agent)
-        #expect(try await Self.state(agent).stopped == "余额不足")
+        let broke = try await Self.state(agent)
+        #expect(broke.stopped == "余额不足" && broke.until != nil, "写着几点自己再试：\(broke)")
         #expect(try await Self.detail(agent).auto == .init(phase: .failed, problem: "余额不足"))
         let asked = speaker.asked.count
         try await Self.save(agent, [T.tweet("200", text: Self.second, lang: "en")], root: "200")
@@ -375,8 +376,9 @@ import Testing
         speaker.babbles = true
         for n in 1...5 { try await Self.save(agent, [T.tweet("\(n)00", text: "\(Self.root) \(n)", lang: "en")], root: "\(n)00") }
         await Self.settle(agent)
-        let stopped = try await Self.state(agent).stopped
+        let state = try await Self.state(agent), stopped = state.stopped, now = await agent.agent.library.now()
         #expect(Set(speaker.asked).count == 3 && stopped?.hasPrefix("连续 3 条未能翻译") == true, "\(stopped ?? "没停") \(speaker.asked.count)")
+        #expect((state.until?.timeIntervalSince(now) ?? 0) > 3000, "模型答了的，每试一条都花钱：一个钟头以后再试")
     }
 
     @Test("后台重开：排着的接着翻，关着的照旧关着；接口只认窗口，写错的说清楚") func reopens() async throws {

@@ -44,12 +44,16 @@ struct OnlineSpeech: SpeechEngine {
     let model: String
     let key: String?
     let session: URLSession
+    /// 一时不通的自己再问
+    var again = AskAgain()
 
     var label: String { model }
 
     struct Failure: Error, Equatable, CustomStringConvertible {
         let message: String
         var field: TranscribeAPI.Tested.Field?
+        /// 是不是暂时的、等多久
+        var cause: AIClient.Failure?
         var description: String { message }
     }
 
@@ -109,27 +113,32 @@ struct OnlineSpeech: SpeechEngine {
         request.httpBody = body
 
         let host = endpoint.host ?? endpoint.absoluteString
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await AIClient.connecting { try await session.data(for: request) }
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        } catch let error as URLError {
-            throw Failure(message: AIClient.reason(error, host: host), field: .url)
+        var status = 0
+        let asked: Result<JSONValue?, AIClient.Failure> = await again(AskAgain.door(endpoint.host, key, model)) {
+            do {
+                let (data, response) = try await session.data(for: request)
+                status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                return status == 200 ? .success(try? JSONValue.parse(data)) : .failure(AIClient.refused(response as? HTTPURLResponse, data))
+            } catch {
+                status = 0
+                guard let error = error as? URLError else { return .failure(.init(message: error.localizedDescription)) }
+                return .failure(.init(message: AIClient.reason(error, host: host), temporary: AIClient.offline.contains(error.code) ? .offline : nil,
+                                      later: error.code == .timedOut))
+            }
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let reply = try? JSONValue.parse(data)
-        guard status == 200 else {
-            let said = AIClient.said(reply, data)
-            let aboutModel = said.lowercased().contains("model")
+        try Task.checkCancellation()
+        guard case .success(let reply) = asked else {
+            guard case .failure(let failure) = asked, status != 0 else {
+                throw Failure(message: asked.failure?.message ?? "", field: .url, cause: asked.failure)
+            }
+            let aboutModel = failure.message.lowercased().contains("model")
             let field: TranscribeAPI.Tested.Field? = switch status {
             case 401, 403: .key
             case 404: aboutModel ? .model : .url
             case 400, 422: aboutModel ? .model : nil
             default: nil
             }
-            throw Failure(message: AIClient.reason(status: status, said: said), field: field)
+            throw Failure(message: failure.message, field: field, cause: failure)
         }
         if let segments = reply?["segments"].array {
             return segments.compactMap { segment in

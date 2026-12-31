@@ -155,27 +155,26 @@ import Testing
         #expect(try await lines(third, items) == Array(repeating: Self.old.line, count: 3))
     }
 
-    @Test("密钥不对就停住写清原因，没轮到的不算没整理成；写坏的留着原来的、能单个重试；连着三个不成停住") func stops() async throws {
+    @Test("密钥不对就停住写清原因、几点自己再试，没轮到的不算没整理成；写坏的留着原来的、能单个重试；连着三个不成停住") func stops() async throws {
         let (agent, models, items) = try await saved(5, [IntroModel { _, _ in .fails(.init(message: "密钥不对")) }])
         defer { agent.stop() }
         let model = models[0]
         try await act(agent, .init(.start, mode: .all))
         await settle(agent)
         let wrong = try #require(try await state(agent).run)
-        #expect(wrong.phase == .paused && wrong.problem == "密钥不对" && wrong.done == 0 && wrong.failed.isEmpty && model.asked.count == 1, "\(wrong)")
+        #expect(wrong.held == "密钥不对，稍后自动继续" && wrong.until != nil && wrong.done == 0 && wrong.failed.isEmpty && model.asked.count == 1, "\(wrong)")
 
         // 同一个项目问两回都不合格，才算没整理成
         model.now { _, _ in .says("我先看看这个项目。") }
         try await act(agent, .init(.proceed))
         await settle(agent)
         let lost = try #require(try await state(agent).run)
-        #expect(lost.phase == .paused && lost.failed.count == 3 && lost.problem?.hasPrefix("连续 3 个项目未能整理") == true && model.asked.count == 7, "\(lost)")
+        #expect(lost.failed.count == 3 && lost.held?.hasPrefix("连续 3 个项目未能整理") == true && model.asked.count == 7, "\(lost)")
         #expect(lost.failed.first?.problem == "模型的回复不符合要求：返回的不是完整的 JSON 对象")
 
         model.now { _, _ in .with(["oneLine": .string(Self.fresh)]) }
         let one = try #require(lost.failed.first?.id)
         try await act(agent, .init(.retry, id: one))
-        try await act(agent, .init(.proceed))
         await settle(agent)
         let mended = try #require(try await state(agent).run)
         #expect(mended.phase == .sampled && mended.failed.count == 2 && !mended.failed.contains { $0.id == one }, "\(mended)")

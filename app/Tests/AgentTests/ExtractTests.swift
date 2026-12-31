@@ -59,8 +59,9 @@ import Testing
         var library: Library { agent.agent.library }
     }
 
-    static func start(_ model: Model = Model(), use: Bool = true, items: [String] = ["101"], on library: URL? = nil) async throws -> Run {
-        let agent = try await TestAgent.start(library: library, localAskers: { id, _ in id == "fake" ? model : nil })
+    static func start(_ model: Model = Model(), use: Bool = true, items: [String] = ["101"], on library: URL? = nil,
+                      clock: TestClock? = nil) async throws -> Run {
+        let agent = try await TestAgent.start(library: library, clock: clock, localAskers: { id, _ in id == "fake" ? model : nil })
         for id in items where library == nil {
             _ = try await agent.post("/v1/collect", FakeTweets.collect(root: id, [FakeTweets.tweet(id, text: text)]))
         }

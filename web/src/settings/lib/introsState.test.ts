@@ -31,6 +31,7 @@ describe('「GitHub 项目介绍」下面那几行', () => {
     expect(lines({ waiting: 2, held: '模型繁忙，稍后自动继续' })[0]![1]).toBe('模型繁忙，稍后自动继续');
     const stopped = introLines(state({ waiting: 2, stopped: '密钥不对', failed: 3 }), false, now);
     expect(stopped.map(({ label, desc, tone, action }) => [label, desc, tone, action])).toEqual([['中文介绍已停止生成，还剩 2 个', '密钥不对', 'error', 'retry']]);
+    expect(lines({ waiting: 2, stopped: '密钥不对', until })[0]![1]).toBe('密钥不对（11:20 自动重试）');
     expect(lines({ failed: 3, missing: 5 }).map(([label, , action]) => [label, action]))
       .toEqual([['3 个项目未能生成中文介绍', 'retry'], ['5 个项目没有中文介绍', 'fill']]);
   });
