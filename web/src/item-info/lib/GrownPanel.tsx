@@ -21,7 +21,7 @@ export interface GrownPanelProps {
   onEntry(id: string): void;
   /** 看它的原文哪句能信；topic 是它写进去最多的那个主题 */
   onOriginal(topic: string): void;
-  /** 开「存到知识库」的小窗 */
+  /** 再和助手整理一回 */
   onSave(): void;
   /** 把拆成的说法移出知识库 */
   onRemove(): void;
@@ -219,7 +219,7 @@ export function GrownPanel({ grown, onTopic, onWaiting, onPlace, onEntry, onOrig
           </Button>
         )}
         <Button variant="plain" onClick={onSave}>
-          存到知识库
+          再整理一次
         </Button>
         {onTree + left.length > 0 && (
           <Button variant="plain" className="grown-remove" onClick={onRemove}>

@@ -52,6 +52,8 @@ enum Knowledge {
         var text: String
         var state: State
         var now: String?
+        /// 外文的原话，中文意思；页上先写它，原话跟在下面
+        var zh: String?
     }
 
     /// 说法的类别

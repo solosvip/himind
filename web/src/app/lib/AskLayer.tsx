@@ -6,7 +6,9 @@ import { AskBar, foldOpen, type BarGo } from '../../assistant';
 import type { AssistantPlace, AssistantRef } from '../../bridge';
 import { leaveWalked, useCheck, useNotes, useWalked, walkTo } from '../../edits';
 import { goFind } from '../../knowledge-find';
-import { editOf, inCheck, inPrompts, inUnsorted, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
+import {
+  editOf, inCheck, inPrompts, inUnsorted, kbPage, navBack, navGo, navReturn, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState,
+} from '../../nav';
 import { tokenPx } from '../../parts';
 import { promptView } from '../../prompts';
 import { resultSource, writeQuery, type Conditions, type PickData, type PickNames } from '../../search';
@@ -92,6 +94,15 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
     reach(pageKey(results), row.item.id);
     navGo(results);
   };
+  /** 整理出来的新页撤掉了、他还停在那一页：回到来的地方；补进旧页的那一页还在，不动 */
+  const undone = async (pages: readonly AssistantRef[]) => {
+    if (!topic || !pages.some((one) => one.key === topic)) return;
+    const left = await shell.knowledge.topic(topic);
+    if (left.ok || left.reason === 'offline') return;
+    // 正从那一页看着哪条的原文：那一页也跳过
+    if (page.path[0] !== 'topic') navReturn(kbPage(['topic', topic]));
+    navBack();
+  };
   return (
     <AskBar
       {...{ shell, data, names, fallbackSource, showing, notes, spot, here }}
@@ -101,6 +112,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
       lift={whole ? tokenPx('--h-foot') : 0}
       away={layout.mode === 'photo'}
       onGo={go}
+      onUndone={(pages) => void undone(pages)}
       onOpen={(ref, quote) => (ref.at ? walkTo({ ...ref.at, batch: ref.id!, row: null }, onTopic) : openRef(shell, reach, ref, quote))}
       onGoing={(going) => openGoing({ shell, reach, openTab, narrow }, going)}
       onChoose={(at, again) => void pickFeatureModel({ shell, feature: 'assistant', at, openTab, title: '选择助手使用的模型', onPicked: again })}

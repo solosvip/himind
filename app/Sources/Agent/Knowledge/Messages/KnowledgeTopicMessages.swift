@@ -49,6 +49,10 @@ extension Knowledge {
         var ai: [String: String]?
         /// 上回更新正文没写成：为什么、会不会自己再来
         var trouble: String?
+        /// 和助手一起整理出来的：页上带着的原图；整理过的几回，新的在前；收藏里又有哪几条和它有关、还没写进来（收藏的编号）
+        var shots: [Shot]?
+        var together: [Together]?
+        var more: [Int64]?
     }
 
     struct Facet: Codable, Sendable, Equatable {

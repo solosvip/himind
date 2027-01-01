@@ -88,7 +88,9 @@ extension Library {
         let all = try knowledge.useful(on: page)
         let near = try dimensions.map { try knowledgeIndex.likeness(of: page.id, facets: page.facets.map(\.name), to: all.map(\.entry), dimensions: $0) }?
             .mapValues { scale($0) }
-        page.rest.uses = try knowledge.uses(KnowledgeFinder.picked(all, near ?? [:]))
+        // 一起整理时写的那份（KnowledgeStore.handy）在最前面
+        let uses = (page.uses ?? []) + (try knowledge.uses(KnowledgeFinder.picked(all, near ?? [:])) ?? [])
+        page.rest.uses = uses.isEmpty ? nil : uses
         return page
     }
 

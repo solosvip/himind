@@ -18,8 +18,8 @@ struct ExtractRoutes: Sendable {
                 let fields = try RequestBody.fields(request.body, known: ["keys", "directions"])
                 return .encoded(try await desk.start(try Self.strings(fields, "keys"), directions: try Self.strings(fields, "directions")))
             case ("POST", KnowledgeAPI.extractPlan):
-                let fields = try RequestBody.fields(request.body, known: ["keys", "wait"])
-                return .encoded(try await desk.plan(try Self.strings(fields, "keys"), wait: fields["wait"] == .bool(true)))
+                let fields = try RequestBody.fields(request.body, known: ["keys", "wait", "only"])
+                return .encoded(try await desk.plan(try Self.strings(fields, "keys"), wait: fields["wait"] == .bool(true), only: fields["only"]?.string))
             case ("POST", KnowledgeAPI.extractCancel), ("POST", KnowledgeAPI.extractRetry):
                 let id = try Self.string(try RequestBody.fields(request.body, known: ["id"]), "id")
                 if id.hasPrefix("t") { await trials.cancel(id) } else if request.path == KnowledgeAPI.extractCancel {

@@ -33,7 +33,7 @@ is_tidy="([$G.leaves(), $G.lined(), $G.placed()].find((one) => one !== true) ?? 
 if section 1 拆出了什么; then
 to_item 1440x900 '&kbgrown=3x9'
 check "拆过的：那本书按下，写着拆出了几句、几条（防：拆过没拆过看着一样，又拆一遍）" \
-  "$G.book().getAttribute('aria-pressed') === 'true' && $G.book().dataset.tip === '已拆出 13 句说法、3 条其他内容'"
+  "$G.book().getAttribute('aria-pressed') === 'true' && $G.book().dataset.tip === '已存到知识库：13 句说法、3 条其他内容'"
 open_grown
 expect "点它：三段各写着几句、几条（防：以为拆了没归，去知识库里找不到）" "$G.heads() === '已归入知识树 9 句，未归入知识树 4 句，其他内容 3 条'"
 check "树上的照主题分，句数多的在前，一句不少" \
@@ -45,7 +45,7 @@ check "每句前头的叶子就是它的标记，念得出来（防：有误的�
 check "没归进去的一句一个原因：AI 说的、自己移掉的、等着归的分得清（防：不知道是丢了还是没轮到）" \
   "$G.notes() === '只是自家的定价，照着做不了什么，已手动移除，待归类，等待归入知识树' || $G.notes()"
 expect "$tidy（防：叶子压着字，茎戳出去一截）" "$is_tidy"
-check "底下三样：在原文中查看、存到知识库、移出说法" "$G.all('.grown > footer button').map((one) => one.textContent).join() === '在原文中查看,存到知识库,移出说法'"
+check "底下三样：在原文中查看、再整理一次、移出说法" "$G.all('.grown > footer button').map((one) => one.textContent).join() === '在原文中查看,再整理一次,移出说法'"
 ab screenshot "$shots/知识库-拆出了什么.png" >/dev/null 2>&1
 ab press Escape >/dev/null
 expect "按 Esc 收起来，那条收藏还开着（防：连收藏一起关了）" "!$G.panel() && !!$G.book()"
@@ -144,11 +144,10 @@ on_x; open_grown
 ab eval "$G.q('.grown-other').click()" >/dev/null
 expect "点别的内容：进它自己那一页" "document.querySelector('.kb-en h1')?.textContent === '让 AI 排这周先喝哪包'"
 on_x; open_grown
-ab eval "$G.button('存到知识库').click()" >/dev/null
-expect "点「存到知识库」：开小窗，拆过的那几样写着已拆出多少（防：想换个方向再拆，没地方点）" \
-  "(!$G.panel() && document.querySelector('.sheet .sheet-title')?.textContent === '存到知识库'
-      && $G.all('.sheet .save-split').map((one) => one.textContent).join() === '已拆出 9 句,已拆出 1 条')
-    || $G.all('.sheet .save-split').map((one) => one.textContent).join()"
+ab eval "window.__fakeShell.ai.uses.assistant = 'm00000002'; $G.button('再整理一次').click()" >/dev/null
+expect "点「再整理一次」：面板收起，叫助手把这一条再整理一回（防：整理过一回的，想再补没地方点）" \
+  "!$G.panel() && document.querySelector('.askbar').hasAttribute('data-open') && window.__fakeShell.assistant.kept.length === 1
+    && window.__fakeShell.assistant.kept[0].items.length === 1 || JSON.stringify(window.__fakeShell.assistant.kept)"
 no_page_errors "知识库：从一条收藏去它长到的地方"
 fi
 
@@ -157,31 +156,34 @@ to_item 1440x900 '&kbpage=whole'
 open_grown
 ab eval "$G.button('移出说法').click()" >/dev/null
 expect "点「移出说法」：说法都移出去，别的内容留着，说一声（防：以为整条都没了）" \
-  "$G.all('.toast .toast-message').at(-1)?.textContent === '已移出知识库' && $G.book().dataset.tip === '已拆出 1 条'"
+  "$G.all('.toast .toast-message').at(-1)?.textContent === '已移出知识库' && $G.book().dataset.tip === '已存到知识库：1 条'"
 open_grown
 expect "再点开：只剩别的内容，不再有「在原文中查看」和「移出」（防：没有说法了还能点移出）" \
-  "$G.heads() === '其他内容 1 条' && $G.all('.grown > footer button').map((one) => one.textContent).join() === '存到知识库' && $G.placed()"
+  "$G.heads() === '其他内容 1 条' && $G.all('.grown > footer button').map((one) => one.textContent).join() === '再整理一次' && $G.placed()"
 ab press Escape >/dev/null
 ab eval "$G.all('.toast .toast-action').at(-1).click()" >/dev/null
-expect "点「撤销」：原样回来" "$G.book().dataset.tip === '已拆出 9 句说法、1 条其他内容'"
+expect "点「撤销」：原样回来" "$G.book().dataset.tip === '已存到知识库：9 句说法、1 条其他内容'"
 ab eval "window.__fakeShell.setOnline(false)" >/dev/null
 open_grown
 ab eval "$G.button('移出说法').click()" >/dev/null
 expect "后台没开：说没移出去，东西还在（防：看着移走了，其实没有）" \
-  "$G.all('.toast .toast-message').at(-1)?.textContent.startsWith('无法移出知识库：') && $G.book().dataset.tip === '已拆出 9 句说法、1 条其他内容'"
+  "$G.all('.toast .toast-message').at(-1)?.textContent.startsWith('无法移出知识库：') && $G.book().dataset.tip === '已存到知识库：9 句说法、1 条其他内容'"
 
 # 刚拆完、只拆了说法的一条：移出去就和没拆过一样
 to_item 1440x900
 check "没拆过的：那本书没按下，写着「存到知识库」" "$G.book().getAttribute('aria-pressed') === 'false' && $G.book().dataset.tip.startsWith('存到知识库')"
-ab eval "Object.assign(window.__fakeShell.extract, { thinking: false, suggested: ['d0000000001'] }); $G.book().click()" >/dev/null
-expect "没拆过的点它：直接开小窗，不开一块空面板" "document.querySelector('.sheet .sheet-title')?.textContent === '存到知识库' && !$G.panel()"
-ab eval "document.querySelector('.sheet-foot [data-variant=primary]').click()" >/dev/null
-expect "拆完：那本书自己按下，写着几句（防：拆完了还得重开一遍才看得到）" "$G.book().getAttribute('aria-pressed') === 'true' && $G.book().dataset.tip === '已拆出 9 句说法'"
+ab eval "window.__fakeShell.ai.uses.assistant = 'm00000002'; $pace.hold('assistant'); $G.book().click()" >/dev/null
+expect "没拆过的点它：直接叫助手来整理，不开一块空面板" "document.querySelector('.askbar').hasAttribute('data-open') && window.__fakeShell.assistant.kept.length === 1 && !$G.panel()"
+ab eval "document.querySelector('.askbar-stop').click(); document.querySelector('.ask-bar [aria-label=收起]').click()" >/dev/null
+# 别的 AI 把正开着的这一条拆成说法
+ab eval "(() => { const id = window.__fakeShell.assistant.kept[0].items[0], one = window.__fakeShell.items.find((it) => it.id === id);
+  window.__fakeShell.extract.begin([one.source + '/' + one.source_id], ['d0000000001']); })()" >/dev/null
+expect "拆完：那本书自己按下，写着几句（防：拆完了还得重开一遍才看得到）" "$G.book().getAttribute('aria-pressed') === 'true' && $G.book().dataset.tip === '已存到知识库：9 句说法'"
 open_grown
 expect "只有说法的：按钮写「移出知识库」" "$G.heads() === '已归入知识树 6 句，未归入知识树 3 句' && !!$G.button('移出知识库') && $is_tidy"
 ab eval "$G.button('移出知识库').click()" >/dev/null
 expect "移出去：那本书回到没拆过的样子" "$G.book().getAttribute('aria-pressed') === 'false' && $G.book().dataset.tip.startsWith('存到知识库')"
 ab eval "$G.all('.toast .toast-action').at(-1).click()" >/dev/null
-expect "撤销：九句都回来" "$G.book().dataset.tip === '已拆出 9 句说法'"
+expect "撤销：九句都回来" "$G.book().dataset.tip === '已存到知识库：9 句说法'"
 no_page_errors "知识库：把说法移出去"
 fi

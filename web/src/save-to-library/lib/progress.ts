@@ -164,21 +164,6 @@ export function announcement(job: ExtractJob): Announcement {
   return { text: total(job) ? `${name}已拆出 ${total(job)}` : `${name}没有可拆出的内容`, topic: null, failed: false };
 }
 
-/** 一批（一次存了几条）全做完了说的那一句；全是自己停下的不说 */
-export function batchSaid(jobs: readonly ExtractJob[]): Announcement | null {
-  const done = jobs.filter((job) => job.state === 'done');
-  const failed = jobs.filter((job) => job.state === 'failed').length;
-  if (!done.length && !failed) return null;
-  const topics = new Set(done.flatMap((job) => job.grew.map((one) => one.topic.id)));
-  const unplaced = done.filter((job) => job.unplaced).length;
-  const said = [
-    done.length && `已拆解 ${done.length} 条`, topics.size && `补充到 ${topics.size} 个主题`, unplaced && `${unplaced} 条未能归入知识树`,
-    failed && `${failed} 条拆解失败`,
-  ];
-  const only = !failed && !unplaced && topics.size === 1 ? [...topics][0]! : null;
-  return { text: said.filter(Boolean).join('，'), topic: only, failed: failed + unplaced > 0 };
-}
-
 /** 上回看到的状态（号 → 状态）和这回的比，哪几件刚做完、刚失败。头一回看到的不算（开窗口时不把旧的说一遍） */
 export function justFinished(before: ReadonlyMap<string, ExtractJob['state']>, jobs: readonly ExtractJob[]): ExtractJob[] {
   return jobs.filter((job) => (job.state === 'done' || job.state === 'failed') && RUNNING.has(before.get(job.id) ?? job.state));

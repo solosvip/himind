@@ -33,7 +33,7 @@ import { CommandPalette, openCommandPalette } from '../../command-palette';
 import { DropVeil } from '../../drop';
 import { createItemsFeed, findItem, orderTime, ranked } from '../../item-list';
 import { useInbox } from '../../inbox';
-import { openSaveToLibrary, ProgressSheet, SaveSheet, useAnnounceDone } from '../../save-to-library';
+import { ProgressSheet, ResplitSheet, useAnnounceDone } from '../../save-to-library';
 import { stepEntry, useIdeaState, useSourceMarks } from '../../library';
 import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
@@ -78,7 +78,7 @@ import { findNotes } from './FindNote';
 import { useTrash } from './useTrash';
 import { DetailPane } from './DetailPane';
 import { Divider } from './Divider';
-import { itemActions } from './itemActions';
+import { itemActions, keepItems } from './itemActions';
 import { ListBody } from './ListBody';
 import { ListLeft } from './ListLeft';
 import { SideFoot } from './SideFoot';
@@ -269,7 +269,7 @@ export function App({ shell }: { shell: WindowShell }) {
     onPeek: peek.hold,
     onTrash: (targets, archive) => void (archive ? bin.archive(targets) : bin.trash(targets, false)),
     away: scope.category === 'none' ? bin.take : undefined,
-    onKb: openSaveToLibrary,
+    onKb: keepItems,
     dragIds: picking.dragIds,
   });
   const findNote = findNotes(shell, categories, filing, browse.reach);
@@ -477,7 +477,7 @@ export function App({ shell }: { shell: WindowShell }) {
           picked={picked.length ? { count: picked.length, body: <PickedStack items={picked} run={pickedRun} /> } : null}
           findFile={(name) => items.items.find((one) => one.file?.name.replace(/\.[^.]+$/, '') === name)}
           onOpenFile={(one) => (browse.open(one.id), browse.list.current?.reveal(one.id))}
-          onKb={(one) => openSaveToLibrary([one])}
+          onKb={(one) => keepItems([one])}
           {...{ onFollow: browse.follow, trail: nav.trail, onStep: side.step ?? browse.key, rest: side.rest }}
           seat={side.seat ?? ((home && photoAt(items, motion.shown).title) || null)}
           onTag={(tag) => (findInHome(shell, tag), home && nav.page.path.length === 0 ? closeDetail() : navGo({ source: 'github', path: [] }))}
@@ -487,7 +487,7 @@ export function App({ shell }: { shell: WindowShell }) {
       <SwipeNav can={(dir) => canGo(nav, dir)} go={(dir) => (dir === 'back' ? navBack() : navForward())} />
       {filing.dragLayer}
       <ImageViewer shell={shell} />
-      <SaveSheet shell={shell} openSettings={openTab} />
+      <ResplitSheet shell={shell} openSettings={openTab} />
       <ProgressSheet shell={shell} openSettings={openTab} openPage={(path) => navGo(kbPage(path))} />
       <AskLayer {...{ shell, layout, width, openTab }} nav={itemNav} title={titleOf(nav.page)} picked={picked.map((one) => one.id)}
         search={searchData} fallbackSource={sourceId} reach={browse.reach} narrow={chooseFilter} />

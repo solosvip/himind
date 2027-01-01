@@ -12,6 +12,8 @@
 :is(.tp-facts, .tp-links) button { cursor: pointer; }
 :is(.tp-facts, .tp-links) button:hover { color: var(--c-kb-green-text); }
 .tp-facts time { margin-right: var(--sp-8); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+/* 从哪条收藏开始：题目再长也只占一行 */
+.tp-facts .tp-one-line { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-links { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); margin: 0; }
 .tp-links button { text-decoration: underline; text-decoration-color: var(--c-kb-line); text-underline-offset: 4px; }
 

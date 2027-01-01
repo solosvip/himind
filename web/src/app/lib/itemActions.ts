@@ -9,9 +9,9 @@ import { findItem, zoomBy, zoomTo, type FeedState, type RowActions } from '../..
 import { downloadItems, exportItems, filesOf, removeItemFiles } from '../../media-files';
 import { openMenu, type MenuAnchor, type MenuEntry } from '../../parts';
 import { gatherPrompts } from '../../prompts';
-import { openSaveToLibrary } from '../../save-to-library';
 import { copyPaths } from './copyPaths';
 import { itemMenu } from './itemMenu';
+import { keepItems } from './keepItems';
 import { listVideo } from './listVideo';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { processItems } from './processItems';
@@ -23,6 +23,8 @@ import { isStep, type ListKey } from './listKeys';
 import type { PickedRun } from './Picked';
 import type { useBrowse } from './useBrowse';
 import type { usePicking } from './usePicking';
+
+export { keepItems };
 
 type Items = readonly Item[];
 
@@ -95,7 +97,7 @@ export function itemActions(input: ItemActionsInput) {
     else if (which === 'star') chosen.length && marks.toggleStar(chosen);
     else if (which === 'file') chosen.length && fileFrom(chosen);
     else if (which === 'copy') copy(chosen);
-    else if (which === 'kb') openSaveToLibrary(chosen);
+    else if (which === 'kb') keepItems(chosen);
     // ⌘⌫：废纸篓里的是彻底删除（先确认，和访达一样）
     else if (which === 'trash') chosen.length && (chosen.every((item) => item.trashed) ? purge(chosen) : trash(chosen, false));
     else if (!many) browse.key(which);
@@ -126,7 +128,7 @@ export function itemActions(input: ItemActionsInput) {
       trash,
       archive: (targets) => void bin.archive(targets),
       purge,
-      kb: openSaveToLibrary,
+      kb: keepItems,
       files,
       download: (targets) => void downloadItems(shell, targets),
       removeFiles: (targets) => void removeItemFiles(shell, targets, files),
@@ -168,7 +170,7 @@ export function itemActions(input: ItemActionsInput) {
     trash,
     purge,
     more: (targets, button) => showMenu(targets, button),
-    kb: openSaveToLibrary,
+    kb: keepItems,
     cancel: () => void picking.cancel(),
   };
 

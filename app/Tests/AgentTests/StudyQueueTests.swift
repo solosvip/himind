@@ -42,7 +42,7 @@ import Testing
         #expect(try await S.texts(run, "手冲咖啡") == [S.warm.says])
     }
 
-    @Test("开着时：拆出来的不再往树上归、不写正文，拆完就是做完了；存到知识库的小窗、别的 AI 存的时候，不列长到知识树的那个方向")
+    @Test("开着时：拆出来的不再往树上归、不写正文，拆完就是做完了；重新拆解、别的 AI 存的时候，不列长到知识树的那个方向")
     func replaces() async throws {
         let run = try await S.start(Model([], others: SettleModel(SettlerTests.rules)))
         defer { run.agent.stop() }

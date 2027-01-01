@@ -4,7 +4,7 @@
 import { LOCAL_VECTORS_ID, type AIFeature, type AIModels } from '../../bridge';
 
 export const FEATURES: readonly { key: AIFeature; name: string; desc: string; unset: string }[] = [
-  { key: 'assistant', name: '助手', desc: '在底部的框中提问或提出要求，由它查找、撰写或代为操作', unset: '未选择模型，只能搜索，无法提问' },
+  { key: 'assistant', name: '助手', desc: '在底部的框中提问或提出要求，由它查找、撰写、整理知识库或代为操作', unset: '未选择模型，只能搜索，无法提问或整理知识库' },
   { key: 'semanticSearch', name: '语义搜索', desc: '按含义搜索文字，图片和视频画面需使用本地模型才能搜索', unset: '未选择模型，只能按关键词搜索' },
   { key: 'dailyCheck', name: '每日检查', desc: '检查新存的内容，列出可能有误的，确认后才修改', unset: '未选择模型，不会检查新存的内容' },
   { key: 'translate', name: '翻译', desc: '将外文内容译为中文', unset: '未选择模型，无法翻译' },
@@ -20,7 +20,7 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
     desc: '按内容将收藏放进合适的分类',
     unset: '未选择模型，新收藏不会自动归类',
   },
-  { key: 'knowledgeSplit', name: '知识库拆解', desc: '按拆解方向，从收藏中提取内容', unset: '未选择模型，无法拆解' },
+  { key: 'knowledgeSplit', name: '知识库拆解', desc: '重新拆解，或其他 AI 将收藏拆进知识库时使用', unset: '未选择模型，无法拆解' },
   {
     key: 'knowledgeSettle',
     name: '知识树沉淀',

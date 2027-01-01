@@ -1,6 +1,6 @@
 # 网页检查：设置「知识库」里的「自动读取」（browserCheck.sh 拼进来跑，自己开页，知识库第 39 张）。接假外框的 fakeStudy.ts。
 # 1 开关；一次存入太多等着确认；读到哪了、花了多少；停住的原因；2 挑来源、分类补读以前的，停下、下回接着挑；右下角说的那一句。
-# 「存到知识库」小窗里的「读进知识树」在 knowledgeSave.sh。每个 ✓ 后面写着它防什么问题。
+# 读完说一声写到了哪在 knowledgeSave.sh。每个 ✓ 后面写着它防什么问题。
 AT="window.__fakeShell.study"
 row() { print -r -- "document.querySelector('[data-row=\"自动读取-$1\"]')"; }
 label() { print -r -- "($(row $1)?.querySelector('.set-label')?.textContent ?? '')"; }

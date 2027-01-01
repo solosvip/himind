@@ -251,7 +251,8 @@
           "quotes": [
             {
               "text": "Below ninety-two, every light roast on this table tasted sour.",
-              "state": "found"
+              "state": "found",
+              "zh": "低于九十二度，这一桌浅烘的每一杯都发酸"
             }
           ],
           "fault": "missing",
@@ -738,5 +739,62 @@
       "at": "2026-12-02T03:40:00Z",
       "text": "新建主题"
     }
+  ],
+  "shots": [
+    {
+      "item": "xhs/6900000000000000000000a1",
+      "thumb": "himind://files/list/103/0.webp?v=0123abcd",
+      "width": 600,
+      "height": 800
+    },
+    {
+      "item": "youtube/sample00001",
+      "thumb": "himind://files/list/102/0.webp?v=0123abcd",
+      "film": "himind://files/item/102/1?v=0123abcd",
+      "width": 1280,
+      "height": 720
+    }
+  ],
+  "together": [
+    {
+      "turn": "k3",
+      "at": "2026-12-12T09:20:00Z",
+      "item": "x/9000000000000000101",
+      "title": "手冲总是酸，我只改了一样就好了",
+      "what": "一份手冲咖啡的调整办法，讲水温。",
+      "makes": "做法",
+      "picked": [
+        {
+          "title": "为什么收",
+          "texts": [
+            "照着做"
+          ],
+          "advised": true
+        },
+        {
+          "title": "以后用在",
+          "texts": [
+            "给自己冲一杯不酸的咖啡"
+          ]
+        }
+      ],
+      "said": "我用的是浅烘的豆子",
+      "passed": [
+        "给朋友讲怎么选壶"
+      ],
+      "left": [
+        {
+          "title": "咖啡太酸？加一点盐就行",
+          "why": "说法站不住"
+        },
+        {
+          "title": "一张水质对照表"
+        }
+      ]
+    }
+  ],
+  "more": [
+    104,
+    105
   ]
 }

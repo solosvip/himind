@@ -1,10 +1,11 @@
 import Foundation
 
 // 主题页上的「结论」「常见误解」「有争议」三节（知识库第 12、32 张）：讲的是各个方面里的说法，自己一句都没有，所以不算一个方面。
+// 「拿去用」（知识库第 42 张）也是：装着一份能直接发给别人、发给 AI 的，页上画在「相关资源」里。
 // 认的是 AI 起的那个名字，用户改了名还是它；里头装着说法的，就是普通的一面。
 extension KnowledgePage {
-    static let verdict = "结论", myths = "常见误解", clashes = "有争议"
-    static let sections = [verdict, myths, clashes]
+    static let verdict = "结论", myths = "常见误解", clashes = "有争议", handy = "拿去用"
+    static let sections = [verdict, myths, clashes, handy]
     /// 早先开头写的是它，现在不写了：重写到那一页时收掉
     static let old = "要点"
 }

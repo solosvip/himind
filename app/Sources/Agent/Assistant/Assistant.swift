@@ -95,6 +95,15 @@ actor Assistant {
     }
 
     func say(_ saying: AssistantAPI.Saying) async throws -> AssistantAPI.Line {
+        try await take { [library] in
+            try await library.hearAssistant(saying.text, saying.place, notes: saying.notes ?? [])
+        } work: { [self] line, asker, chosen, draft in await reply(to: line, asker, chosen, draft) }
+    }
+
+    typealias Work = @Sendable (AssistantRecords.Line, any AIAsker, [String?], Draft) async -> Result<String, AIClient.Failure>
+
+    /// 记一句就回，答它的那一段在后台做（work 回答的话）。一回只答一句
+    func take(_ hear: @Sendable () async throws -> AssistantRecords.Line, work: @escaping Work) async throws -> AssistantAPI.Line {
         guard !taken else { throw Rejection(status: 409, message: "上一句还没有答完") }
         taken = true
         do {
@@ -102,9 +111,8 @@ actor Assistant {
             guard let asker = try await models.asker(for: .assistant) else {
                 throw Rejection(status: AssistantAPI.noModelStatus, message: AssistantAPI.noModel)
             }
-            let chosen = try await library.chosenModel(for: .assistant), draft = Draft()
-            let line = try await library.hearAssistant(saying.text, saying.place, notes: saying.notes ?? [])
-            answering = Answering(line: line.id, draft: draft, task: Task { await self.answer(line, asker, chosen, draft) })
+            let chosen = try await library.chosenModel(for: .assistant), draft = Draft(), line = try await hear()
+            answering = Answering(line: line.id, draft: draft, task: Task { await self.answer(line, asker, draft) { await work(line, asker, chosen, draft) } })
             return try await shown(line)
         } catch {
             if answering == nil { taken = false }
@@ -160,7 +168,7 @@ actor Assistant {
     /// 正在答的带上写到哪了；记着「正在答」、其实没人在答的，是上回答到一半关了
     func shown(_ line: AssistantRecords.Line) async throws -> AssistantAPI.Line {
         var shown = AssistantAPI.Line(id: line.id, said: line.said, askedAt: line.askedAt, state: line.state, answer: line.answer, problem: line.problem,
-                                      quote: PickedWords.read(in: line.place),
+                                      quote: PickedWords.read(in: line.place) ?? KeepWords.title(in: line.place),
                                       notes: line.notes.isEmpty ? nil : line.notes.map { .init(row: $0.row, title: $0.title, text: $0.text) })
         if line.state == .running {
             if let answering, answering.line == line.id {
@@ -180,6 +188,9 @@ actor Assistant {
             if edit.state != .running, line.state != .running { shown.undo = edit.done > 0 ? .can : .done }
         }
         shown.deeds = try await deeds(of: line.id)
+        let kept = try await library.keepShown(line)
+        (shown.form, shown.chosen, shown.keep) = (kept.form, kept.chosen, kept.again)
+        if line.state != .running, let undo = kept.undo { shown.undo = undo }
         let cited = AssistantCites.all(in: shown.answer).map(\.key)
         if !cited.isEmpty { shown.refs = try await library.assistantRefs(cited) }
         return shown
@@ -187,8 +198,9 @@ actor Assistant {
 
     // MARK: - 答一句
 
-    private func answer(_ line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?], _ draft: Draft) async {
-        let result = await reply(to: line, asker, chosen, draft)
+    private func answer(_ line: AssistantRecords.Line, _ asker: any AIAsker, _ draft: Draft,
+                        _ work: @Sendable () async -> Result<String, AIClient.Failure>) async {
+        let result = await work()
         do {
             switch result {
             case .success(let text):
@@ -247,6 +259,11 @@ actor Assistant {
                 case .said(let result): return result
                 case .unfit(let why): turn.next(said, why + "。" + Self.left(left))
                 }
+            case .keep(let one):
+                switch await keep(one, for: line, asker, draft) {
+                case .said(let result): return result
+                case .unfit(let why): turn.next(said, why + "。" + Self.left(left))
+                }
             case .sort where by.only: turn.next(said, "他标注了几处，只改那几处，别整理一遍。" + Self.left(left))
             case .sort(let one):
                 switch await sort(one, for: line, asker, draft) {
@@ -274,7 +291,8 @@ actor Assistant {
     /// 头一遍先找好的。他写了网址的，那一页也先打开：弱的模型常常不去开，转去搜别的
     private func looked(for line: AssistantRecords.Line, _ by: Library.EditBy, _ draft: Draft) async -> (text: String, did: [AssistantHands.Did]) {
         let found = await hands.look(for: line, most: limits.first), pages = AssistantWeb.addresses(in: line.said)
-        let near = by.only ? nil : Deeds.hint(line.said)
+        let keeping = AssistantOrder.asksKeeping(line.said) ? #"他叫你存到知识库的，写 {"do":[{"keep":["收藏的编号"]}]}，不用先读。"# : nil
+        let near = by.only ? nil : keeping ?? Deeds.hint(line.said)
         guard !pages.isEmpty, !Task.isCancelled else { return ([found.text, near].compactMap(\.self).joined(separator: "\n\n"), found.did) }
         await hands.web.hear(line.said)
         let opened = await hands.run(pages.map { .read($0, from: 0) }, by: by) { draft.begin($0) }

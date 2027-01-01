@@ -25,6 +25,8 @@ struct AssistantScript: Sendable {
     var seen: [Int64: [AssistantHands.Seen]] = [:]
     /// 那几句里替他点了哪几样、现在到哪一步了
     var deeds: [Int64: [DeedRecords.Row]] = [:]
+    /// 那几句里摆过一屏给他点的：写了什么
+    var forms: [Int64: String] = [:]
     var rounds: [Round] = []
     /// 这一回要交的
     var now: String
@@ -39,6 +41,8 @@ struct AssistantScript: Sendable {
         \(AssistantOrder.editGuide)
 
         \(AssistantOrder.knowledgeGuide)
+
+        \(AssistantOrder.keepGuide)
 
         \(Deeds.guide)
 
@@ -98,7 +102,8 @@ struct AssistantScript: Sendable {
         }
         let read = seen[line.id].flatMap { $0.isEmpty ? nil : "〔答这句时看过：\(AssistantHands.Seen.listed($0))〕" }
         let did = deeds[line.id].flatMap { $0.isEmpty ? nil : "〔这一句里替他点的：\($0.map(\.told).joined(separator: "、"))〕" }
-        return [answer.isEmpty ? nil : answer, left, did, read].compactMap(\.self).joined(separator: "\n")
+        let form = forms[line.id].map { "〔这一句里摆了一屏给他点：\n\($0)〕" }
+        return [answer.isEmpty ? nil : answer, left, form, did, read].compactMap(\.self).joined(separator: "\n")
     }
 
     func transcript(_ lines: [AssistantRecords.Line]) -> String {

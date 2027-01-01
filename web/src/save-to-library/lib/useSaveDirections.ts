@@ -3,14 +3,26 @@ import { useMemo } from 'react';
 import type { WindowShell } from '../../bridge';
 import { directionIcon, type IconName } from '../../icons';
 import { GROWS, labelOf, thingOf, useDirections } from '../../knowledge';
-import type { SaveDirection } from './choose';
+
+/** 小窗里列的一个方向（图标是网页里有的那个名字） */
+export interface SaveDirection {
+  id: string;
+  /** 勾选那一行怎么叫它 */
+  name: string;
+  /** 名字后面跟的一句：勾上会怎样。名字说得清的没有 */
+  note: string | null;
+  /** 进度里它拆出来的东西怎么叫 */
+  thing: string;
+  icon: IconName;
+  on: boolean;
+  /** 适用什么内容：悬停在这一行上时说 */
+  when: string;
+}
 
 export function useSaveDirections(shell: WindowShell, active: boolean): {
   list: readonly SaveDirection[] | undefined;
   loading: boolean;
   lost: string | null;
-  /** 长到知识树的那一样的图标 */
-  tree: IconName;
   again(): void;
 } {
   const { directions, again } = useDirections(shell, active);
@@ -25,6 +37,5 @@ export function useSaveDirections(shell: WindowShell, active: boolean): {
     [held],
   );
   const lost = directions?.phase === 'failed' ? (directions.offline ? '无法连接后台' : directions.message) : null;
-  const tree = directionIcon(held?.directions.find((one) => one.onTree)?.icon ?? 'book');
-  return { list, loading: directions?.phase === 'loading', lost, tree, again };
+  return { list, loading: directions?.phase === 'loading', lost, again };
 }

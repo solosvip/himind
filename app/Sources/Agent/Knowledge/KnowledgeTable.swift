@@ -39,7 +39,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .sayings: ["id", "entry", "position", "text", "kind", "origin", "who", "quotes", "state", "waiting", "why"]
         case .nodes:
             ["id", "kind", "parent", "position", "name", "line", "takes", "excludes", "starred", "mine", "created_at", "updated_at", "gone_at", "gone_to",
-             "what", "wants", "maybe", "maybe_why"]
+             "what", "wants", "maybe", "maybe_why", "shots"]
         case .claims:
             ["id", "text", "kind", "mark", "why", "checked", "holds", "since", "until", "dated", "state", "became", "because", "whole", "mine",
              "updated_at", "gone_at", "turned_by"]
@@ -61,7 +61,8 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         switch self {
         case .entries: ["item", "position", "quotes", "updated_at", "verdict", "verdict_why"]
         case .sayings: ["position", "quotes"]
-        case .nodes: ["position", "updated_at"]
+        // shots 跟着收藏走：两条收藏并成一条时换号
+        case .nodes: ["position", "updated_at", "shots"]
         // turned_by 跟着收藏走：两条收藏并成一条时换号
         case .claims: ["updated_at", "turned_by"]
         case .places: ["position", "unused"]

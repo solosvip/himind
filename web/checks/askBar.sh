@@ -199,6 +199,10 @@ ab eval "$bar_tools; $B.go('image')" >/dev/null
 expect "（图片墙）" "$S.\$\$('.list-pane [data-item-id]').length > 4 && !$S.animating() && !$B.bar().hasAttribute('data-away')"
 ab eval "$S.\$\$('.list-pane [data-item-id]')[2].click()" >/dev/null
 expect "一张图铺开看着：框不在（防：压在图上）" "!!$S.\$('.photo-big') && $B.bar().hasAttribute('data-away')"
+ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ', key: 'j', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
+expect "铺开着按 ⌘J：框出来（防：在大图上叫助手、存到知识库，看着像没反应）" "$B.on() && !$B.bar().hasAttribute('data-away') && !!$S.\$('.photo-big')"
+ab eval "$B.press('Escape')" >/dev/null
+expect "按 Esc 收起框：又让开，图还铺着" "!$B.on() && $B.bar().hasAttribute('data-away') && !!$S.\$('.photo-big')"
 ab eval "$S.press('Escape')" >/dev/null
 expect "收回墙上：框回来" "!$S.\$('.photo-big') && !$B.bar().hasAttribute('data-away')"
 no_page_errors "底下的框：图片铺开"

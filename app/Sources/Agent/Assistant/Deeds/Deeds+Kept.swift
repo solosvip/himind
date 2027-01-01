@@ -27,7 +27,11 @@ extension Deeds {
         .init(why: "助手自己的：说话、改动、报告、每日检查", paths: [
             AssistantAPI.talk, AssistantAPI.line, AssistantAPI.say, AssistantAPI.stop, AssistantAPI.fresh, AssistantAPI.past, AssistantAPI.reopen,
                 AssistantAPI.undo,
-            AssistantAPI.deed, ReportAPI.one, ReportAPI.undo, EditAPI.list, EditAPI.one, EditAPI.undo, EditAPI.redo, EditAPI.pick, CheckAPI.decline,
+            AssistantAPI.deed, AssistantFormAPI.fill,
+            ReportAPI.one, ReportAPI.undo, EditAPI.list, EditAPI.one, EditAPI.undo, EditAPI.redo, EditAPI.pick, CheckAPI.decline,
+        ]),
+        .init(why: "存到知识库写 keep 那种单子，和窗口里点的一样：摆一屏给他点；照方向拆开的那一套，助手不用", paths: [
+            AssistantFormAPI.keep, KnowledgeAPI.extract, KnowledgeAPI.extractPlan, KnowledgeAPI.extractCancel, KnowledgeAPI.extractRetry,
         ]),
         .init(why: "会带出标了「不给其他 AI 看」的收藏", paths: [KnowledgeAPI.waiting, KnowledgeAPI.recent]),
         .init(why: "几条一起的那条路管着了", paths: [TranscribeAPI.start, ProjectCoverAPI.draw]),

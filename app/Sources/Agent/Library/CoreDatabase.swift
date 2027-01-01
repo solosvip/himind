@@ -84,6 +84,8 @@ final class CoreDatabase {
     var translateJobs: TranslateJobs { TranslateJobs(database: database) }
     /// 和助手说过的话（docs/adr/0029）
     var assistant: AssistantRecords { AssistantRecords(database: database) }
+    /// 点「存到知识库」摆过的几屏、整理过的几回（docs/adr/0033）
+    var keeps: KeepRecords { KeepRecords(database: database) }
     var reports: ReportRecords { ReportRecords(database: database) }
     /// 助手改过的
     var edits: EditRecords { EditRecords(database: database) }

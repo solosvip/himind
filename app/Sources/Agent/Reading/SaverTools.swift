@@ -117,7 +117,7 @@ struct SaverTools: Sendable {
         return said.joined(separator: "\n")
     }
 
-    /// 照哪几个方向拆：写了的照写的（名字，窗口里换了叫法的两个都认），没写的照小窗里替用户勾的
+    /// 照哪几个方向拆：写了的照写的（名字，窗口里换了叫法的两个都认），没写的替他挑
     private func directions(_ asked: JSONValue, _ keys: [String], _ known: Knowledge.Directions) async throws -> [Knowledge.Direction] {
         let all = known.offered
         let names = asked["directions"].array?.compactMap(\.string) ?? []

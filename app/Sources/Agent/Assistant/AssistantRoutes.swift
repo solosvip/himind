@@ -26,6 +26,8 @@ struct AssistantRoutes: Sendable {
                 guard !saying.text.isEmpty || saying.notes?.isEmpty == false else { throw Rejection.badRequest("text 不能是空的") }
                 guard saying.text.count <= AssistantAPI.longest else { throw Rejection.badRequest("一次最多 \(AssistantAPI.longest) 字，请分几次说") }
                 return .encoded(try await assistant.say(saying))
+            case ("POST", AssistantFormAPI.keep): return .encoded(try await assistant.keep(try Self.keep(request)))
+            case ("POST", AssistantFormAPI.fill): return .encoded(try await assistant.fill(try Self.fill(request)))
             case ("POST", AssistantAPI.stop): return .encoded(try await assistant.halt())
             case ("POST", AssistantAPI.fresh): return .encoded(try await assistant.fresh())
             case ("GET", AssistantAPI.past): return .encoded(try await assistant.past())
@@ -45,6 +47,29 @@ struct AssistantRoutes: Sendable {
             AgentLog.write("\(request.method) \(request.path) 出错：\(error)")
             return .rejected("助手出错，详细信息已记录在后台日志中", status: 500)
         }
+    }
+
+    private static func keep(_ request: Request) throws -> AssistantFormAPI.Keep {
+        _ = try RequestBody.fields(request.body, known: ["items", "topic"])
+        guard var asked = try? WindowAPI.decoder.decode(AssistantFormAPI.Keep.self, from: request.body) else {
+            throw Rejection.badRequest("items 要写哪几条收藏的编号，topic 要写补进哪一页")
+        }
+        var had: Set<Int64> = []
+        asked.items = asked.items.filter { had.insert($0).inserted }
+        guard !asked.items.isEmpty else { throw Rejection.badRequest("items 不能是空的") }
+        guard asked.items.count <= AssistantFormAPI.mostItems else { throw Rejection.badRequest("一次最多整理 \(AssistantFormAPI.mostItems) 条，请分几次") }
+        guard asked.topic.map({ KnowledgeID.isValid($0, .node) }) ?? true else { throw Rejection.badRequest("topic 要写知识库一页的编号") }
+        return asked
+    }
+
+    private static func fill(_ request: Request) throws -> AssistantFormAPI.Fill {
+        _ = try RequestBody.fields(request.body, known: ["id", "picks", "touched", "text"])
+        guard var filled = try? WindowAPI.decoder.decode(AssistantFormAPI.Fill.self, from: request.body) else {
+            throw Rejection.badRequest("id 要写是哪一屏，picks 要写每一块点着哪几样")
+        }
+        filled.text = filled.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard filled.text?.count ?? 0 <= AssistantFormAPI.longest else { throw Rejection.badRequest("一次最多 \(AssistantFormAPI.longest) 字，请写短一点") }
+        return filled
     }
 
     private static func one(_ request: Request, _ what: String) throws -> Int64 {

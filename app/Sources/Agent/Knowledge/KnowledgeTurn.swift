@@ -75,8 +75,9 @@ final class KnowledgeTurn {
 
     // MARK: - 写一行
 
-    func insert(_ table: KnowledgeTable, _ row: Row) throws {
-        if hand == .ai, row["mine"] ?? .null != .null { throw Misuse(what: "AI 新添的一行里写了用户那一格") }
+    /// handed：用户刚写的一段，交给 AI 放进页里（KnowledgeStore+Keep）
+    func insert(_ table: KnowledgeTable, _ row: Row, handed: Bool = false) throws {
+        if hand == .ai, !handed, row["mine"] ?? .null != .null { throw Misuse(what: "AI 新添的一行里写了用户那一格") }
         if table == .directions {
             try directions.create(row)
         } else {

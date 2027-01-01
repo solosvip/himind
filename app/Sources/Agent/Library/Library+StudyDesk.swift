@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 // 自己读收藏要花额度：看得见读了几条、花了多少，关得掉；一次进来太多的先停住问一声；以前收的用户点了才补（知识库第 39 张）。
-// 用户点了要读的（补以前的、存到知识库的小窗里勾了的）记在 kb_study_asked，读完一条去掉一条，停下就把剩下的去掉。
+// 用户点了要读的（补以前的、点名的几条）记在 kb_study_asked，读完一条去掉一条，停下就把剩下的去掉。
 extension Library {
     /// 窗口里列不列「自动读取」这一组
     static let studyOffered = true
@@ -103,14 +103,6 @@ extension Library {
     }
 
     func stopFilling() throws { try knowledge.database.execute("DELETE FROM kb_study_asked") }
-
-    /// 这几条里还没读过的几条；没开是 nil
-    func studyUnread(_ items: [Int64]) throws -> Int? {
-        guard try studySince() != nil, !items.isEmpty else { return nil }
-        let rows = try knowledge.database.rows("SELECT COUNT(*) FROM items i WHERE i.id IN (\(KnowledgeStore.marks(items.count))) AND \(Self.unread)",
-                                               items.map(SQLite.Value.integer))
-        return rows[0][0].integer.map(Int.init)
-    }
 
     // MARK: - 以前收的
 

@@ -65,6 +65,40 @@ extension WindowMessageSamplesTests {
         #expect(pick == .init(id: 42, choice: .run))
     }
 
+    @Test("「存到知识库」摆出来的一屏、交出来的、没想成的，后台写出来的和样例一样，没有的不写；点那一下、交出来，后台读得懂") func keeping() throws {
+        typealias API = AssistantFormAPI
+        let began = Date(timeIntervalSince1970: 1_794_273_180), boat = AssistantAPI.Ref(key: "n0000000301", kind: .topic, title: "纸船怎么折")
+        let whale = AssistantAPI.Ref(key: "x/101", kind: .item, title: "纸船遇见纸鲸", id: 7, author: "编的画师", source: "x")
+        let form = API.Form(id: 6, send: "写到知识树上", rest: "按推荐写", blocks: [
+            .init(.labels, id: "kind", title: "分类", note: "「好看」去掉了，讲的是怎么折。",
+                  labels: [.init(id: "1", text: "手工", on: true), .init(id: "2", text: "好看", on: false)], others: [.init(id: "3", text: "出门", on: false)]),
+            .init(.choices, id: "use", title: "以后做什么事用得上它", choices: [
+                .init(id: "u1", text: "带孩子折一只纸船", makes: "做法", note: "几步、用什么纸", suggested: true),
+                .init(id: "none", text: "不用写", note: "只改上面的收藏原因和分类", alone: "不写"),
+            ]),
+            .init(.items, id: "with", title: "从收藏里补上的",
+                  items: [.init(id: "x/101", ref: whale, relation: .against, note: "说底不用撑开", on: true, when: ["u1"])]),
+            .init(.gaps, id: "gaps", title: "收藏里还缺的", gaps: [.init(text: "多大的孩子折得动", when: ["u1"])]),
+            .init(.pages, id: "page", title: "写到知识树上", pages: [.init(id: "u1", title: "纸船怎么折", note: "做法，新的一页，手工", when: ["u1"])]),
+        ])
+        let asking = AssistantAPI.Line(id: 20, said: "存到知识库", askedAt: began, state: .done, answer: "一份折纸船的做法，讲怎么把底撑开。", form: form)
+        #expect(try written(asking) == json(sample("assistantAsking")))
+        let handed = AssistantAPI.Line(id: 21, said: "只要做法", askedAt: began.addingTimeInterval(60), state: .done, answer: "写好了：3 件事。[[n0000000301]]",
+                                       refs: [boat], undo: .can, chosen: [.init(title: "以后用在", texts: ["带孩子折一只纸船"]),
+                                                                          .init(title: "一起写的", texts: ["编的画师：纸船遇见纸鲸"], advised: true)])
+        #expect(try written(handed) == json(sample("assistantHanded")))
+        let unkept = AssistantAPI.Line(id: 22, said: "补进知识库的这一页", askedAt: began.addingTimeInterval(120), state: .failed, answer: "", problem: "余额不足",
+                                       keep: .init(items: [7, 9], topic: "n0000000301"))
+        #expect(try written(unkept) == json(sample("assistantUnkept")))
+
+        let keep = #"{"items":[7,9],"topic":"n0000000301"}"#, fill = #"{"id":6,"picks":{"use":["u1"]},"touched":["use/u1"],"text":"只要做法"}"#
+        #expect(BridgeMessage.parse(try sample("webToShell", "keepItems")) == .request(id: 1075, method: "POST", path: API.keep, body: keep))
+        #expect(BridgeMessage.parse(try sample("webToShell", "fillForm")) == .request(id: 1076, method: "POST", path: API.fill, body: fill))
+        #expect(try WindowAPI.decoder.decode(API.Keep.self, from: Data(keep.utf8)) == .init(items: [7, 9], topic: "n0000000301"))
+        #expect(try WindowAPI.decoder.decode(API.Fill.self, from: Data(fill.utf8))
+            == .init(id: 6, picks: ["use": ["u1"]], touched: ["use/u1"], text: "只要做法"), "防：网页写的，后台读不出来")
+    }
+
     @Test("写好的报告、正在写的、写过的那几份，后台写出来的和样例一样，没有的不写") func report() throws {
         typealias API = ReportAPI
         let began = Date(timeIntervalSince1970: 1_794_272_580)

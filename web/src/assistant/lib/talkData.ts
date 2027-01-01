@@ -3,7 +3,7 @@
 // 开始写报告、归类了（onWrite）、要带他去哪了（onGo）、一句答完了（onEnd）告诉听着的：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。
 // 替他点的一样刚做完、刚撤销，叫窗口里记着设置、模型的都再要一遍（shell.renew）。没展开看过的那一句记在 fresh 里，框收着时写它。
 import type {
-  AssistantClosed, AssistantDeed, AssistantGoing, AssistantLine, AssistantNote, AssistantPlace, DeedChoice, Result, WindowShell,
+  AssistantClosed, AssistantDeed, AssistantGoing, AssistantLine, AssistantNote, AssistantPlace, DeedChoice, FormPicks, Result, WindowShell,
 } from '../../bridge';
 import { createStore } from '../../parts';
 
@@ -30,6 +30,10 @@ export interface TalkData {
   start(): void;
   /** 说一句，带着标注的可以没有字；没选模型 reason 是 unset，上一句没答完、没连上照后台的话 */
   say(text: string, place: AssistantPlace, spot: string, notes?: readonly AssistantNote[]): Promise<Result<unknown>>;
+  /** 一起整理这几条收藏 */
+  keep(items: readonly number[], spot: string, topic?: string): Promise<Result<unknown>>;
+  /** 交出点好的一屏 */
+  fill(form: number, filled: { picks: FormPicks; touched: readonly string[] }, text: string, spot: string): Promise<Result<unknown>>;
   stop(): Promise<void>;
   renew(): Promise<void>;
   /** 接着收起来的那一段说 */
@@ -112,6 +116,20 @@ export function createTalkData({ assistant, subscribe, renew }: TalkShell): Talk
     return reply;
   }
 
+  /** 话交出去了，回来的是新的一句，加在最后。closes：摆着等他点的那一屏交出去了、又要来一屏，前面那份不再等着（后台也是这样记） */
+  async function sent(ask: Promise<Result<AssistantLine>>, spot: string, closes = false): Promise<Result<unknown>> {
+    set({ sending: true });
+    const reply = await ask;
+    if (reply.ok) {
+      spots.set(reply.value.id, spot);
+      turn++;
+      const others = store.get().lines.filter((one) => one.id !== reply.value.id).map(({ form, ...one }) => (form && !closes ? { ...one, form } : one));
+      set({ sending: false, fresh: null, lines: [...others, reply.value] });
+      watch();
+    } else set({ sending: false });
+    return reply;
+  }
+
   async function look() {
     const reply = await assistant.past();
     if (reply.ok) set({ past: reply.value });
@@ -128,18 +146,9 @@ export function createTalkData({ assistant, subscribe, renew }: TalkShell): Talk
         if (event.type === 'assistant' || (event.type === 'agent' && event.online)) void whole(assistant.lines());
       });
     },
-    async say(text, place, spot, notes) {
-      set({ sending: true });
-      const reply = await assistant.say(text, place, notes);
-      if (reply.ok) {
-        spots.set(reply.value.id, spot);
-        turn++;
-        const others = store.get().lines.filter((one) => one.id !== reply.value.id);
-        set({ sending: false, fresh: null, lines: [...others, reply.value] });
-        watch();
-      } else set({ sending: false });
-      return reply;
-    },
+    say: (text, place, spot, notes) => sent(assistant.say(text, place, notes), spot),
+    keep: (items, spot, topic) => sent(assistant.keep(items, topic), spot, true),
+    fill: (form, { picks, touched }, text, spot) => sent(assistant.fill(form, picks, touched, text), spot, true),
     stop: async () => void (await whole(assistant.stop())),
     async renew() {
       await whole(assistant.fresh());

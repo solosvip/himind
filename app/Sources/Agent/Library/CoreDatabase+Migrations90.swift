@@ -13,5 +13,59 @@ extension CoreDatabase {
           seen_at TEXT NOT NULL
         );
         """,
+        // 知识库第 42 张（docs/adr/0033）：点「存到知识库」，助手想好了摆出来的一屏，和每一回整理的记录。
+        // - assistant_forms：哪一句摆的、摆了什么（form）、想到了什么（plan，KeepPlan）；filled_by 是哪一句把它交出来的，filled 是点了哪几样、写了什么（KeepPicks）；
+        //   closed_at 有的不再等他点：交出来了，或者后来又来了一屏
+        // - kb_keeps：整理过的一回，以后定整理的规矩只照它看。told 是什么内容，offered、passed 是给了哪几件、没选哪几件，picked 是记下的选择，said 是他写的原话，
+        //   guides 是照了他自己写的哪几份整理办法，turn 是知识库的哪一回（没写的空着），edits 是改了哪几条收藏的原因和分类（KeepTurn.Relabel），seen 是给他看过哪几条；
+        //   dropped_by 是在哪一回改动里删掉的这份记录：那一回撤了，它就回来
+        // - kb_keep_pages：那一回写成的几页，各写成哪一种、没写进来的几条和为什么
+        // - kb_nodes.shots：看中的是画面的，页上带着哪几条收藏的原图（kb_items 的编号）
+        """
+        CREATE TABLE assistant_forms (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          line_id INTEGER NOT NULL REFERENCES assistant_lines(id) ON DELETE CASCADE,
+          form TEXT NOT NULL,
+          plan TEXT NOT NULL,
+          made_at TEXT NOT NULL,
+          filled_by INTEGER REFERENCES assistant_lines(id) ON DELETE SET NULL,
+          filled TEXT,
+          closed_at TEXT
+        );
+        CREATE INDEX assistant_forms_by_line ON assistant_forms(line_id);
+        CREATE INDEX assistant_forms_filled ON assistant_forms(filled_by) WHERE filled_by IS NOT NULL;
+        CREATE TABLE kb_keeps (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          form_id INTEGER REFERENCES assistant_forms(id) ON DELETE SET NULL,
+          line_id INTEGER REFERENCES assistant_lines(id) ON DELETE SET NULL,
+          item INTEGER NOT NULL REFERENCES kb_items(id),
+          at TEXT NOT NULL,
+          told TEXT NOT NULL,
+          offered TEXT NOT NULL,
+          passed TEXT NOT NULL,
+          picks TEXT NOT NULL,
+          picked TEXT NOT NULL,
+          said TEXT,
+          guides TEXT NOT NULL,
+          model TEXT NOT NULL,
+          turn TEXT,
+          edits TEXT NOT NULL,
+          seen TEXT NOT NULL,
+          undone_at TEXT,
+          dropped_by TEXT
+        );
+        CREATE INDEX kb_keeps_by_line ON kb_keeps(line_id) WHERE line_id IS NOT NULL;
+        CREATE INDEX kb_keeps_by_item ON kb_keeps(item);
+        CREATE INDEX kb_keeps_dropped ON kb_keeps(dropped_by) WHERE dropped_by IS NOT NULL;
+        CREATE TABLE kb_keep_pages (
+          keep INTEGER NOT NULL REFERENCES kb_keeps(id) ON DELETE CASCADE,
+          topic TEXT NOT NULL,
+          makes TEXT NOT NULL,
+          left TEXT NOT NULL,
+          PRIMARY KEY (keep, topic)
+        );
+        CREATE INDEX kb_keep_pages_by_topic ON kb_keep_pages(topic);
+        ALTER TABLE kb_nodes ADD COLUMN shots TEXT;
+        """,
     ]
 }

@@ -40,6 +40,8 @@ export interface PlaceInput {
   moved: Moved | null;
   /** 收着的那一行有话要说：在做哪一步、答了什么 */
   telling?: boolean;
+  /** 摆着一屏等他点：没拉过的也能高到工具栏底下，一屏看得全 */
+  tall?: boolean;
 }
 
 export interface Place {
@@ -64,11 +66,11 @@ export function wideOf({ sizes, lane, window, talk, sized }: Pick<PlaceInput, 's
 }
 
 /** 展开说过的话时多高：拉过的就那么高（fixed）；没拉过的照说过的话长，长到 most 为止。最高是从工具栏底下到平常离底边那么多 */
-export function heightOf({ sizes, window, sized }: Pick<PlaceInput, 'sizes' | 'window' | 'sized'>): { fixed: number | null; most: number } {
+export function heightOf({ sizes, window, sized, tall }: Pick<PlaceInput, 'sizes' | 'window' | 'sized' | 'tall'>): { fixed: number | null; most: number } {
   const whole = window.height - sizes.top - sizes.bottom, low = Math.min(sizes.least.height, whole);
   if (sized.full) return { fixed: whole, most: whole };
   if (sized.height !== null) return { fixed: between(low, sized.height, whole), most: whole };
-  return { fixed: null, most: between(low, Math.round(whole * sizes.share), whole) };
+  return { fixed: null, most: tall ? whole : between(low, Math.round(whole * sizes.share), whole) };
 }
 
 export function placeOf(input: PlaceInput): Place {

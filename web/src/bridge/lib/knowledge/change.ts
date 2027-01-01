@@ -40,6 +40,8 @@ export type KnowledgeChange =
   /** 从主题 to 的「相关资源」里移除一个条目：它还在知识库里 */
   | { op: 'hide'; id: string; to: string }
   | { op: 'undo'; turn: string }
+  /** 删掉一回整理时的选择：页上写好的不动 */
+  | { op: 'forget'; turn: string }
   | DirectionChange;
 
 /** turn 是这一回的编号；topics 是动到的主题；id 是新添出来的那一样；kept 是撤回时因为后来又改过而没退的 */

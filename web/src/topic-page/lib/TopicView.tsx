@@ -253,11 +253,11 @@ export function TopicView({ shell, topic, now, edited = null, onOpenTopic, onOpe
     if (rest !== null) slideTo(box, rest);
     flash(box.querySelector('.tp-art')!, claim);
   };
-  /** 滑到时间线；它收着的先展开，展开了再滑 */
-  const toTimeLine = () => {
-    if (!folds || folds.opened.has('time')) return void slideToHead(scroller.current!, 'time');
-    seekHead.current = 'time';
-    unfold('time');
+  /** 滑到这一节；它收着的先展开，展开了再滑 */
+  const toHead = (key: string) => {
+    if (!folds || folds.opened.has(key)) return void slideToHead(scroller.current!, key);
+    seekHead.current = key;
+    unfold(key);
   };
   const ages = view ? null : agesOf(topic, sources, { now: today, onOpenOriginal, onGo: go });
   const list = <Sources of={topic.id} items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
@@ -327,7 +327,7 @@ export function TopicView({ shell, topic, now, edited = null, onOpenTopic, onOpe
               fresh={view?.fresh ?? null}
               onPick={choose}
               onGo={go}
-              onTimeLine={toTimeLine}
+              onHead={toHead}
               folds={folds}
               note={card && !placed!.chosen ? { part: placed!.part, card } : null}
               wrongs={wrongs}

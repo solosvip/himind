@@ -1,4 +1,4 @@
-// 「拆」：存到知识库的小窗、进度、试跑（后台的 /v1/knowledge/extract…，样例 app/Tests/Samples/knowledge/extract.json）。
+// 「拆」：重新拆解的小窗、进度、试跑（后台的 /v1/knowledge/extract…，样例 app/Tests/Samples/knowledge/extract.json）。
 // 没有的字段线上不出现。后台一状态一变只推一声 {"type":"kb","ids":["j…"]}，听到了再取一回进度。
 import { count, flag, list, maybe, oneOf, record, text, time, withDefault, type Read } from './reader';
 import { directionRef, saidState } from './entry';
@@ -66,19 +66,14 @@ export const jobs = record({ jobs: list(job) });
 export const started = record({ jobs: list(record({ id: text, key: text })) });
 export type ExtractStarted = Read<typeof started>;
 
-/** 打开小窗：勾好了哪几样、一句为什么；thinking 是快速决策还没回来 */
+/** 重新拆解以前问到的 */
 export const plan = record({
-  checked: list(text),
-  thinking: withDefault(flag, false),
-  why: maybe(text),
   /** 这条已经按哪几个方向拆过 */
   split: withDefault(list(made), []),
   /** 现在开不了始：一句话说为什么、去哪弄 */
   cannot: maybe(text),
   /** 能开始，但先让用户知道的一句 */
   note: maybe(text),
-  /** 开着自动读取时：其中几条还没读过，能勾上「读进知识树」 */
-  unread: withDefault(count, 0),
 });
 export type ExtractPlan = Read<typeof plan>;
 

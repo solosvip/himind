@@ -164,6 +164,13 @@ actor SemanticSearch {
         return found
     }
 
+    /// scope 里和这段话讲同一件事的几条，像的在前；说不准的（Likeness.enoughOfItem）不算。也是后台慢慢做的，这会儿算不了回 nil
+    func like(_ text: String, in scope: ItemPages.Scope, limit: Int) async -> [Int64]? {
+        guard await setup.usable(), (try? await library.semanticReady()) == true, !(await setup.needsUpdate()), await setup.wouldWait() == nil,
+              let matches = await closest(text, kinds: [.text], scope: scope, comments: false, urgent: false).first?.matches else { return nil }
+        return matches.prefix { $0.score >= Likeness.enoughOfItem }.prefix(limit).map(\.item)
+    }
+
     /// 这几条收藏里，和这句话最像的几段字，像的在前：写报告时长文带不下，照它挑着带（助手第 06 张）。没开语义搜索、算不成的回空的
     func closest(in items: [Int64], to text: String) async -> [Int64: [String]] {
         guard await setup.usable(), !(await setup.needsUpdate()),

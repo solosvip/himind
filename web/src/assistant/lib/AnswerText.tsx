@@ -12,7 +12,8 @@ export interface AnswerTextProps {
 }
 
 const ICONS = { topic: 'ginkgo', entry: 'library', prompt: 'prompt', report: 'doc', edit: 'pencil', web: 'globe' } as const;
-const iconOf = ({ kind, source }: AssistantRef): IconName => (kind === 'item' ? (sourceById(source ?? '')?.icon ?? 'page') : ICONS[kind]);
+/** 指着的一样用什么图标：收藏是它的来源 */
+export const iconOf = ({ kind, source }: AssistantRef): IconName => (kind === 'item' ? (sourceById(source ?? '')?.icon ?? 'page') : ICONS[kind]);
 
 export function AnswerText({ line, here, onOpen }: AnswerTextProps) {
   const { parts, cited, numbered } = readAnswer(line);

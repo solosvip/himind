@@ -15,17 +15,19 @@ const quoteText = (quote: Quote): string | undefined => (quote.state === 'missin
 
 const RELATION = { same: null, adds: '补充', against: '相反' } as const;
 
+/** 一句原话：点了去那条收藏、落到那句话上。外文的先写中文意思，原话淡一档跟在下面 */
 function Said({ quote, to }: { quote: Quote; to: ((quote: string) => void) | null }) {
   const text = quoteText(quote);
   return (
     <p>
       {to && text ? (
         <button type="button" className="tp-go part-focus" onClick={() => to(text)}>
-          <Spelled text={text} />
+          <Spelled text={quote.zh ?? text} />
         </button>
       ) : (
-        <Spelled text={quote.now ?? quote.text} />
+        <Spelled text={quote.zh ?? quote.now ?? quote.text} />
       )}
+      {quote.zh && <small lang="en">{quote.now ?? quote.text}</small>}
       {quote.state === 'changed' && <small>原文已修改</small>}
       {quote.state === 'missing' && <small>原文中找不到此句</small>}
     </p>

@@ -5,7 +5,7 @@
 //   AI 拿不准的（第 13 张）是虚线胶囊「可能是 …」，点名字放进去，× 是「不是」。
 // 「为什么收」（快速决策和技能第 14 张）：记着的几个原因，一个一颗。
 // 「查证」（知识库第 13 张）：查证过的写着总评，点了看它的原文哪句能信；没查证过的没有。
-// 「知识库」（知识库第 23 张）：没拆过的开「存到知识库」的小窗；拆过的点开小面板，看拆出的每一句去了哪。
+// 「知识库」（知识库第 23 张）：没拆过的点了叫助手一起整理；拆过的点开小面板，看拆出的每一句去了哪。
 // 分类是什么、点了去哪、放进移出怎么做都由用的地方给（这里只画）。
 import type { MouseEvent, ReactNode } from 'react';
 import type { Reason } from '../../bridge';
@@ -39,7 +39,7 @@ export interface InfoBarProps {
   reveal(): void;
   /** 查证以后的总评，点了看它的原文哪句能信；没查证过是 null */
   verdict: { text: string; open(): void } | null;
-  /** 知识库：这一条拆出了多少（「17 句说法、3 条其他内容」；没拆过是空的），点了做什么；button 是点的那颗 */
+  /** 知识库：这一条存进去多少（「17 句说法、3 条其他内容」；没存过是空的），点了做什么；button 是点的那颗 */
   kb: { got: string; open(button: HTMLElement): void };
 }
 
@@ -103,7 +103,7 @@ export function InfoBar(props: InfoBarProps) {
           icon={kb.got ? 'bookFill' : 'book'}
           iconSize="md"
           pressed={!!kb.got}
-          label={kb.got ? `已拆出 ${kb.got}` : '存到知识库'}
+          label={kb.got ? `已存到知识库：${kb.got}` : '存到知识库'}
           shortcut={kb.got ? undefined : key('kb')}
           data-act="kb"
           onClick={from(kb.open)}

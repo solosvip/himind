@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExtractJob } from '../../bridge';
-import { announcement, batchSaid, justFinished, listing, needsSettings, restText, resultLines, settingsFor, stateLine, summary } from './progress';
+import { announcement, justFinished, listing, needsSettings, restText, resultLines, settingsFor, stateLine, summary } from './progress';
 
 const job = (over: Partial<ExtractJob> = {}): ExtractJob => ({
   id: 'j1', key: 'x/1', title: '手冲咖啡怎么冲', directions: ['d1'], state: 'splitting', at: '2026-12-20T02:28:00Z', ahead: 0,
@@ -75,27 +75,6 @@ describe('开不了始时要不要「前往设置」', () => {
     expect(needsSettings('读不出所选模型的密钥')).toBe(true);
     expect(needsSettings('所选模型的账户余额不足')).toBe(true);
     expect(needsSettings('这条收藏目前只有链接，还没有内容')).toBe(false);
-  });
-});
-
-describe('一批全做完了说一句', () => {
-  const grew = (id: string) => [{ topic: { id, name: id }, did: '' }];
-
-  it('几条拆完、补充到几个主题、几条没成；主题只算不重的', () => {
-    const jobs = [job({ state: 'done', grew: grew('n1') }), job({ state: 'done', grew: grew('n1') }), job({ state: 'done', grew: grew('n2') })];
-    expect(batchSaid(jobs)).toEqual({ text: '已拆解 3 条，补充到 2 个主题', topic: null, failed: false });
-    expect(batchSaid([job({ state: 'done', grew: grew('n1') }), job({ state: 'done' })])).toMatchObject({ topic: 'n1' });
-    expect(batchSaid([job({ state: 'done' }), job({ state: 'failed' })])).toEqual({ text: '已拆解 1 条，1 条拆解失败', topic: null, failed: true });
-  });
-
-  it('有没归入知识树的也说，点「查看」去进度窗口（防：只说补充到了哪个主题，剩下的没人知道）', () => {
-    const left = job({ state: 'done', unplaced: { entries: 2, why: '', until: null } });
-    expect(batchSaid([job({ state: 'done', grew: grew('n1') }), left]))
-      .toEqual({ text: '已拆解 2 条，补充到 1 个主题，1 条未能归入知识树', topic: null, failed: true });
-  });
-
-  it('全是自己停下的：不说', () => {
-    expect(batchSaid([job({ state: 'canceled' }), job({ state: 'canceled' })])).toBeNull();
   });
 });
 

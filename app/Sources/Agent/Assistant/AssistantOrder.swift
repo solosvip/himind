@@ -12,6 +12,8 @@ enum AssistantOrder: Equatable {
     case revise(Revision)
     /// 把收藏的分类整理一遍。同样，单子里别的就不做了
     case sort(Sorting)
+    /// 把几条收藏整理进知识库。同样，单子里别的就不做了
+    case keep(Keeping)
     /// 看得出是单子，可是读不出来：为什么
     case broken(String)
 
@@ -99,8 +101,8 @@ enum AssistantOrder: Equatable {
                 throw Unfit(why: "do 里要写 1～\(Self.most) 样，改东西的最多 \(Self.mostEdits) 样")
             }
             // 写报告、整理做完就答完了，轮不到后面的：别把要改的悄悄丢了
-            if edits > 0, list.contains(where: { one in ["report", "revise", "tidy"].contains { one[$0] != .null } }) {
-                throw Unfit(why: "要改的先单独写一回，做完了再写报告、再整理")
+            if edits > 0, list.contains(where: { one in ["report", "revise", "tidy", "keep"].contains { one[$0] != .null } }) {
+                throw Unfit(why: "要改的先单独写一回，做完了再写报告、再整理、再存到知识库")
             }
             if let one = list.first(where: { $0["report"] != .null }) {
                 self = try Self.report(one)
@@ -112,6 +114,10 @@ enum AssistantOrder: Equatable {
             }
             if let one = list.first(where: { $0["tidy"] != .null }) {
                 self = .sort(try Self.sorting(one))
+                return
+            }
+            if let one = list.first(where: { $0["keep"] != .null }) {
+                self = .keep(try Self.keeping(one))
                 return
             }
             var steps: [Step] = []
@@ -133,7 +139,7 @@ enum AssistantOrder: Equatable {
     /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON（{"prompt" 开头的尤其多），别的都算是答用户的话
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
-        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|web|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|claim|go)"\s*:)/
+        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|web|read|tree|report|revise|list|categories|change|category|undo|redo|tidy|keep|claim|go)"\s*:)/
         if let found = text.prefixMatch(of: first) { return found.range.upperBound }
         // 提示词也有 {"act":"Linux Terminal" 这样开头的：写着登记过的名字才是单子
         let deed = text.prefixMatch(of: /(?:```[a-z]*\s*)?\{\s*"(?:act|how)"\s*:\s*"(?<name>[^"]+)"/)
@@ -211,7 +217,7 @@ enum AssistantOrder: Equatable {
             return .go(place, how)
         }
         guard one["tree"] == .bool(true) else {
-            throw Unfit(why: "每一样只能是 search、web、read、tree、list、categories、change、category、claim、topic、prompt、undo、how、act、go")
+            throw Unfit(why: "每一样只能是 search、web、read、tree、list、categories、change、category、claim、topic、prompt、keep、undo、how、act、go")
         }
         return .tree
     }

@@ -134,7 +134,13 @@ extension ReaderPages {
     /// 能直接拿去用的条目：全文照编号用 read 读
     private static func uses(_ groups: [Knowledge.Uses]) -> String {
         "## 相关资源\n\n" + groups.flatMap { group in
-            group.rows.map { one in "- \(group.direction.name)「\(one.title)」：\(one.summary)\(one.take?.url.map { "　" + $0 } ?? "")　编号 \(one.id)" }
+            group.rows.map { one in
+                // 一起整理时写的那份没有自己的一页，正文跟着给
+                guard KnowledgeID.kind(of: one.id) == .paragraph else {
+                    return "- \(group.direction.name)「\(one.title)」：\(one.summary)\(one.take?.url.map { "　" + $0 } ?? "")　编号 \(one.id)"
+                }
+                return "- \(group.direction.name)「\(one.title)」：\(one.summary)\n\n```\n\(one.take?.text ?? "")\n```\n"
+            }
         }.joined(separator: "\n")
     }
 

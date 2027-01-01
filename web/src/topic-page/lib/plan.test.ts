@@ -23,6 +23,12 @@ test('正文提到的排进句子里，没提到的跟在它那一面最后一�
   expect(plan.first).toBe('s1');
 });
 
+test('用户自己添的一段和他改过的 AI 正文分得开：一个写「你写的」，一个写「已编辑」（防：他改了一个字，整段算成他写的）', () => {
+  const fixed = { ...paragraph('p2', 'f1', '改过的一段。', 'user'), ai: { text: '原来的一段。' } };
+  const plan = planTopic({ facets, claims: [], paragraphs: [paragraph('p1', 'f1', '自己记一笔。', 'user'), fixed, paragraph('p3', 'f1', '照旧的一段。')] });
+  expect(parts(plan).map(({ by, own }) => [by, own])).toEqual([['user', true], ['user', false], ['ai', false]]);
+});
+
 test('有误的单拎到开头，不再跟在段后面（防：错的话混在结论里）', () => {
   const plan = planTopic({ facets, claims: [claim('s1', 'f1'), claim('s2', 'f1', 'wrong')], paragraphs: [paragraph('p1', 'f1', '先说这样[^s1]。')] });
   expect(plan.wrong.map((one) => one.id)).toEqual(['s2']);

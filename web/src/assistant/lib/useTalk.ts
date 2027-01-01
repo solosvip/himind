@@ -45,8 +45,9 @@ export function useTalk(shell: Pick<WindowShell, 'assistant' | 'subscribe' | 're
     });
     const offEnd = talks.onEnd((line, from) => {
       const { spot, here, onBatch, onOpen } = latest.current;
-      const { open, show } = afterwards(line, { moved: from !== spot, typing: typing(), onBatch, here });
+      const { open, show, fold } = afterwards(line, { moved: from !== spot, typing: typing(), onBatch, here });
       if (show) showTalk();
+      if (fold) foldBar();
       if (open) onOpen(open.ref, open.quote);
     });
     return () => {

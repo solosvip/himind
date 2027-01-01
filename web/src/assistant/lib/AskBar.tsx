@@ -6,7 +6,7 @@
 import {
   useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode,
 } from 'react';
-import type { AssistantDeed, AssistantNote, AssistantPlace, DeedChoice, WindowShell } from '../../bridge';
+import type { AssistantDeed, AssistantKeep, AssistantNote, AssistantPlace, AssistantRef, DeedChoice, WindowShell } from '../../bridge';
 import { closeCommandPalette } from '../../command-palette';
 import { Icon } from '../../icons';
 import { isComposing, liftToasts, openMenu, showToast, tokenPx, useStable } from '../../parts';
@@ -17,12 +17,14 @@ import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { copiedAnswer, doingText, endText, soleUndo } from './answer';
 import {
-  bar, clearBar, dropQuote, endPick, enterBar, foldBar, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar, type Quoted,
+  bar, clearBar, dropQuote, endPick, enterBar, foldBar, keepTaken, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar,
+  type Quoted,
 } from './bar';
 import { BarChips } from './BarChips';
 import { BarEnd } from './BarEnd';
 import { BarUpper, OTHER, sayKey } from './BarUpper';
 import { Edges } from './Edges';
+import { countOf, handed, sendOf, useFilled } from './formPicks';
 import { hintsFor, type Where } from './hints';
 import { moved } from './moved';
 import { heightOf, placeOf, wideOf, type PlaceInput, type Sizes } from './place';
@@ -63,6 +65,8 @@ export interface AskBarProps extends Omit<TalkAround, 'onBatch'> {
   /** 停在能整批做的那两页 */
   where: Where;
   onGo(go: BarGo): void;
+  /** 一回整理整个撤掉了：写好的那一页可能也没了 */
+  onUndone(pages: readonly AssistantRef[]): void;
   /** 没选模型：当场问用哪个，选好了再说一回 */
   onChoose(at: HTMLElement, again: () => void): void;
 }
@@ -95,15 +99,18 @@ const sizesNow = (): Sizes => ({
 const toastNow = () => ({ width: tokenPx('--toast-max-w') + tokenPx('--sp-24') * 2, height: tokenPx('--h-toast') });
 
 export function AskBar({
-  shell, data, names, fallbackSource, showing, notes, where, spot, here: open, onOpen, onGoing, onGo, onChoose, ...around
+  shell, data, names, fallbackSource, showing, notes, where, spot, here: open, onOpen, onGoing, onGo, onUndone, onChoose, ...around
 }: AskBarProps) {
   const { lane, window: win, lift, away: hidden } = around;
-  const { on, text, query, picking, talk, quote, seek, turn } = useBar();
+  const { on, text, query, picking, talk, quote, seek, turn, keep } = useBar();
   const { lines, past, fresh, sending, talks } = useTalk(shell, { spot, here: open, onBatch: !!showing.edit, onOpen, onGoing });
   const big = on || talk, line = running({ lines }), busy = sending || line !== null;
   // 上一句还在答：写好的先等着，答完再带。⌘F 叫开的是来搜，这一回不带
   const noted = notes.length > 0 && !seek && !busy, talking = talk || quote !== null || noted;
-  const off = useSyncExternalStore(yielding.subscribe, yielding.get), away = hidden || (off && !big);
+  // 助手摆着一屏等他点：回车是把点好的交出去，打的一句跟着去
+  const asking = busy || noted || quote !== null ? null : (lines.findLast((one) => one.form)?.form ?? null), filling = talk && asking !== null;
+  const filled = useFilled(asking), ticked = filling ? countOf(asking, filled) : 0;
+  const off = useSyncExternalStore(yielding.subscribe, yielding.get), away = (hidden || off) && !big;
   const seat = useSyncExternalStore(seats.subscribe, seats.get), dragged = useSyncExternalStore(moved.subscribe, moved.get);
   const sizes = useMemo(sizesNow, []), toast = useMemo(toastNow, []), key = useKeyText(), size = useSyncExternalStore(sized.subscribe, sized.get);
   const input = useRef<HTMLInputElement>(null), up = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null);
@@ -124,14 +131,14 @@ export function AskBar({
   const stay = (at: string | null, n = 0) => setStop({ typed, at, n });
   const hint = hints.find((one) => suggestionKey(one) === here.at), row = rows.find((one) => one.key === here.at);
   const said = says.find((one) => sayKey(one) === here.at);
-  const asked = { query, q, picking: only !== null, on: hint ? 'hint' : row ? 'row' : null, semantic: data.semantic, talking, noted } as const;
+  const asked = { query, q, picking: only !== null, on: hint ? 'hint' : row ? 'row' : null, semantic: data.semantic, talking, noted, filling } as const;
   const ways = waysOf({ ...asked, found }), other = ways.other === 'ask' && busy ? null : ways.other, onOther = other !== null && here.at === OTHER;
   const enter: Does = only && !list.length ? 'none' : said ? 'ask' : onOther ? other : ways.enter, able = enter !== 'none' && !(enter === 'ask' && busy);
 
   const telling = busy || fresh !== null, held = { ...sizes, bottom: sizes.bottom + lift };
-  const place = { sizes: held, lane, window: win, on: big, talk, sized: size, above, seat, telling };
+  const place = { sizes: held, lane, window: win, on: big, talk, sized: size, above, seat, telling, tall: filling };
   const at = placeOf({ ...place, moved: dragged }), { fixed, most } = heightOf(place);
-  const wide = wideOf(place), roomy = wide >= ROOMY, chosen = narrowedTo(query) || quote !== null || noted;
+  const wide = wideOf(place), roomy = wide >= ROOMY, chosen = narrowedTo(query) || quote !== null || noted || ticked > 0;
 
   useLayoutEffect(() => {
     if (!turn) return;
@@ -174,9 +181,37 @@ export function AskBar({
     if (reply.reason === 'unset') return onChoose(go, () => void say(words, about, along));
     showToast(reply.reason === 'offline' ? '无法连接后台，未能发送' : `未能发送：${reply.message}`, { icon: 'alert' });
   });
+  /** 一起整理这几条、交出点好的一屏：没选模型、没连上的和说一句一样 */
+  const trouble = (reply: { reason: string; message: string }, again: () => void) => {
+    if (reply.reason === 'unset') return onChoose(form.current!.querySelector<HTMLElement>('.askbar-send, .askbar-go') ?? input.current!, again);
+    showToast(reply.reason === 'offline' ? '无法连接后台，未能开始整理' : `未能开始整理：${reply.message}`, { icon: 'alert' });
+  };
+  const begun = useRef('');
+  const begin = useStable(async (to: AssistantKeep) => {
+    const mine = JSON.stringify(to);
+    // 手快又按了一下：正在看的就是这几条
+    if (begun.current === mine && (busy || talks.get().sending)) return;
+    begun.current = mine;
+    const reply = await talks.keep(to.items, spot, to.topic);
+    if (reply.ok) return;
+    begun.current = '';
+    trouble(reply, () => void begin(to));
+  });
+  useEffect(() => {
+    if (!keep) return;
+    keepTaken();
+    void begin(keep);
+  }, [keep]);
+  const hand = async (words: string) => {
+    // 手快连点两下：这一屏已经交出去了，画面还没换
+    if (talks.get().sending) return;
+    const reply = await talks.fill(asking!.id, handed(asking!, filled), words, spot);
+    if (reply.ok) saidBar();
+    else trouble(reply, () => void hand(words));
+  };
   const search = (does: Does, came: Found | null) => go({ to: does === 'library' || does === 'prompts' ? does : 'list', query: { ...query, q }, found: came });
   /** 回车以外的另一种 */
-  const swap = () => (other === 'ask' ? say(q) : other && search(other, found));
+  const swap = () => (other === 'ask' ? say(q) : other === 'fill' ? hand(q) : other && search(other, found));
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (only) return void (list[here.n] && pick(list[here.n]!));
@@ -184,7 +219,8 @@ export function AskBar({
     if (row) return openRow(row);
     if (enter === 'none') return input.current!.focus();
     if (onOther) return void swap();
-    if (enter === 'ask') return busy ? undefined : say(said ?? q);
+    if (enter === 'fill') return hand(q);
+    if (enter === 'ask') return busy || talks.get().sending ? undefined : say(said ?? q);
     const same = bar.get(), came = found ?? (await Promise.race([latest(), new Promise<null>((done) => setTimeout(done, WAIT, null))]));
     // 等的时候又打了字、关掉了：这一下不算
     if (bar.get() !== same) return;
@@ -220,10 +256,13 @@ export function AskBar({
     const reply = await talks.reopen(id);
     if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，未能打开这段聊天' : `未能打开这段聊天：${reply.message}`, { icon: 'alert' });
   };
-  const again = useStable((one: (typeof lines)[number]) => void say(one.said, one.quote === null ? null : { text: one.quote }, one.notes ?? []));
+  const again = useStable((one: (typeof lines)[number]) =>
+      void (one.keep ? begin(one.keep) : say(one.said, one.quote === null ? null : { text: one.quote }, one.notes ?? [])));
   const undo = useStable(async ({ id }: Pick<(typeof lines)[number], 'id'>) => {
     const reply = await talks.undo(id);
-    if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，未能撤销' : `未能撤销：${reply.message}`, { icon: 'alert' });
+    if (!reply.ok) return void showToast(reply.reason === 'offline' ? '无法连接后台，未能撤销' : `未能撤销：${reply.message}`, { icon: 'alert' });
+    const line = lines.find((one) => one.id === id);
+    if (line?.chosen) onUndone(line.refs);
   });
   const copy = useStable((one: (typeof lines)[number]) => {
     shell.copyText(copiedAnswer(one));
@@ -237,7 +276,7 @@ export function AskBar({
 
   const grip = useGrip({ at, place, onDrag: setDragging, onTap: () => input.current!.focus() });
   const waiting = noted ? notes.length : 0;
-  const chips = <BarChips {...{ query, quote, data, names }} noted={waiting} onChange={(next) => { putQuery(next); input.current!.focus(); }} />;
+  const chips = <BarChips {...{ query, quote, data, names, ticked }} noted={waiting} onChange={(next) => { putQuery(next); input.current!.focus(); }} />;
   const upper = (
     <>
       {talk && (
@@ -269,6 +308,7 @@ export function AskBar({
 
   const ended = lines.find((one) => one.id === fresh), sole = ended ? soleUndo(ended) : null, plain = placeholder(query, picking, names);
   const grey = noted ? '可以直接发送'
+    : filling ? (ticked ? '还可以补充一句' : '选项不合适，可以自己写')
     : picking || narrowedTo(query) ? plain
     : quote !== null ? '就选中的内容提问'
     : talk ? (lines.length ? '继续提问' : '输入问题')
@@ -330,6 +370,7 @@ export function AskBar({
             more={!talk && !q && !chosen && !picking && lines.length + past.length > 0}
             does={doesText(enter, busy, { q, found, semantic: data.semantic })}
             asks={enter === 'ask'}
+            send={enter === 'fill' ? sendOf(asking!, filled, q) : null}
             shortcut={key('ask')}
             onUndo={big || noted || !ended ? null : ended.undo === 'can' ? () => void undo(ended) : sole && (() => void act(sole, 'undo'))}
             onMore={openTalk}

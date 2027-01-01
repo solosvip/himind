@@ -1,0 +1,58 @@
+/* 摆出来等用户点的一屏（FormBlocks.tsx）：一块一个小标题、一块白的，里面一行一样，和答话里指着的那几样（.ask-refs）同一种白块细线。只引用令牌 */
+.ask-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-16); margin-top: var(--sp-4); }
+.ask-form > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
+.ask-form h4 { margin: 0; padding-left: var(--sp-2); font: var(--type-ui-medium); color: var(--c-text-2); }
+.ask-form .ask-refs { margin: 0; overflow: hidden; }
+
+.ask-pick.check-row { gap: var(--sp-12); min-height: var(--h-ask-pick); padding: var(--sp-8) var(--sp-12); border-radius: 0; }
+.ask-refs > :first-child > .ask-pick { border-top-left-radius: var(--r-float); border-top-right-radius: var(--r-float); }
+.ask-refs > :last-child > .ask-pick { border-bottom-left-radius: var(--r-float); border-bottom-right-radius: var(--r-float); }
+.ask-pick-words { display: grid; flex: 1; gap: var(--sp-2); min-width: 0; }
+.ask-pick-words > b { font: var(--type-ui); color: var(--c-text); }
+.ask-pick[aria-checked='true'] .ask-pick-words > b { font-weight: 500; }
+.ask-pick-words > small { font: var(--type-caption); color: var(--c-text-2); }
+.ask-pick-tip {
+  flex: none; padding: 0 var(--sp-8); border-radius: var(--r-full); background: var(--c-fill); font: var(--type-caption); line-height: var(--sp-20);
+  color: var(--c-text-2);
+}
+
+/* 一起写的收藏：上面一行是哪一条、谁的，下面一行和正在整理的这条什么关系。没勾的淡下去，还看得清 */
+.ask-with { display: flex; align-items: center; padding-right: var(--sp-6); }
+.ask-with > .ask-pick { flex: 1; min-width: 0; padding-right: var(--sp-4); }
+.ask-with .ask-pick-words > b { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; }
+.ask-with .ask-pick-words > b > .icon { flex: none; color: var(--c-icon); }
+.ask-with .ask-pick-words > b > span:not(.icon) { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.ask-with .ask-pick-words > b > small {
+  flex: none; max-width: 36%; overflow: hidden; font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap;
+}
+.ask-pick-words > small > i { margin-right: var(--sp-8); font-style: normal; font-weight: 600; color: var(--c-text); }
+.ask-with i[data-relation='against'] { color: var(--c-warn-text); }
+.ask-with[data-off] :is(.ask-pick-words > b, i) { color: var(--c-text-2); }
+
+/* 还没人讲到的：只写着，不能点 */
+.ask-gap { padding: var(--sp-8) var(--sp-12); font: var(--type-ui); color: var(--c-text); }
+
+/* 写成的一页：页名在左，哪一种内容、放在树上哪儿在右；窄了折到下一行 */
+.ask-page {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-8); min-height: var(--h-ask-pick); padding: var(--sp-6) var(--sp-12);
+  box-sizing: border-box; font: var(--type-ui);
+}
+.ask-page > .icon { flex: none; color: var(--c-icon); }
+.ask-page > b { font: var(--type-ui-medium); color: var(--c-text); }
+.ask-page > small { margin-left: auto; font: var(--type-caption); color: var(--c-text-2); }
+
+/* 为什么收、放哪一类：左边叫什么，右边先是助手怎么想的，下面一行胶囊。两行的左边一样宽，字和胶囊对齐 */
+.ask-labels { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--sp-16); font: var(--type-ui); }
+.ask-label {
+  display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: var(--sp-12); color: var(--c-text);
+}
+.ask-label + .ask-label { box-shadow: var(--sh-line-top); }
+.ask-label > span { color: var(--c-text-2); }
+.ask-label > div { display: grid; row-gap: var(--sp-8); }
+.ask-tags { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
+
+/* 交出去的：选了什么写在用户说的那一格里 */
+.ask-chosen { display: grid; gap: var(--sp-8); margin: 0; white-space: normal; }
+.ask-me > p + .ask-chosen { margin-top: var(--sp-8); }
+.ask-chosen dt { font: var(--type-caption); color: var(--c-text-2); }
+.ask-chosen dd { margin: var(--sp-2) 0 0; }

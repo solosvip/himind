@@ -100,10 +100,10 @@ import Testing
         Issue.record("\(Patience.ranOut)：\(what)")
     }
 
-    @Test("开小窗勾着默认方向；开始以后一个方向问一回，拆出来的存进知识库，进度里看得到几份、花了多少") func splits() async throws {
+    @Test("开始以前先挑好方向；开始以后一个方向问一回，拆出来的存进知识库，进度里看得到几份、花了多少") func splits() async throws {
         let run = try await Self.start()
         defer { run.agent.stop() }
-        // 网页认收藏用「来源/编号」：列表那一行要带着编号（防：小窗拿不到号，开不了）
+        // 网页认收藏用「来源/编号」：列表那一行要带着编号（防：拿不到号，开始不了）
         let row = try await run.agent.send("GET", WindowAPI.items, origin: nil)
         #expect(row.body["items"].array?.first?["source_id"].string == "101")
         let plan = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/101")])])
@@ -202,7 +202,7 @@ import Testing
         #expect(heard.body["text"].string == "好的，我来看看。")
     }
 
-    @Test("视频还没转成文字：小窗先说一声，开始后先转，转完接着拆，转出来的话给到 AI") func transcribesFirst() async throws {
+    @Test("视频还没转成文字：先说一声，开始后先转，转完接着拆，转出来的话给到 AI") func transcribesFirst() async throws {
         let (ai, images) = (try FakeAIServer.start(), try FakeImageServer.start())
         defer { ai.stop(); images.stop() }
         let run = try await Self.start(items: [])

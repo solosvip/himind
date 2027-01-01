@@ -13,7 +13,6 @@ use_model() {
 }
 # 详情最底下那本书
 book="document.querySelector('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]')"
-in_sheet=".sheet-wrap:not([data-leaving]) .sheet"
 # 打开这个人存的那一条
 open_saved() {
   expect "列表里有 @$1 那一条" "$rows.some((row) => ($author)(row) === '@$1')"

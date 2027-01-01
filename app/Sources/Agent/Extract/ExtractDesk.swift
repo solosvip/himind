@@ -1,6 +1,6 @@
 import Foundation
 
-// 窗口对「拆」问的、点的（知识库第 02 张）：打开小窗要的几样、开始、进度、AI 的原话。真正干活的是 Extractor，试跑在 ExtractTrials。
+// 窗口对「拆」问的、点的（知识库第 02 张）：开始以前要的几样、开始、进度、AI 的原话。真正干活的是 Extractor，试跑在 ExtractTrials。
 actor ExtractDesk {
     private let library: Library
     private let models: AIModelBook
@@ -38,18 +38,17 @@ actor ExtractDesk {
         }
     }
 
-    /// wait：快速决策还没想好时等它一会儿
-    func plan(_ keys: [String], wait: Bool) async throws -> Knowledge.ExtractPlan {
+    /// wait：快速决策还没想好时等它一会儿。only：方向已经定了（窗口里重新拆解一份），不去问它
+    func plan(_ keys: [String], wait: Bool = false, only: String? = nil) async throws -> Knowledge.ExtractPlan {
         let items = try await items(keys)
         let directions = try await library.knowledgeDirections().offered
-        let pick = await picker.pick(items, directions, wait: wait)
+        let pick = if let only { ExtractPicker.Pick(answer: .init(checked: [only])) } else { await picker.pick(items, directions, wait: wait) }
         var plan = Knowledge.ExtractPlan(checked: pick.answer?.checked ?? directions.filter(\.preset).map(\.id), why: pick.answer?.why,
                                          thinking: pick.thinking ? true : nil, cannot: await noModel())
         if keys.count == 1 {
             let had = try await library.extractHad(keys[0])
             plan.split = had.isEmpty ? nil : had
         }
-        plan.unread = try await library.studyUnread(items).flatMap { $0 > 0 ? $0 : nil }
         var linkOnly = 0, later = false, unheard = false
         for item in items {
             if try await library.extractLinkOnly(item) {

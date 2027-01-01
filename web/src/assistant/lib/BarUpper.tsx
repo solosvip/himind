@@ -37,6 +37,9 @@ export interface BarUpperProps {
   onOther(): void;
 }
 
+const OTHERS = {
+  ask: (q: string) => `向助手提问「${q}」`, list: (q: string) => `搜索「${q}」`, fill: (q: string) => `补充「${q}」并发送`,
+} as const;
 export const OTHER = 'other';
 export const sayKey = (text: string) => `say-${text}`;
 
@@ -84,7 +87,7 @@ export function BarUpper(props: BarUpperProps) {
             <SayRow key={one} icon="reply" text={one} hi={sayKey(one) === at} onPick={() => onSay(one)} onHover={() => onStay(sayKey(one))} />
           ))}
           {other && (
-            <SayRow icon={other === 'ask' ? 'reply' : 'search'} text={other === 'ask' ? `向助手提问「${q}」` : `搜索「${q}」`} shortcut="⌘↩"
+            <SayRow icon={other === 'list' ? 'search' : 'reply'} text={OTHERS[other](q)} shortcut="⌘↩"
               hi={at === OTHER} onPick={onOther} onHover={() => onStay(OTHER)} />
           )}
         </div>

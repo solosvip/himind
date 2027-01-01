@@ -1,6 +1,7 @@
 // 和助手说话用的路和回话的格式（助手第 05 张），照后台的 app/Sources/Shared/AssistantAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 说一句记下就回，它在后台接着答；正在答的写到哪了隔一会儿问一次（line）。说完、停下、换了一段，外框推一声「assistant」，整段再要一遍。
 import { parseDeed, type AssistantDeed, type DeedChoice } from './assistantDeeds';
+import { parseChosen, parseForm, type AssistantForm, type FormChosen, type FormPicks } from './assistantForm';
 import { every, known, parseRef, words, type AssistantRef } from './assistantRead';
 import { parseEditSummary, type EditSummary } from './editProtocol';
 import type { ImportWire } from './importProtocol';
@@ -16,9 +17,11 @@ export const ASSISTANT_PAST_PATH = '/v1/assistant/past';
 export const ASSISTANT_REOPEN_PATH = '/v1/assistant/reopen';
 export const ASSISTANT_UNDO_PATH = '/v1/assistant/undo';
 export const ASSISTANT_DEED_PATH = '/v1/assistant/deed';
+export const ASSISTANT_KEEP_PATH = '/v1/assistant/keep';
+export const ASSISTANT_FORM_PATH = '/v1/assistant/form';
 export const ASSISTANT_PATHS = [
   ASSISTANT_PATH, ASSISTANT_LINE_PATH, ASSISTANT_SAY_PATH, ASSISTANT_STOP_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_REOPEN_PATH,
-  ASSISTANT_UNDO_PATH, ASSISTANT_DEED_PATH,
+  ASSISTANT_UNDO_PATH, ASSISTANT_DEED_PATH, ASSISTANT_KEEP_PATH, ASSISTANT_FORM_PATH,
 ];
 
 /** 说的时候窗口里开着什么：「这条」「这几条」「这句」照它认。没有的不写 */
@@ -51,8 +54,9 @@ export interface AssistantNote {
 }
 
 /** think 等模型想；search 在找，what 是找什么；web 在上网搜，what 是搜什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目；
- *  change 在改收藏、分类；sort 在归一遍类；act 在替他点，what 是哪一样 */
-const DOINGS = ['think', 'search', 'web', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort', 'act'] as const;
+ *  change 在改收藏、分类；sort 在归一遍类；act 在替他点，what 是哪一样；
+ *  一起整理（知识库第 42 张）：alike 在全部收藏里找讲同一件事的，weigh 在逐条看找到的，what 是几条；page 在写那一页，what 是题目；proof 在逐句对原文 */
+const DOINGS = ['think', 'search', 'web', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort', 'act', 'alike', 'weigh', 'page', 'proof'] as const;
 export interface AssistantDoing {
   kind: (typeof DOINGS)[number];
   what: string | null;
@@ -87,6 +91,18 @@ export interface AssistantLine {
   edit?: EditSummary;
   /** 替他点的几样，照先后；没有的不写 */
   deeds?: AssistantDeed[];
+  /** 摆出来等他点的一屏；没有的、已经交出去的不写 */
+  form?: AssistantForm;
+  /** 他交出去的那一屏里选了什么；这一句不是交一屏的不写 */
+  chosen?: FormChosen[];
+  /** 点了「存到知识库」没想成的：再来一回照这几条 */
+  keep?: AssistantKeep;
+}
+
+/** 一起整理哪几条收藏；topic 是补进知识库里已经有的那一页 */
+export interface AssistantKeep {
+  items: readonly number[];
+  topic?: string;
 }
 
 /** 收起来的一段聊天：头一句、最后一句是什么时候说的 */
@@ -114,6 +130,10 @@ export interface AssistantApi {
   undo(id: number): Promise<Result<AssistantLine[]>>;
   /** 点了它备好的、做过的一样，回那一句。已经点过的、撤不回去的照后台的话 */
   pick(deed: number, choice: DeedChoice): Promise<Result<AssistantLine>>;
+  /** 一起整理这几条收藏：它去读、去找，摆出一屏来问。topic 是要补进去的那一页 */
+  keep(items: readonly number[], topic?: string): Promise<Result<AssistantLine>>;
+  /** 交出点好的一屏，text 是他自己写的一句；touched 是他动手点过的几样，没动过的是助手摆好的 */
+  fill(form: number, picks: FormPicks, touched: readonly string[], text: string): Promise<Result<AssistantLine>>;
 }
 
 export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): AssistantApi {
@@ -131,6 +151,8 @@ export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): A
     reopen: (id) => talk(ASSISTANT_REOPEN_PATH, { id }),
     undo: (id) => talk(ASSISTANT_UNDO_PATH, { id }),
     pick: (id, choice) => send('POST', ASSISTANT_DEED_PATH, { id, choice }, parseLine, '回答'),
+    keep: (items, topic) => send('POST', ASSISTANT_KEEP_PATH, { items, ...(topic && { topic }) }, parseLine, '回答'),
+    fill: (id, picks, touched, text) => send('POST', ASSISTANT_FORM_PATH, { id, picks, touched, text }, parseLine, '回答'),
   };
 }
 
@@ -141,10 +163,17 @@ export function parseLine(raw: unknown): AssistantLine | null {
   const askedAt = parseTime(raw.asked_at), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
   if (!askedAt || !state || !refs) return null;
   const edit = parseEditSummary(raw.edit), notes = every(raw.notes, parseNote), deeds = every(raw.deeds, parseDeed);
+  const form = parseForm(raw.form), chosen = every(raw.chosen, parseChosen), keep = parseKeep(raw.keep);
   return {
     id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote), doing: parseDoing(raw.doing), refs,
     undo: known(UNDOS, raw.undo), ...(edit && { edit }), ...(notes?.length && { notes }), ...(deeds?.length && { deeds }),
+    ...(form && { form }), ...(chosen?.length && { chosen }), ...(keep && { keep }),
   };
+}
+
+function parseKeep(raw: unknown): AssistantKeep | null {
+  const items = isFields(raw) ? every(raw.items, (one) => (isInteger(one) ? one : null)) : null, topic = isFields(raw) ? words(raw.topic) : null;
+  return items?.length ? { items, ...(topic && { topic }) } : null;
 }
 
 const parseNote = (raw: unknown): AssistantNote | null =>

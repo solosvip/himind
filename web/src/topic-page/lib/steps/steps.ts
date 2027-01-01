@@ -128,7 +128,8 @@ export function stepAt(topic: Topic, steps: readonly Step[], n: number): StepVie
     topic: {
       ...topic,
       // 总结、别的叫法、相关资源、待补充、相关主题、更新记录跟着整页走，到最后一步才出来
-      line: null, aliases: [], past: [], timeline: [], uses: [], gaps: [], related: [], history: [], editedFields: [], trouble: null,
+      line: null, aliases: [], past: [], timeline: [], uses: [], gaps: [], related: [], history: [],
+      shots: [], together: [], more: [], editedFields: [], trouble: null,
       sources: topic.sources.filter((one) => (order.get(one.key) ?? last) <= n),
       voices: voices(claims.flatMap((claim) => claim.supports.filter((one) => !later(one)))),
       claims: claims.map((claim) => ({ ...claim, mark: markThen(claim), supports: claim.supports.filter((one) => !later(one)), checked: [] })),

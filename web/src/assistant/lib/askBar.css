@@ -107,6 +107,7 @@
 .askbar-go:active { background: var(--c-accent-press); }
 .askbar-go:disabled { background: var(--c-fill); color: var(--c-text-3); }
 .askbar-go > .icon { display: grid; rotate: -90deg; }
+.askbar-send { flex: none; margin-inline: var(--sp-8) var(--sp-2); }
 .askbar-undo { flex: none; margin-left: var(--sp-8); }
 .askbar-more { flex: none; margin-inline: var(--sp-2) var(--sp-4); }
 .askbar-stop {

@@ -55,7 +55,7 @@
 #                 列表多选「更多 → 转写」（几条一起排上、说跳过几个转过的、没设好去设置、没视频的没有这一项）（第 04 张）
 #   searchPanel.sh 再打开一遍：关键词搜索（放大镜和 ⌘F 在这一页里搜、⇧⌘F 搜全部、条件胶囊、挑作者分类时间、结果页标题和条数、标黄、「‹」一步步退）（第 1 段第 18 张工单）
 #   askBar.sh   底下的框：停在哪、边打边列、↑↓ 和回车、拖走再拖回来、提示条碰到和图片铺开时怎么让（助手第 04 张）；说一句、选模型、答完怎么动、展开说过的话（第 05 张）；assistantReport.sh 写的报告（06），assistantEdits.sh 改过的收藏和分类（07）
-#   assistantKnowledge.sh 助手改知识库的一处：走到那一句，旧的划掉、新的挨着写，旁边一张小卡（助手第 08 张）；assistantCheck.sh 每日检查那张单子（第 09 张）
+#   assistantKnowledge.sh 助手改知识库的一处：走到那一句，旧的划掉、新的挨着写，旁边一张小卡（助手第 08 张）；assistantCheck.sh 每日检查那张单子（第 09 张）；assistantKeep.sh 存到知识库那一屏（第 18 张）
 #   semanticSearch.sh 再接着：按意思搜（打开了语义搜索时搜到的那一页多一颗「搜什么」：文字、图片、视频、全部，含评论，正在准备、排好的一串、没有时间轴，关掉又是关键词搜索）（搜索第 05 张）
 #   semanticMedia.sh 接着：按意思搜图片、视频（「搜什么」里的数和灰着、为什么灰着去哪设，行里框出命中的那张、视频写第几秒、命中评论里的图写一句，点开滚到那张、展开评论、从那一秒放）（搜索第 07 张）
 #   searchAll.sh 接着：全部来源一起搜（?sources=all：没有来源胶囊时回车是全部来源、同一副骨架、名字后面写来源、点开去自己来源的详情、名字去自己那个来源的作者页、挑了来源照它自己的列表）（搜索第 08 张）
@@ -71,7 +71,7 @@
 #   tasks.sh    设置里的本地处理和本地模型（第 1 段第 34 张工单）；knowledgeUnder.sh 知识库里等着放的几页、一个主题归在另一个下面；knowledgeSheet.sh 主题页改一段的框
 #   knowledge.sh 知识树、分支页、左栏；knowledgeFirst.sh 一个主题都没有时；knowledgeStates.sh 没开、在取、空着；knowledgeWhole.sh 样样齐全的主题页；knowledgeVerdict.sh 开头写了结论的；knowledgeRows.sh 一行一件事
 #   knowledgeTopic.sh 主题页；knowledgeUses.sh 相关资源；knowledgeOriginal.sh 看原文哪句能信；knowledgeEdit.sh、knowledgeMove.sh 在页上改内容；knowledgeRename.sh 改名；knowledgeFind.sh 找
-#   knowledgeSave.sh 存到知识库；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压、线穿不穿；knowledgeSteps.sh 按存入顺序看
+#   knowledgeSave.sh 存到知识库的入口和重新拆解；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压；knowledgeSteps.sh 按存入顺序看
 #   knowledgeLibrary.sh 列表和条目页；knowledgeIdeas.sh 选题写没写过；knowledgeUpdates.sh 待归类和最近更新；knowledgeWalk.sh 走过去退回来；knowledgeGrown.sh 一条收藏长到哪；knowledgeSources.sh 左边的来源
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明；partsFeedback.sh 提示条和确认框（同一张工单）、弹出窗口、勾选框、进度条（第 34 张工单）
@@ -327,7 +327,7 @@ chains=("knowledgeSheet"
   "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote" "promptGather" "promptWall"
   "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar" "knowledgeStudy" "assistantReport" "knowledgeOriginal"
   "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows" "knowledgeUnder" "assistantEdits"
-  "assistantKnowledge" "assistantCheck" "vectorModels" "assistantDeeds" "assistantWeb"
+  "assistantKnowledge" "assistantCheck" "vectorModels" "assistantDeeds" "assistantWeb" "assistantKeep"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

@@ -81,6 +81,19 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     expect(topic(bare)!.uses).toEqual([]);
   });
 
+  it('和助手一起整理出来的一页：带着的原图、这一回的选择、又有几条相关的、外文原话的中文意思；别的页没有这几样，读成空的（防：旧的页打不开）', () => {
+    const read = topic(topicSample)!, [one] = read.together;
+    expect(read.shots.map(({ film, width }) => [film !== null, width])).toEqual([[false, 600], [true, 1280]]);
+    expect(one).toMatchObject({ turn: 'k3', item: 'x/9000000000000000101', makes: '做法', said: '我用的是浅烘的豆子', passed: ['给朋友讲怎么选壶'] });
+    expect(one!.picked.map((row) => row.advised)).toEqual([true, false]);
+    expect(one!.left.map((row) => row.why)).toEqual(['说法站不住', '']);
+    expect(read.more).toEqual([104, 105]);
+    const quotes = read.claims.flatMap((claim) => claim.supports).flatMap((support) => support.quotes);
+    expect(quotes.filter((quote) => quote.zh).map((quote) => quote.zh)).toEqual(['低于九十二度，这一桌浅烘的每一杯都发酸']);
+    const { shots: _shots, together: _together, more: _more, ...old } = topicSample;
+    expect(topic(old)).toMatchObject({ shots: [], together: [], more: [] });
+  });
+
   it('一条收藏的原文：查过的几句给的位置，正好是他的原话；找不到的没有位置（防：两边数字数的办法不一样，前面有个表情后面全歪）', () => {
     const read = original(originalSample)!;
     const said = read.notes.map((note) => note.at.map(({ block, from, to }) => read.text![block]!.slice(from, to)));

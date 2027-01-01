@@ -1,7 +1,9 @@
 # 全链路检查的一段（知识库第 08 张工单）：头一次用知识库的人从头走到尾。空着的那一页指路去选模型 → 一条收藏存到知识库、拆出一句说法 →
 # 从详情里那本书看到它在等归类，点头加一根主干，自己归上去、树上长一处、正文写好 → 从正文的一句到它的原文、再回到收藏里那一句 → 第二条写进同一篇 →
-# 按存入顺序看 → 看头一条的原文哪句能信 → 一回一回撤回，树又空了，那一句还看得到 → 再拆出一个选题，标成已写、撤回来（第 25 张）。
-# 收藏是编的，模型是本机的假 AI 服务（怎么答在 假知识库模型.py）。只加主干不算正改着主题，归好接着就写，这里等得到；撤回以后要歇两分钟才再写，那一段由后台的检查管。
+# 按存入顺序看 → 看头一条的原文哪句能信 → 一回一回撤回，树又空了，那一句还看得到 → 再拆出一个选题，标成已写、撤回来（第 25 张）→
+# 点「存到知识库」，助手想好了摆一屏，点好交出去，写好一页、再整回撤掉（第 42 张）。前面那几段拆说法、归类，走的是别的 AI 拆进来的那条路。
+# 收藏是编的，模型是本机的假 AI 服务（怎么答在 假知识库模型.py、假整理模型.py）。
+# 只加主干不算正改着主题，归好接着就写，这里等得到；撤回以后要歇两分钟才再写，那一段由后台的检查管。
 # 跑检查.sh 拼进来跑（source），接在 AI模型.sh 后面（设置开着、加好了一个模型），用它留下的 $model_id 和 小工具.sh 的 save、ev、check、expect、$rows、$author、$library、$work。
 source $here/知识库小工具.sh
 
@@ -14,36 +16,30 @@ unfold() {
   ev "[...document.querySelectorAll('.tp-fold > h2 button[aria-expanded=false]')].find((one) => one.textContent.startsWith('$1')).click(); true" >/dev/null
   expect "点开「$1」这一节" "[...document.querySelectorAll('.tp-fold[data-open] > h2')].some((one) => one.textContent.startsWith('$1'))"
 }
-# 「存到知识库」的小窗开着：只勾一个方向，开始
+# 别的 AI 把 x 上的这一条照一个拆解方向拆进知识库：d0000000001 知识点、d0000000004 选题
 split_by() {
-  local only=$1
-  expect "小窗里列着几个拆解方向，能开始了" "document.querySelectorAll('$in_sheet .save-row').length === 4
-    && !!document.querySelector('$in_sheet .sheet-foot [data-variant=primary]:enabled')"
-  ev "for (const row of document.querySelectorAll('$in_sheet .save-row')) {
-    if ((row.querySelector('.save-name').textContent === '$only') !== (row.getAttribute('aria-checked') === 'true')) row.click();
-  } true" >/dev/null
-  expect "只留「$only」" "[...document.querySelectorAll('$in_sheet .save-row[aria-checked=true] .save-name')].map((one) => one.textContent).join() === '$only'"
-  ev "document.querySelector('$in_sheet .sheet-foot [data-variant=primary]').click(); true" >/dev/null
-  expect "点「开始」：小窗收起" "!document.querySelector('$in_sheet')"
+  local code=$(curl -s -o $work/拆.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+    --data "{\"keys\": [\"x/$1\"], \"directions\": [\"$2\"]}" "http://127.0.0.1:$agent_port/v1/knowledge/extract")
+  [[ $code == 200 ]] || { print -r -- "✗ 没能开始拆 x/$1（$code）：$(<$work/拆.json)"; exit 1; }
 }
-# 没拆过的一条：打开它，点那本书，拆成说法
+# 没拆过的一条：打开它，拆成说法
 save_to_kb() {
-  open_saved $1 $2
-  ev "$book.click(); true" >/dev/null
-  split_by 长到知识树
+  open_saved $2 $3
+  split_by $1 d0000000001
 }
 
 save 9601 e2e_brew "手冲发酸怎么办？水温先提到 93 度，酸味就收住了。"
 save 9602 e2e_grind "还是酸的话，豆子再磨细一格，别急着换豆子。"
+save 9603 e2e_light "浅烘豆子要用 95 度以上的水，不然又酸又涩。"
 
 # —— 头一次打开：空着的那一页说现在该做什么
 ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null
 expect "离开设置：左栏有「知识库」（防：亮出来以后又藏回去）" "!!document.querySelector('.sb-nav [data-kb]')"
 ev "document.querySelector('.sb-nav [data-kb]').click(); true" >/dev/null
-expect "头一次打开知识库：写着先选拆解和沉淀的模型（防：空着一页，不知道怎么开始）" \
-  "document.querySelector('.kt-first .kt-next span:not([class])')?.textContent === '选择拆解和沉淀使用的模型'"
+expect "头一次打开知识库：写着先给助手选模型（防：空着一页，不知道怎么开始）" \
+  "document.querySelector('.kt-first .kt-next span:not([class])')?.textContent === '选择助手使用的模型'"
 ev "document.querySelector('.kt-first .kt-next button').click(); true" >/dev/null
-for feature in 知识库拆解 知识树沉淀; do
+for feature in 助手 知识库拆解 知识树沉淀; do
   expect "「前往设置」直接到「AI 功能」：有「$feature」这一行" "!!document.querySelector('.settings [data-row=$feature] button.select:enabled')"
   use_model $feature
 done
@@ -54,8 +50,8 @@ expect "返回：那一页换成下一步，写明会发给谁" \
 
 # —— 第一条：拆、待归类、加主干、归上去
 ev "document.querySelector('.kt-first .kt-next button').click(); true" >/dev/null
-save_to_kb e2e_brew 水温先提到
-expect "拆好了：那本书写着拆出 1 句说法（防：外框不转这条路、后台没去问模型、答的读不懂）" "$book?.dataset.tip === '已拆出 1 句说法' || $book?.dataset.tip"
+save_to_kb 9601 e2e_brew 水温先提到
+expect "拆好了：那本书写着存进去 1 句说法（防：外框不转这条路、后台没去问模型、答的读不懂）" "$book?.dataset.tip === '已存到知识库：1 句说法' || $book?.dataset.tip"
 ev "$book.click(); true" >/dev/null
 expect "点它：列着拆出的那一句；一根主干都没有时归不上去，写着待归类（防：拆出来没处看，不知道去哪点头）" \
   "document.querySelector('$left button')?.textContent === '水温先提到 93 度待归类' || document.querySelector('$left')?.textContent"
@@ -90,7 +86,7 @@ expect "点「打开原文」：回到那条收藏，那一句标着黄（防：
   "document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')?.textContent.includes('水温先提到') === true && $marked.includes('水温先提到93度')"
 
 # —— 第二条：补进同一个主题
-save_to_kb e2e_grind 豆子再磨细一格
+save_to_kb 9602 e2e_grind 豆子再磨细一格
 ev "document.querySelector('.sb-nav [data-kb]').click(); true" >/dev/null
 kb_row recent
 expect "第二条自己归进同一个主题：「最近更新」头一回说的是它（防：又新开一个一样的主题）" \
@@ -153,8 +149,9 @@ open_saved e2e_brew 水温先提到
 ev "$book.click(); true" >/dev/null
 expect "拆出来的那一句还在，写着为什么不在树上（防：撤回一归，把拆的也删了）" \
   "document.querySelector('$left')?.textContent === '水温先提到 93 度已撤回' || document.querySelector('$left')?.textContent"
-tap ".panel:not([data-leaving]) .grown > footer button" 存到知识库
-split_by 选题
+ev "$book.click(); true" >/dev/null
+expect "（再点那本书，小面板收起）" "!document.querySelector('.panel:not([data-leaving]) .grown')"
+split_by 9601 d0000000004
 ev "document.querySelector('.sb-nav [data-kb]').click(); true" >/dev/null
 ideas="[...document.querySelectorAll('.sb [data-kb-row^=d]')].find((one) => one.textContent.startsWith('选题'))"
 expect "左栏「选题」有 1 条没写的（防：后台回的几种各几个，窗口读不懂）" "($ideas)?.textContent === '选题1'"
@@ -170,3 +167,24 @@ tap .segmented-option 已写
 expect "切到「已写」：它在这里，写着发在公众号（防：存的时候漏了链接）" "document.querySelector('.kb-pi .kb-idea-link')?.textContent === '公众号'"
 tap .toast-action 撤销
 expect "点「撤销」：又是没写的 1 条" "!document.querySelector('.kb-pi:not([data-leaving])') && ($ideas)?.textContent === '选题1' || ($ideas)?.textContent"
+
+# —— 存到知识库：交给助手，一屏里点好，写成一页，整回撤掉
+ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
+open_saved e2e_light 浅烘豆子要用
+ev "$book.click(); true" >/dev/null
+expect "点那本书：助手读完摆出一屏，推荐的写着「推荐」、没替他勾上（防：外框不转这条路；问的、答的对不上，一直在想）" \
+  "(() => { const one = document.querySelector('.ask-form section[data-kind=choices] .ask-pick');
+    return one?.getAttribute('aria-checked') === 'false' && one.querySelector('b').textContent === '用浅烘豆子冲一杯不酸的' && !!one.querySelector('.ask-pick-tip'); })()
+    && document.querySelector('.ask-form .ask-page b')?.textContent === '浅烘豆子用多热的水'"
+ev "document.querySelector('.ask-form section[data-kind=choices] .ask-pick').click(); true" >/dev/null
+expect "点上它：按钮写「写到知识树上」" "document.querySelector('.askbar-send')?.textContent.trim() === '写到知识树上'"
+ev "document.querySelector('.askbar-send').click(); true" >/dev/null
+expect "写好了：停在那一页，里面是照原文写的那一行，页底下记着这一回选了什么（防：真的收藏里核对不上原话，一页都写不成）" \
+  "document.querySelector('.tp-art h1')?.textContent === '浅烘豆子用多热的水' && $wrote('95 度以上')
+    && document.querySelectorAll('.tp-chose > li').length === 1 && document.querySelector('.tp-chose').textContent.includes('用浅烘豆子冲一杯不酸的')"
+ev "document.querySelector('.askbar-undo').click(); true" >/dev/null
+expect "撤销：页没了，回到来的那条收藏（防：停在一页已经没有的上面）" \
+  "!document.querySelector('.tp-art') && document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')?.textContent.includes('浅烘豆子要用') === true"
+ev "document.querySelector('.sb-nav [data-kb]').click(); true" >/dev/null
+kb_row tree
+expect "树又空了" "!!document.querySelector('.kt-first') && !document.querySelector('.kt-name')"

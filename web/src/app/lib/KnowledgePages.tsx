@@ -10,7 +10,7 @@ import { EntrySheet, EntryTools, Failed, firstQuote, LibraryPage, ListTools, mar
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
 import { KB, kbPage, navGo, navReplace, navReturn, ORIGINAL, pageKey, searchPage, type Page } from '../../nav';
 import { CapButton, Capsule, EmptyState } from '../../parts';
-import { openSaveToLibrary } from '../../save-to-library';
+import { keyOf, openResplit } from '../../save-to-library';
 import { BLANK, NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES } from '../../sources';
 import { openNodeMenu, readOriginal, openRename, openTopic, OriginalView, TopicPeek, TopicTools, TopicView } from '../../topic-page';
@@ -29,9 +29,11 @@ const toItem = (reach: Reach, go: (page: Page) => void = navGo) => (item: Source
   go(page);
 };
 
-/** 照现在的说明把这一份重新拆一回：开「存到知识库」那个小窗，只勾着它那个方向 */
-const resplit = (item: SourceItem, direction: string) =>
-  openSaveToLibrary([{ source: item.source, sourceId: item.sourceId, trashed: false, lead: item.title || item.author }], direction);
+/** 照现在的说明把这一份重新拆一回：先只勾着它那个方向 */
+const resplit = (item: SourceItem, direction: string) => {
+  const key = keyOf(item);
+  if (key) openResplit({ key, source: item.source, title: item.title || item.author, direction });
+};
 
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));

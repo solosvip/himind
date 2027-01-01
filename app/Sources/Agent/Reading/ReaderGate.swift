@@ -33,6 +33,8 @@ struct ReaderGate: Sendable {
     func topic(_ whole: Knowledge.Topic) throws -> Knowledge.Topic {
         guard !hidden.contains(whole.id) else { throw Self.missingTopic }
         var topic = whole
+        // 「整理时的选择」是他自己的记录，不给别的 AI 看
+        (topic.rest.shots, topic.rest.together, topic.rest.more) = (nil, nil, nil)
         topic.rest.verdicts = whole.verdicts?.filter { !items.contains($0.item) }.map { one in
             var one = one
             if beside.contains(one.entry) { one.why = "" }
@@ -45,7 +47,8 @@ struct ReaderGate: Sendable {
         }
         let uses = whole.uses?.map { group in
             var group = group
-            group.rows.removeAll { entries.contains($0.id) }
+            // 有不给看的收藏撑着这一页，照它写的那份也不给
+            group.rows.removeAll { entries.contains($0.id) || (topics.contains(whole.id) && KnowledgeID.kind(of: $0.id) == .paragraph) }
             return group
         }.filter { !$0.rows.isEmpty }
         topic.rest.uses = uses?.isEmpty == true ? nil : uses

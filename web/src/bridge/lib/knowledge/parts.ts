@@ -41,8 +41,8 @@ export const item = record({
 });
 export type SourceItem = Read<typeof item>;
 
-/** 原文里照抄的一句。changed 是原文后来改了、还认得出（now 是现在的样子），missing 是原文里没有这句了 */
-export const quote = record({ text, state: oneOf('found', 'changed', 'missing'), now: maybe(text) });
+/** 原文里照抄的一句；外文的 zh 是中文意思。changed 是原文后来改了、还认得出（now 是现在的样子），missing 是原文里没有这句了 */
+export const quote = record({ text, state: oneOf('found', 'changed', 'missing'), now: maybe(text), zh: maybe(text) });
 export type Quote = Read<typeof quote>;
 
 export const kind = oneOf('做法', '事实', '数据', '观点');

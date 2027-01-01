@@ -30,8 +30,6 @@ export interface FakeStudyControls {
   perStep: number;
   /** 发来过的 */
   acts: StudyAct[];
-  /** 这几条里没读过的几条（小窗问） */
-  unread(keys: readonly string[]): number;
   /** 摆成这样，推一声 */
   put(change: Partial<FakeStudyControls>): void;
 }
@@ -41,7 +39,6 @@ const no = (status: number, error: string): FakeReply => ({ status, body: { erro
 
 export function fakeStudy(push: (ids: string[]) => void) {
   const on = new URLSearchParams(globalThis.location?.search ?? '').has('kbstudy');
-  const read = new Set<string>();
   const controls: FakeStudyControls = {
     on, offered: true, today: on ? 4 : 0, waiting: 0, filling: 0, held: 0, failed: 0,
     olderItems: [
@@ -51,7 +48,6 @@ export function fakeStudy(push: (ids: string[]) => void) {
     ],
     items: on ? 38 : 0, each: on ? { worth: 0.12 } : null, week: on ? { used: 0.37, resets: new Date(Date.now() + WEEK_LATER).toISOString() } : null,
     stopped: null, paused: null, until: null, picked: null, perStep: 20, acts: [],
-    unread: (keys) => (controls.on ? keys.filter((key) => !read.has(key)).length : 0),
     put(change) {
       Object.assign(controls, change);
       push([STUDY_SIGN]);
@@ -107,7 +103,7 @@ export function fakeStudy(push: (ids: string[]) => void) {
         break;
       }
       case 'stop': stop(); break;
-      case 'read': for (const key of asked.keys) read.add(key); controls.waiting += asked.keys.length; break;
+      case 'read': controls.waiting += asked.keys.length; break;
       case 'retry': Object.assign(controls, { waiting: controls.waiting + controls.failed, failed: 0, stopped: null, paused: null }); break;
     }
     if (controls.waiting) go();

@@ -58,7 +58,10 @@ final class KnowledgeEditing {
         case .create: return try create(change)
         case .order: try order(change)
         case .remove: try remove(change)
+        // 一起整理时写的那份是页上的一段，移除就是删掉它
+        case .hide where KnowledgeID.kind(of: change.id ?? "") == .paragraph: try remove(change)
         case .hide: try hide(change)
+        case .forget: try forget(change)
         case .place: return try place(change)
         case .accept: return try accept(change)
         case .layout: try layOut(change)

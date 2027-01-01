@@ -142,7 +142,11 @@ struct AssistantRecords {
                                      lines.map { .integer($0) }) {
             guard let line = row[0].integer, let did = row[1].text else { continue }
             for one in (try? JSONDecoder().decode([AssistantHands.Did].self, from: Data(did.utf8))) ?? [] {
-                if [.read, .write, .change, .sort].contains(one.kind) { read[line, default: []] += one.seen } else { listed[line, default: []] += one.seen }
+                if [.read, .write, .change, .sort, .page].contains(one.kind) {
+                    read[line, default: []] += one.seen
+                } else {
+                    listed[line, default: []] += one.seen
+                }
             }
         }
         return Dictionary(uniqueKeysWithValues: lines.map { line in

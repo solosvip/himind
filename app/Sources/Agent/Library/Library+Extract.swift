@@ -78,7 +78,7 @@ extension Library {
         try encoder.encode(seen).write(to: folder.appending(path: KnowledgeText.seenFile), options: .atomic)
     }
 
-    /// 这一条已经照哪几个方向拆过、各几份（小窗里写着）
+    /// 这一条已经照哪几个方向拆过、各几份
     func extractHad(_ key: String) throws -> [Knowledge.ExtractPlan.Had] {
         let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return [] }
