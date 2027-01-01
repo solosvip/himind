@@ -182,3 +182,15 @@ expect "退出来以后，列表滚到翻到的那一篇（整篇看得见）" "
 ab eval "$S.press('Escape')" >/dev/null
 expect "再按一次 Esc：阅读页关上" "$S.win().dataset.detail === 'none'"
 no_page_errors "铺满阅读文章"
+
+# —— 跨了年：去年的日期带着「2026年」，比平时宽一截；正在生成阅读页的那篇，时间往右凸出去 8 像素（2027-01-01）
+open_shell "?sources=all&today=2027-01-03"
+ab eval "$S.\$('.sb-nav [data-source=\"wechat\"]').click()" >/dev/null
+expect "跨了年：去年的时间带着年份，照样在最右边，不凸出去；「正在生成阅读页」写得全（防：名字那边空着，字却挤到外面）" "(() => {
+  const rows = [...document.querySelectorAll('.list-pane .item-row')], right = (r, one) => r.querySelector(one).getBoundingClientRect().right;
+  const busy = rows.map((r) => r.querySelector('.item-row-busy > span:last-child')).find(Boolean);
+  const out = rows.filter((r) => Math.abs(right(r, '.item-row-time') - right(r, '.item-row-body')) >= 0.5).map((r) => r.textContent.slice(0, 40));
+  const dated = rows.some((r) => r.querySelector('.item-row-time').textContent.startsWith('2026年'));
+  return rows.length > 2 && dated && !out.length && !!busy && busy.scrollWidth <= busy.clientWidth
+    || JSON.stringify([rows.length, dated, out, busy?.scrollWidth, busy?.clientWidth]); })()"
+no_page_errors "跨了年的公众号列表"

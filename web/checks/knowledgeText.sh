@@ -118,3 +118,15 @@ ab eval "document.querySelector('.tp-dock-row button:nth-child(5)').click()" >/d
 fits 按存入顺序看-查证
 no_page_errors "知识库：按存入顺序看的字和线"
 fi
+
+# 跨了年：去年的日期都带着「2026年」，宽出一截（2027-01-01 更新记录的日期压住了右边的字，头一个看到的是用户）
+if section 10 跨了年的主题页; then
+to_kb '&kbpage=whole&today=2027-01-03' knowledgeTextHelpers.js
+to_page .kt-trunk '.kt-limb .kt-row'
+to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
+expect "跨了年：更新记录里去年的日期写着年份，正文照样左边对齐（检查自己的准备；防：一行一个样）" "(() => { const rows = [...document.querySelectorAll('.tp-history li')]; \
+  return rows.length > 1 && rows.every((one) => one.querySelector('time').textContent.startsWith('2026年')) \
+    && new Set(rows.map((one) => Math.round(one.querySelector('div').getBoundingClientRect().left))).size === 1; })()"
+fits 跨了年的主题页
+no_page_errors "知识库：跨了年的主题页的字和线"
+fi
