@@ -47,6 +47,27 @@ import Testing
         #expect(Self.writing(old: old).ask(["一", "二", "三"]).contains("s0000000001 盆要大") && !Self.writing().ask(["一", "二", "三"]).contains("「旧的」"))
     }
 
+    @Test("补旧页：「哪件事」照抄页上争议的名字，一边也收，别的照旧要两边；引着同一句的认作同一处，页上有了的那边不要，一边新的都没有就不写") func joins() throws {
+        let there = KeepClash(claim: "s0000000007", about: "侧枝打不打", quotes: [.init(key: "x/9901", text: "苗长到三十厘米就打掉侧枝，只留一根主秆")])
+        var old = KeepWriting.Old(id: "n0000000001", name: "阳台种番茄", body: "s0000000007 侧枝打不打", claims: ["s0000000007"])
+        #expect(!Self.writing(old: old).ask(["一", "二", "三"]).contains("不另写一份"))
+        old.clashes = [there]
+        #expect(Self.writing(old: old).ask(["一", "二", "三"]).contains("不另写一份"))
+        func side(_ id: String, _ quote: String) -> String { #"{"说":"\#(id)","谁":"某人","句":"\#(quote)","出处":\#(Keep.cite(id, quote))}"# }
+        func merged(_ about: String, _ sides: [String]) throws -> [KeepDraft.Clash] {
+            let clash = #"{"哪件事":"\#(about)","两边":[\#(sides.joined(separator: ","))],"怎么选":""}"#
+            let draft = try Self.draft(Keep.page("", rows: [Keep.pot], clash: clash), old: old)
+            return KeepCheck(Self.writing(old: old)).run(draft).draft.merged(into: old.clashes).clashes
+        }
+        let early = side("9901", "苗长到三十厘米就打掉侧枝"), late = side("9902", "番茄侧枝不用急着打")
+        #expect(try merged("「侧枝打不打」", [late]).map { [$0.joins, $0.sides.first?.label] } == [["s0000000007", "9902"]])
+        #expect(try merged("要不要打侧枝", [late]).isEmpty)
+        #expect(try merged("要不要打侧枝", [early, late]).map { [$0.joins] + $0.sides.map(\.label) } == [["s0000000007", "9902"]])
+        #expect(try merged("侧枝打不打", [early]).isEmpty)
+        #expect(try merged("留几根", [late, side("9902", "留两根主秆")]).map(\.joins) == [nil])
+        #expect(KeepClash.joined("**头**\n\n- 甲\n- 乙\n\n怎么选", ["- 丙"]) == "**头**\n\n- 甲\n- 乙\n- 丙\n\n怎么选" && KeepClash.joined("用户改成了一段话", ["- 丙"]) == nil)
+    }
+
     // MARK: - 核对
 
     @Test("原话要真在那一条里：编的退回去；抄对了编号写错的认真在的那条；几处里有一处对得上就留着那一处") func quotes() throws {

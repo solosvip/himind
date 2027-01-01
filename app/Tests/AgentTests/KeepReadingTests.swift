@@ -96,6 +96,11 @@ import Testing
 
     // MARK: - 第二问
 
+    @Test("给人看的格子里只写了编号后半截的也换成名字；太短的可能是别的数，不换") func namesBareKeys() throws {
+        let one = try Self.fields(#"{"话":"跟1987654321098765432对不上，卖了9902份"}"#).naming([("x/1987654321098765432", "阿禾"), ("x/9902", "老周")])
+        #expect(one.text("话", most: 40) == "跟阿禾对不上，卖了9902份", "\(one.text("话", most: 40))")
+    }
+
     @Test("看收藏：没见过的编号、认不得的关系不算，重复的只留头一条；说明里的编号换成名字；接到已有的一页认编号也认名字；主干要表里有") func relates() throws {
         let relating = KeepRelating(desk: Self.desk(), found: [("9902", "老周"), ("9903", "Mina")].map {
             .init(key: "x/\($0.0)", title: "番茄", author: $0.1, text: "")

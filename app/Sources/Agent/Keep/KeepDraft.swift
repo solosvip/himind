@@ -43,6 +43,8 @@ struct KeepDraft: Equatable, Sendable {
         var about: String
         var sides: [Row]
         var choose: String
+        /// 页上已经有这处争议了：并进哪一句，只写多出来的几边
+        var joins: String?
     }
 
     struct Table: Equatable, Sendable {
@@ -110,7 +112,7 @@ struct KeepDraft: Equatable, Sendable {
         for one in tables.indices { draft.tables[one].rows = kept(tables[one].rows) { .table(one, $0) } }
         draft.olds = kept(olds, Spot.old)
         draft.sections.removeAll(where: \.rows.isEmpty)
-        draft.clashes.removeAll { $0.sides.count < 2 }
+        draft.clashes.removeAll { $0.sides.count < ($0.joins == nil ? 2 : 1) }
         draft.tables.removeAll(where: \.rows.isEmpty)
         return draft
     }

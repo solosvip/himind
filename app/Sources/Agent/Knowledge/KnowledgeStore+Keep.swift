@@ -210,21 +210,34 @@ private final class KnowledgeKeeping {
 
     /// 两边各说各的，合成一句有争议的说法；正文里一边一行，最后是怎么选
     private func oppose(_ clash: KeepDraft.Clash, on page: String) throws -> Int {
+        if let there = clash.joins { return try join(clash, into: there, on: page) }
         let facet = try facet(KnowledgePage.clashes, on: page), cites = clash.sides.flatMap(\.cites)
         let count = Set(cites.map(\.key)).count, why = count > 1 ? "\(count) 条收藏说法相反" : "同一条收藏里写着两种说法"
         let whole = KeepDraft.Row(text: "\(clash.about)，几边说法相反", cites: clash.sides.first?.cites ?? [])
         guard let id = try add(whole, to: facet, mark: .disputed, why: why) else { return 0 }
         for one in cited(clash.sides.dropFirst().flatMap(\.cites)) { try cite(id, one, whole.text, .against) }
         let mark = "[^\(id)]"
-        let sides = clash.sides.map { side in
-            let says = side.label.isEmpty ? "" : "**\(side.label)**｜"
-            return "- \(says)\(side.who.isEmpty ? "" : "\(side.who)：")\(side.text)\(mark)"
-        }
+        let sides = clash.sides.map { KeepClash.line($0, mark) }
         var parts = ["**\(clash.about)**（说法相反）\(mark)", sides.joined(separator: "\n")]
         if !clash.choose.isEmpty {
             parts.append((clash.choose.last.map { "。！？".contains($0) } == true ? clash.choose : clash.choose + "。") + "这是对照两边推出来的，没有人这样说过。\(mark)")
         }
         try write(parts.joined(separator: "\n\n"), in: facet, on: page)
+        return 1
+    }
+
+    /// 页上已经写着这处争议：多出来的几边接在原来几边后面，怎么选那一句不动。那一段是用户改过的，只添出处
+    private func join(_ clash: KeepDraft.Clash, into id: String, on page: String) throws -> Int {
+        let old = try turn.claim(id), cited = cited(clash.sides.flatMap(\.cites))
+        guard !cited.isEmpty else { return 0 }
+        for one in cited { try cite(old.id, one, clash.sides[0].text, .against) }
+        let count = try database.rows("SELECT COUNT(DISTINCT item) FROM kb_sources WHERE claim = ?", [.text(old.id)])[0][0].integer ?? 0
+        try turn.update(.claims, old.id, ["why": .text("\(count) 条收藏说法相反"), "updated_at": .text(turn.stamp)])
+        for row in try database.rows("SELECT id, text, mine FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL", [.text(page)]) {
+            guard let paragraph = row[0].text, let body = row[1].text, body.contains("[^\(old.id)]"), KnowledgeTable.mine(row[2].text)["text"] == nil,
+                  let whole = KeepClash.joined(body, clash.sides.map { KeepClash.line($0, "[^\(old.id)]") }) else { continue }
+            try turn.update(.paragraphs, paragraph, ["text": .text(whole), "updated_at": .text(turn.stamp)])
+        }
         return 1
     }
 

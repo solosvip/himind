@@ -125,10 +125,20 @@ extension Library {
         guard let id = try knowledge.home(topic), let page = try? knowledge.readerGate().topic(knowledge.topic(id)) else { return nil }
         var parts = [page.line ?? ""]
         for facet in page.facets {
-            let rows = page.claims.filter { $0.facet == facet.id }.map { one in "\(one.id) " + (one.label.map { "\($0)：" } ?? "") + (one.short ?? one.text) }
+            let rows = page.claims.filter { $0.facet == facet.id }.map { one in
+                // 一处争议写全：只写「几边说法相反」，看不出两边各说了什么
+                let whole = facet.name == KnowledgePage.clashes ? page.paragraphs.first { $0.text.contains("[^\(one.id)]") } : nil
+                return "\(one.id) " + (one.label.map { "\($0)：" } ?? "") + (whole.map { KeepWriting.Old.plain($0.text) } ?? one.short ?? one.text)
+            }
             if !rows.isEmpty { parts.append("## \(facet.name)\n" + rows.joined(separator: "\n")) }
         }
         if !page.gaps.isEmpty { parts.append("还缺：" + page.gaps.map(\.text).joined(separator: "；")) }
-        return .init(id: id, name: page.name, body: parts.filter { !$0.isEmpty }.joined(separator: "\n\n"), claims: Set(page.claims.map(\.id)))
+        let disputed = Set(page.facets.filter { $0.name == KnowledgePage.clashes }.map(\.id))
+        let clashes = page.claims.filter { disputed.contains($0.facet) }.map { one in
+            KeepClash(claim: one.id, about: one.text.replacing("，几边说法相反", with: ""),
+                      quotes: one.supports.flatMap { support in support.quotes.map { .init(key: support.item, text: $0.text) } })
+        }
+        return .init(id: id, name: page.name, body: parts.filter { !$0.isEmpty }.joined(separator: "\n\n"), claims: Set(page.claims.map(\.id)),
+                     clashes: clashes)
     }
 }

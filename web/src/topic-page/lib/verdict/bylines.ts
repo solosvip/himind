@@ -10,6 +10,16 @@ import { citedIn } from '../prose';
 
 type Sources = ReadonlyMap<string, SourceItem>;
 
+/** 标题跟在一行后面写，最多几个字 */
+const TITLE = 16;
+
+/** 没写作者的（自己拖进来的文件、没署名的网页）写标题：只写「文件」，几份分不开 */
+function calledOf(from: SourceItem): string {
+  const words = [...from.title];
+  const title = words.length > TITLE ? `${words.slice(0, TITLE).join('').trimEnd()}…` : from.title; // 省略号例外：截断的标题
+  return from.author || title || nameOf(from);
+}
+
 /** 几句话是谁说的、最早哪天说的，一个人一截：写明了是谁说的写那个人，没写明的就是那条收藏的作者。
  *  原文没写哪天发的，写明是哪天存的，不当成他说的日子；同一天的几个人写在一起。
  *  有人直接这么说的，补充的、说得相反的不算他说的；换掉了旧说法的一句，原来那几处也跟在后面 */
@@ -22,7 +32,7 @@ export function saidBy(claims: readonly Pick<Claim, 'supports'>[], sources: Sour
   for (const { item, who } of sayers) {
     const from = sources.get(item);
     if (!from) continue;
-    const name = who ?? nameOf(from), saved = from.publishedAt === null, on = new Date(from.publishedAt ?? from.savedAt), was = first.get(name);
+    const name = who ?? calledOf(from), saved = from.publishedAt === null, on = new Date(from.publishedAt ?? from.savedAt), was = first.get(name);
     if (!was || (saved === was.saved ? on < was.on : was.saved)) first.set(name, { on, saved });
   }
   const byDay = new Map<string, string[]>();

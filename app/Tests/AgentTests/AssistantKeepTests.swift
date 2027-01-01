@@ -225,6 +225,32 @@ import Testing
         #expect(try await library.knowledgeTopic(page.id).rest.together?.count == 1)
     }
 
+    @Test("页上已经写着的争议，又来一条讲同一件事的：并进原来那处，多出来的一边接在后面，不另写一份；两边页上都有了的不写；撤了回到原来") func joinsClash() async throws {
+        let model = Desk.Listener("甲"), desk = try await Keep.desk(model), library = desk.agent.agent.library
+        defer { desk.agent.stop() }
+        let page = try await Self.topic(desk, try await desk.fill(try #require(try await desk.keep([1]).form))), tree = try await Self.tree(desk)
+        func disputed(_ page: Knowledge.Topic) throws -> (claims: [Knowledge.Claim], text: String) {
+            let facet = try #require(page.rest.facets.first { $0.name == KnowledgePage.clashes }).id
+            return (page.rest.claims.filter { $0.facet == facet }, page.rest.paragraphs.filter { $0.facet == facet }.map(\.text).joined(separator: "\n\n"))
+        }
+        let was = try disputed(page)
+        func side(_ name: String, _ who: String, _ text: String, _ cites: String) -> String { #"{"说":"\#(name)","谁":"\#(who)","句":"\#(text)","出处":\#(cites)}"# }
+        let early = side("早打", "阿禾", "苗长到 30 厘米就打掉", Keep.cite("9901", "苗长到三十厘米就打掉侧枝，只留一根主秆"))
+        let dry = side("先看天", "Mina", "叶子湿着过夜会生病", Keep.cite("9903", "Wet leaves overnight invite blight", "叶子湿着过夜会招病"))
+        let clash = #"{"哪件事":"侧枝该不该打","两边":[\#(early),\#(dry)],"怎么选":"看天"}"#
+        Keep.plays(model, [.write: [Keep.page("", rows: [], clash: clash)]])
+        desk.clock.advance(hours: 1)
+        let done = try await desk.fill(try #require(try await desk.keep([3, 1], into: page.id).form))
+        let now = try disputed(try await library.knowledgeTopic(page.id))
+        #expect(model.asked.contains { $0.last?.content.contains("早打｜阿禾：") == true }, "页上那处两边各说了什么，写的时候看得到")
+        #expect(now.claims.map(\.id) == was.claims.map(\.id) && now.claims.first?.why == "3 条收藏说法相反", "\(now.claims)")
+        let sides = now.text.split(separator: "\n").filter { $0.hasPrefix("- ") }
+        #expect(sides.count == 3 && sides.last?.hasPrefix("- **先看天**｜Mina：叶子湿着过夜会生病[^") == true && now.text.contains("要果子多留两根"), "\(now.text)")
+        _ = try await desk.post(AssistantAPI.undo, ["id": .int(done.id)])
+        #expect(try await Self.tree(desk) == tree)
+        #expect(try disputed(try await library.knowledgeTopic(page.id)).text == was.text)
+    }
+
     @Test("叫助手「把这条存到知识库」：和点的一样摆一屏；说补进没有的那一页，告诉它没有；规矩里教过怎么写，他说了要存的再提一回") func asksAssistant() async throws {
         let model = Desk.Listener("甲"), desk = try await Keep.desk(model, [.talk: [#"{"do":[{"keep":["x/9901"]}]}"#]])
         defer { desk.agent.stop() }

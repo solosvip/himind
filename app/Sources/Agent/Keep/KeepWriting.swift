@@ -7,6 +7,7 @@ struct KeepWriting: Sendable {
     struct Old: Sendable {
         let id: String, name: String, body: String
         let claims: Set<String>
+        var clashes: [KeepClash] = []
     }
 
     static let mostSections = 6, mostRows = 9, mostClashes = 3, mostTables = 2, mostShots = 3
@@ -73,7 +74,8 @@ struct KeepWriting: Sendable {
             "没有人直接这么说、是你对照几条推出来的，「联想」写 true，「出处」写你凭的是哪几句。一页最多三行，要真帮得上他。",
             "数照原文写，不改、不换算、不自己加起来。作者说自己赚了多少、涨了多少的，写明是他自己说的；他在卖课、卖东西、放推荐链接的，写一行提醒。",
             "「相反」：两条说法对不上、照哪个做结果不一样的，不硬合成一句，写在这里，不在「节」里再写：两边各写「说」（四个字左右，这一边的主张）、「谁」、「句」、「出处」；"
-                + "「怎么选」写看什么来定，定不了就写定不了、差什么。没有就空着。",
+                + "「怎么选」写看什么来定，定不了就写定不了、差什么。没有就空着。"
+                + (old?.clashes.isEmpty == false ? "页上「有争议」里已经写着的那件事不另写一份：「哪件事」照抄它的名字，「两边」里只写页上还没有的说法，一边也行；没有新的说法就不写。" : ""),
             "「表」：几样东西放在一起比，或者一查就要数的，才用表，二到四列，每格十几个字；「节」是这张表的名字。用了表的，不在「节」里再写一遍。没有就空着。",
             "「拿去用」：做这件事要发给别人、发给 AI、或者自己照着填的一份东西（交代单、清单、话术、提示词），材料里有现成的或者拼得出来的才写；要他自己填的写成〔……〕。没有就空着。",
             "「原图」：不看图、不看片子就不明白的，写是哪几条的编号，最多 \(Self.mostShots) 条。没有就空着。",
@@ -133,7 +135,9 @@ struct KeepWriting: Sendable {
                 return row
             }
             let about = Self.bare(one.text("哪件事", most: 30))
-            return about.isEmpty || sides.count < 2 ? nil : .init(about: about, sides: sides, choose: KnowledgeWording.ended(one.text("怎么选", most: 120)))
+            let joins = old?.clashes.first { $0.isNamed(about) }?.claim
+            guard !about.isEmpty, sides.count >= (joins == nil ? 2 : 1) else { return nil }
+            return .init(about: about, sides: sides, choose: KnowledgeWording.ended(one.text("怎么选", most: 120)), joins: joins)
         }
         draft.tables = fields.rows("表").prefix(Self.mostTables).compactMap(Self.table)
         let handy = (fields.rows("拿去用").first ?? .init(.null)), text = handy.whole("正文")

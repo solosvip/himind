@@ -33,7 +33,8 @@ struct KeepPen: Sendable {
         checking()
         let check = KeepCheck(writing)
         var (draft, faults) = check.run(whole), numbers = draft.handy.map(check.unknown) ?? []
-        guard !faults.isEmpty || !numbers.isEmpty else { return .success(.init(draft: draft, dropped: 0)) }
+        let there = writing.old?.clashes ?? []
+        guard !faults.isEmpty || !numbers.isEmpty else { return .success(.init(draft: draft.merged(into: there), dropped: 0)) }
         let (sent, wrong, words) = (draft, faults, numbers)
         let second = await talk.want(.init(kind: .proof, what: writing.use.page), { room, fresh in
             let redo = KeepCheck.redo(sent, wrong, words)
@@ -46,6 +47,6 @@ struct KeepPen: Sendable {
         draft = draft.without(Set(faults.map(\.spot)))
         numbers = draft.handy.map(check.unknown) ?? []
         if !numbers.isEmpty { draft.handy = nil }
-        return .success(.init(draft: draft, dropped: before - draft.spots.count))
+        return .success(.init(draft: draft.merged(into: there), dropped: before - draft.spots.count))
     }
 }

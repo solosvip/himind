@@ -20,6 +20,12 @@ describe('谁说的、哪天', () => {
     expect(saidBy([claim('s1', [{ item: 'a' }, { item: 'c' }, { item: 'b' }])], sources, NOW)).toEqual(['小林 · 11月5日', '阿木 · 存于 12月28日']);
   });
 
+  it('没写作者的写标题，长的截短（防：几份文件都写「文件」，分不出是哪一份）', () => {
+    const files = new Map(['搬家清单', '一份名字特别长怎么也写不完的搬家清单'].map((title, i) => [`f${i}`, { ...item(`f${i}`, '', null), source: 'file', title }]));
+    const said = [claim('s1', [{ item: 'f0' }]), claim('s2', [{ item: 'f1' }])].map((one) => saidBy([one], files, NOW)[0]);
+    expect(said).toEqual(['搬家清单 · 存于 12月28日', '一份名字特别长怎么也写不完的搬家… · 存于 12月28日']);
+  });
+
   it('转述的写原来说的那个人；移出知识库的不算；同一天的几个人写在一起', () => {
     expect(saidBy([claim('s1', [{ item: 'a', who: '冲煮协会', from: 'relayed' }, { item: 'b', removed: true }])], sources, NOW)).toEqual(['冲煮协会 · 12月1日']);
     expect(saidBy([claim('s1', [{ item: 'a' }, { item: 'a', who: '冲煮协会', from: 'relayed' }])], sources, NOW)).toEqual(['小林、冲煮协会 · 12月1日']);

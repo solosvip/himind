@@ -85,7 +85,11 @@ struct KeepFields: Sendable {
     /// 写给用户看的一格。most 是最多留多少字
     func text(_ key: String, most: Int) -> String {
         var text = Self.line(raw[key], .max)
-        for (key, name) in names where text.contains(key) { text = text.replacing(key, with: name) }
+        for (key, name) in names {
+            text = text.replacing(key, with: name)
+            // 只写了斜杠后面那一截的。太短的会撞上别的数，不换
+            if let bare = key.split(separator: "/").last, bare.count >= 8 { text = text.replacing(bare, with: name) }
+        }
         return text.count > most ? text.prefix(most - 1) + "…" : text
     }
     /// 换行照留
