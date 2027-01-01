@@ -20,7 +20,7 @@ export interface KeepScript {
 /** 照记下的样子写：看中的、他写的、给了没点的、没写进来的 */
 const turnOf = (item: WireItem, text: string, picked: readonly FormChosen[]) => ({
   turn: `k${String(item.id).padStart(10, '0')}`, at: new Date().toISOString(), item: `${item.source}/${item.source_id ?? item.id}`, title: titleOf(item),
-  picked: picked.map(({ title, texts }) => ({ title, texts })), ...(text && { said: text }),
+  picked: [...picked], ...(text && { said: text }),
   passed: ['一张从 1 杯到 4 杯的配比表'], left: [{ title: '豆子记录员：手冲入门三步', why: '没有新内容' }],
 });
 const titleOf = (item: WireItem) => item.lead.replace(/\s+/g, ' ').slice(0, 24);
