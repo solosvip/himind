@@ -121,6 +121,8 @@ no_page_errors "存到知识库：先问一句、不用写"
 open_keep
 ab eval "$pace.hold('assistant'); $S.hit('KeyL', 'l')" >/dev/null
 expect "（在读了）" "$P.busy() && $P.lines().length === 1"
+ab eval "$S.hit('KeyL', 'l')" >/dev/null
+check "还在读，又按了一下 L：还是这一句，不弹出错（防：手快按两下，说「上一句还没有答完」）" "$P.lines().length === 1 && $P.busy() && !document.querySelector('.toast')"
 ab eval "document.querySelector('.askbar-stop').click(); $pace.release('assistant')" >/dev/null
 expect "停得下来，什么都没摆出来" "!$P.busy() && $P.last().state === 'stopped' && !$P.form()"
 ab eval "$P.F.assistant.outcome = { answer: '', state: 'failed', problem: '所选模型暂时无法使用' }; $S.hit('KeyL', 'l')" >/dev/null

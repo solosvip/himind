@@ -186,9 +186,16 @@ export function AskBar({
     if (reply.reason === 'unset') return onChoose(form.current!.querySelector<HTMLElement>('.askbar-send, .askbar-go') ?? input.current!, again);
     showToast(reply.reason === 'offline' ? '无法连接后台，未能开始整理' : `未能开始整理：${reply.message}`, { icon: 'alert' });
   };
+  const begun = useRef('');
   const begin = useStable(async (to: AssistantKeep) => {
+    const mine = JSON.stringify(to);
+    // 手快又按了一下：正在看的就是这几条
+    if (begun.current === mine && (busy || talks.get().sending)) return;
+    begun.current = mine;
     const reply = await talks.keep(to.items, spot, to.topic);
-    if (!reply.ok) trouble(reply, () => void begin(to));
+    if (reply.ok) return;
+    begun.current = '';
+    trouble(reply, () => void begin(to));
   });
   useEffect(() => {
     if (!keep) return;
@@ -196,6 +203,8 @@ export function AskBar({
     void begin(keep);
   }, [keep]);
   const hand = async (words: string) => {
+    // 手快连点两下：这一屏已经交出去了，画面还没换
+    if (talks.get().sending) return;
     const reply = await talks.fill(asking!.id, handed(asking!, filled), words, spot);
     if (reply.ok) saidBar();
     else trouble(reply, () => void hand(words));
@@ -211,7 +220,7 @@ export function AskBar({
     if (enter === 'none') return input.current!.focus();
     if (onOther) return void swap();
     if (enter === 'fill') return hand(q);
-    if (enter === 'ask') return busy ? undefined : say(said ?? q);
+    if (enter === 'ask') return busy || talks.get().sending ? undefined : say(said ?? q);
     const same = bar.get(), came = found ?? (await Promise.race([latest(), new Promise<null>((done) => setTimeout(done, WAIT, null))]));
     // 等的时候又打了字、关掉了：这一下不算
     if (bar.get() !== same) return;

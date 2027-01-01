@@ -116,7 +116,7 @@ expect "⌘K 没打字：开着的这条有「存到知识库」（L）" "$keep_
 ab eval "$keep_row.click()" >/dev/null
 expect "点它：⌘K 关掉，开着的这条交过去" \
   "!document.querySelector('.command-palette:not([data-leaving])') && $K.kept().length === 6
-    && $(went 'Number($S.selected().dataset.itemId) ? [Number($S.selected().dataset.itemId)] : []')"
+    && $(went "[Number($S.selected()?.dataset.itemId)]")"
 no_page_errors "存到知识库：每个入口都叫助手来整理"
 
 open_save

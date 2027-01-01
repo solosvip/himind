@@ -175,7 +175,10 @@ ab eval "$W.collect(); $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "写法：回到 X" "!!$S.selected()"
 ab eval "window.__fakeShell.ai.uses.assistant = 'm00000002'; $S.hit('KeyL', 'l')" >/dev/null
 expect "写法：按 L，助手想好了，摆出来一屏" "!!document.querySelector('.ask-form')"
-ab eval "$W.collect(); $S.\$('.ask-bar [aria-label=收起]').click(); $S.\$('[data-foot=settings]').click()" >/dev/null
+# 助手答的话不收，摆出来的一屏里标题、按钮是 himind 自己的
+ab eval "const own = '.ask-form h4, .ask-label > span, .ask-tags > :last-child, .ask-pick-tip, .ask-pick i';
+  for (const one of document.querySelectorAll(own)) $W.texts.add(one.textContent.trim());
+  $W.collect(); $S.\$('.ask-bar [aria-label=收起]').click(); $S.\$('[data-foot=settings]').click()" >/dev/null
 expect "写法：设置" "!!document.querySelector('.settings') && !!document.querySelector('[data-tab=\"模型\"]')"
 ab eval "$W.collect(); document.querySelector('[data-tab=\"模型\"]').click()" >/dev/null
 expect "写法：设置的本地模型" "!!document.querySelector('.settings [data-model=asr]')"
