@@ -12,6 +12,8 @@ export interface Part {
   id: string;
   blocks: readonly Block[];
   by: 'ai' | 'user';
+  /** 用户自己添的，不是改过的 AI 正文 */
+  own: boolean;
   stale: boolean;
   /** 这一段后面补列的说法 */
   more: readonly Claim[];
@@ -130,7 +132,7 @@ export function planTopic(topic: Planned, { trim, now }: PlanOptions = {}): Topi
 
   const stacked = texts.map(({ paragraph, use, blocks }, i) => {
     const { id, by, facet, stale } = paragraph;
-    return { facet, use, ai: byAi(paragraph), part: { id, blocks, by, stale: stale ?? false, more: more[i]! } as Part };
+    return { facet, use, ai: byAi(paragraph), part: { id, blocks, by, own: by === 'user' && !paragraph.ai, stale: stale ?? false, more: more[i]! } as Part };
     // 这一段的字都还没来：不留一截空的
   }).filter(({ part }) => !trim || part.blocks.length > 0 || part.more.length > 0);
   const rank = new Map(topic.facets.map((facet, i) => [facet.id, i]));
@@ -140,7 +142,8 @@ export function planTopic(topic: Planned, { trim, now }: PlanOptions = {}): Topi
     if (!claims) continue;
     const mine = stacked.findIndex((one) => one.facet === facet), written = stacked.findLastIndex((one) => one.facet === facet && one.ai);
     const at = written >= 0 ? written + 1 : mine >= 0 ? mine : stacked.findLastIndex((one) => rankOf(one.facet) < rankOf(facet)) + 1;
-    stacked.splice(at, 0, { facet, use: useOf(facet), ai: true, part: { id: rowsId(facet), blocks: [rowsOf(claims, now)], by: 'ai', stale: false, more: [] } });
+    const part: Part = { id: rowsId(facet), blocks: [rowsOf(claims, now)], by: 'ai', own: false, stale: false, more: [] };
+    stacked.splice(at, 0, { facet, use: useOf(facet), ai: true, part });
   }
 
   const lines = new Map(topic.facets.map((facet) => [facet.id, facet.line])), gone = strayPast(topic);

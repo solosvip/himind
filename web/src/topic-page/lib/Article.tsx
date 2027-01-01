@@ -19,9 +19,11 @@ import { Gone } from './rows/Gone';
 import { TimeLine } from './rows/TimeLine';
 import { Aka, Under } from './rows/Under';
 import { Pieces, type Picking } from './Say';
+import { Shots } from './shots/Shots';
 import { Spelled } from './Spelled';
 import { lookOf, type Fresh } from './steps/steps';
 import { TitleInput } from './TitleInput';
+import { Together } from './together/Together';
 import { Twig } from './Twig';
 import type { Run as Change } from './useChange';
 import { Uses } from './uses/Uses';
@@ -43,8 +45,8 @@ interface ArticleProps {
   onPick(chosen: Chosen): void;
   /** 去页上那一句 */
   onGo(claim: string): void;
-  /** 滑到时间线那一节 */
-  onTimeLine(): void;
+  /** 滑到最近变化、整理时的选择那一节 */
+  onHead(key: string): void;
   /** 各节收着，哪几节展开了；不收的是 null */
   folds: (Folds & { all: boolean; onAll(): void }) | null;
   /** 有误的几句太多时收着，展开了没有 */
@@ -110,7 +112,7 @@ interface ParagraphProps extends Picking, Pick<TopicPlan, 'redrawn'> {
 function Paragraph({ part, proof, told, redrawn, onCopy, ...picking }: ParagraphProps) {
   // stale 说的是它引的说法后来变了，不是原文改过
   const waiting = part.by === 'user' ? '引用的说法有变化' : '说法有变化，待更新';
-  const tags = picking.fresh ? '' : [part.by === 'user' && '已编辑', part.stale && waiting].filter(Boolean).join(' · ');
+  const tags = picking.fresh ? '' : [part.by === 'user' && (part.own ? '你写的' : '已编辑'), part.stale && waiting].filter(Boolean).join(' · ');
   return (
     <div className="tp-part">
       {part.blocks.map((block, i) => i !== told && (
@@ -193,8 +195,9 @@ export function Article(props: ArticleProps) {
       <p className="tp-gist">
         <Words text={topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'} />
       </p>
+      {topic.shots.length > 0 && <Shots shots={topic.shots} sources={topic.sources} onOpen={props.onOpenOriginal} />}
       {note?.part === null && note.card}
-      {!fresh && <Under topic={topic} now={now} onTimeLine={props.onTimeLine} onOpenTopic={props.onOpenTopic} />}
+      {!fresh && <Under topic={topic} now={now} onHead={props.onHead} onOpenTopic={props.onOpenTopic} />}
       {!folds && <>{twig}{below}{wrong}</>}
       {props.trouble}
       {folds && (
@@ -253,6 +256,9 @@ export function Article(props: ArticleProps) {
             </li>
           ))}
         </ul>
+      ))}
+      {topic.together.length > 0 && headed('together', HEADS.together, `${topic.together.length} 回`, (
+        <Together turns={topic.together} now={now} run={run} onOpen={props.onOpenOriginal} />
       ))}
       {topic.history.length > 0 && headed('history', HEADS.history, `最近一次 ${dateText(new Date(topic.history[0]!.at), now)}`, (
         <History turns={topic.history} now={now} run={run} />

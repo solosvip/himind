@@ -106,6 +106,10 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
     case 'revise': return '正在修改报告';
     case 'change': return '正在修改';
     case 'act': return doing.what ? `正在处理「${doing.what}」` : '正在处理';
+    case 'alike': return '正在全部收藏里查找相关内容';
+    case 'weigh': return doing.what ? `正在逐条查看找到的 ${doing.what}` : '正在逐条查看找到的内容';
+    case 'page': return doing.what ? `正在撰写「${doing.what}」` : '正在撰写';
+    case 'proof': return '正在逐句核对原文';
     case 'sort': return doing.sort ? `正在整理，看了 ${doing.sort.seen} / ${doing.sort.total} 条` : '正在整理';
     default: return '正在回答';
   }
@@ -114,7 +118,7 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
 /** 改了东西的，框收着时后面还有一颗「撤销」：答的话长过这么多字，只写改好了几处 */
 const BRIEF = 14;
 
-type Ending = Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo' | 'edit' | 'notes' | 'deeds'>>;
+type Ending = Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo' | 'edit' | 'notes' | 'deeds' | 'form'>>;
 
 /** 替他点的里只有一样撤得了：框收着时「撤销」管的是它。改过收藏的先管那一批 */
 export function soleUndo({ undo, deeds = [] }: Pick<Ending, 'undo' | 'deeds'>): AssistantDeed | null {
@@ -126,6 +130,7 @@ export function soleUndo({ undo, deeds = [] }: Pick<Ending, 'undo' | 'deeds'>): 
 export function endText(line: Ending): string {
   if (line.undo === 'done') return '已撤销修改';
   // 等他点的要写出来：答的话里说得再清楚，不展开看不到那颗「执行」
+  if (line.form) return '相关收藏已找到，等待选择';
   const deeds = (line.deeds ?? []).filter((one) => !one.going), waiting = deeds.filter((one) => one.state === 'waiting').length;
   if (waiting) return `${waiting} 项操作待确认`;
   if (!line.edit && deeds.length && deeds.every((one) => one.state === 'undone')) return '已撤销修改';

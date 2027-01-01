@@ -1,5 +1,5 @@
 // 框最右边：收着写按什么键到这里；有说过的话是「展开」；刚答完的那句改过东西，前面是「撤销」；在答的时候是「停止」；
-// 开着写回车会做什么，和那颗交出去的按钮；带着写好的标注时，收着也有那颗按钮。
+// 开着写回车会做什么，和那颗交出去的按钮；带着写好的标注时，收着也有那颗按钮。摆着一屏等他点的，是一颗写着字的按钮（send）。
 import { Icon } from '../../icons';
 import { Button, Keycap, RowButton } from '../../parts';
 
@@ -16,6 +16,8 @@ export interface BarEndProps {
   noted: boolean;
   /** 回车是交给助手 */
   asks: boolean;
+  /** 回车是把点好的一屏交出去：那颗按钮写什么 */
+  send: string | null;
   shortcut: string | undefined;
   /** 刚答完的那句改的撤得了 */
   onUndo: (() => void) | null;
@@ -26,7 +28,7 @@ export interface BarEndProps {
 /** 按它的时候光标留在框里 */
 const stay = (event: React.MouseEvent) => event.preventDefault();
 
-export function BarEnd({ big, busy, more, does, able, asks, noted, shortcut, onUndo, onMore, onStop }: BarEndProps) {
+export function BarEnd({ big, busy, more, does, able, asks, send, noted, shortcut, onUndo, onMore, onStop }: BarEndProps) {
   return (
     <>
       {big && <span className="askbar-does">{does}</span>}
@@ -36,7 +38,10 @@ export function BarEnd({ big, busy, more, does, able, asks, noted, shortcut, onU
       {busy && (
         <button type="button" className="askbar-stop part-focus" aria-label="停止" data-tip="停止" onMouseDown={stay} onClick={onStop}><i /></button>
       )}
-      {(big || noted) && (able || !(busy || more)) && (
+      {big && send && !busy && (
+        <Button className="askbar-send" variant="primary" size="sm" type="submit" tabIndex={-1} onMouseDown={stay}>{send}</Button>
+      )}
+      {!send && (big || noted) && (able || !(busy || more)) && (
         <button className="askbar-go part-focus" aria-label={asks ? '发送' : '搜索'} tabIndex={-1} disabled={!able} onMouseDown={stay}>
           <Icon name="arrowRight" size="sm" />
         </button>

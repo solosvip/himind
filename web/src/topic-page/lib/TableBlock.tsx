@@ -15,7 +15,8 @@ const lengthOf = (pieces: readonly Piece[]) => textWidth(pieces.map((one) => one
 function tracks(columns: readonly Column[], long: boolean): string {
   // 有一段话的，名字那一栏少占一点：话折行折得晚
   const share = columns.some((one) => one.kind === 'text') ? '.4fr' : '1fr';
-  const width = { name: `minmax(${long ? 0 : 'max-content'}, ${share})`, number: 'minmax(0, max-content)', text: 'minmax(0, 1fr)' };
+  // 长名字折行，也至少留一行写得下八九个字的宽：不然几栏一挤，名字一行只剩两三个字
+  const width = { name: `minmax(${long ? 'min(9em, 30%)' : 'max-content'}, ${share})`, number: 'minmax(0, max-content)', text: 'minmax(0, 1fr)' };
   return columns.map((one) => width[one.kind]).join(' ');
 }
 

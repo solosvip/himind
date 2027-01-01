@@ -145,12 +145,14 @@ export function measureVine(page: HTMLElement, plan: TopicPlan, sites: Sites, li
   return { box: vineBox(page, rows, artLeft), scene: vineScene(rows, facets, artLeft, litRows(listed, lit.sources), lit.facets, vineInks()) };
 }
 
-/** 右边的依据对着点着的那一处摆，摆不下时整块留在窗口里；交回从那一处牵过去的线 */
+/** 右边的依据对着点着的那一处摆，摆不下时整块留在窗口里；那一处已经滚出窗口的，跟着它留在原处，不追到眼前来。交回从那一处牵过去的线 */
 export function placeProof(page: HTMLElement, view: HTMLElement, panel: HTMLElement, chosen: Chosen): Thread | null {
   const origin = page.getBoundingClientRect(), art = page.querySelector('.tp-art')!, start = threadStart(art, chosen);
   if (!start) return null;
   const y = start.y - origin.top, rest = restingAt(view), lowest = rest + view.clientHeight - BOTTOM - panel.offsetHeight;
-  const head = panel.firstElementChild?.matches('.tp-note') ? NOTE_HEAD : HEAD, top = Math.max(rest + TOP, Math.min(y - head, lowest));
+  const seen = y >= rest && y <= rest + view.clientHeight;
+  const head = panel.firstElementChild?.matches('.tp-note') ? NOTE_HEAD : HEAD;
+  const top = seen ? Math.max(rest + TOP, Math.min(y - head, lowest)) : Math.max(TOP, y - head);
   panel.style.top = `${top}px`;
   const to = { x: panel.getBoundingClientRect().left - origin.left - SHORT, y: top + head };
   const d = wire({ x: start.x - origin.left, y }, art.getBoundingClientRect().right - origin.left, to);

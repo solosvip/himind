@@ -8,6 +8,7 @@ import { useKeyText } from '../../shortcuts';
 import { AnswerText, type AnswerTextProps } from './AnswerText';
 import { doingText, isCopied } from './answer';
 import { DeedRows, type DeedRowsProps } from './DeedRows';
+import { FormBlocks } from './FormBlocks';
 import type { useGrip } from './useGrip';
 
 type RowActs = Omit<AnswerTextProps, 'line'> & Pick<DeedRowsProps, 'onPick' | 'onGoing'>;
@@ -87,7 +88,7 @@ interface SaidProps extends RowActs {
 }
 
 const Said = memo(function Said({ line, onAgain, onUndo, onCopy, onPick, onGoing, ...answer }: SaidProps) {
-  const { said, quote, notes, state, problem, doing, undo, deeds } = line, running = state === 'running', copied = isCopied(line);
+  const { said, quote, notes, state, problem, doing, undo, deeds, form, chosen } = line, running = state === 'running', copied = isCopied(line) && !form;
   return (
     <section className="ask-said">
       <div className="ask-me" data-content="">
@@ -98,10 +99,18 @@ const Said = memo(function Said({ line, onAgain, onUndo, onCopy, onPick, onGoing
             {notes.map(({ row, title, text }, at) => <li key={row}><b>{at + 1}</b><span><small>{title}</small>{text}</span></li>)}
           </ol>
         )}
+        {chosen && (
+          <dl className="ask-chosen">
+            {chosen.map(({ title, texts, advised }) => (
+              <div key={title}><dt>{advised ? `${title}（按推荐）` : title}</dt>{texts.map((one) => <dd key={one}>{one}</dd>)}</div>
+            ))}
+          </dl>
+        )}
       </div>
       <div className="ask-ai" data-content="">
         <AnswerText line={line} {...answer} />
         {deeds && <DeedRows {...{ deeds, onPick, onGoing }} />}
+        {form && <FormBlocks form={form} {...answer} />}
         {running && (doing || !line.answer) && <p className="ask-doing"><StatusDot state="running" /><span>{doingText(line)}</span></p>}
         {state === 'stopped' && <p className="ask-doing">已停止</p>}
         {state === 'failed' && (

@@ -26,11 +26,16 @@ export type HeldTopic = Own & {
   sources: { key: string; id?: number; title: string; author: string }[];
   uses?: { rows: { id: string; title: string }[] }[];
   history: { turn: string; at: string; text: string }[];
+  /** 一起整理过的几回；收藏里又有哪几条相关 */
+  together?: { turn: string }[];
+  more?: number[];
   /** 上次更新没做成，为什么 */
   trouble?: string;
 };
 
 const held = new Map<string, HeldTopic>();
+/** 一起整理过的几回，还没打开那一页的也先记着 */
+const kept = new Map<string, { turn: string }[]>();
 const merged = new Set<string>();
 const before = new Map<string, HeldTopic>();
 /** 每一回改的是哪一栏字（别的动作没有） */
@@ -45,7 +50,7 @@ export function heldTopic(id: string, make: () => object | null): HeldTopic | nu
   if (!topic) {
     const fresh = make() as HeldTopic | null;
     if (!fresh) return null;
-    topic = structuredClone(fresh);
+    topic = { ...structuredClone(fresh), ...(kept.has(id) && { together: kept.get(id)!, more: [] }) };
     held.set(id, topic);
   }
   last = id;
@@ -54,6 +59,18 @@ export function heldTopic(id: string, make: () => object | null): HeldTopic | nu
 
 /** 打开过的主题现在什么样；没打开过、并走了的没有 */
 export const topicHeld = (id: string) => (merged.has(id) ? undefined : held.get(id));
+
+/** 一起整理写好了（fakeKeep.ts）：那一页记上这一回的选择，相关的几条算写进来了。回整回撤掉的办法 */
+export function keepTurn(id: string, turn: { turn: string }): () => void {
+  const put = (turns: { turn: string }[], more?: number[]) => {
+    kept.set(id, turns);
+    const topic = held.get(id);
+    if (topic) Object.assign(topic, { together: turns, more });
+  };
+  const were = kept.get(id) ?? [], more = held.get(id)?.more;
+  put([turn, ...were], []);
+  return () => put(were, more);
+}
 
 /** 检查用：最后打开的那个主题，上次更新没做成 */
 export function failWriting(why: string) {
@@ -171,6 +188,9 @@ function apply(change: TopicChange, topic: HeldTopic, pathTo: (node: string) => 
       topic.uses = topic.uses!.map((group) => ({ ...group, rows: group.rows.filter((one) => one !== row) })).filter((group) => group.rows.length);
       return { said: `从「相关资源」移除「${row.title}」` };
     }
+    case 'forget':
+      topic.together = topic.together?.filter((one) => one.turn !== change.turn);
+      return { said: '删除了一次整理时的选择' };
     case 'undo':
       return null;
   }

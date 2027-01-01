@@ -11,6 +11,7 @@ export const HEADS = {
   uses: '相关资源',
   gaps: '待补充',
   related: '相关主题',
+  together: '整理时的选择',
   history: '更新记录',
 } as const;
 
@@ -29,6 +30,7 @@ export function outlineOf(topic: Topic, plan: TopicPlan): Head[] {
     uses: topic.uses.length > 0,
     gaps: topic.gaps.length > 0,
     related: topic.related.length > 0,
+    together: topic.together.length > 0,
     history: topic.history.length > 0,
   };
   return [

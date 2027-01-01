@@ -1,7 +1,7 @@
 // 一个主题的一页（后台那边是 KnowledgeTopicMessages.swift）。
 import { directionRef, use } from './entry';
 import { hand, item, kind, mark, marks, origin, quote, ref, shortRef } from './parts';
-import { count, flag, list, maybe, oneOf, record, text, texts, time, withDefault, type Read } from './reader';
+import { count, flag, list, maybe, number, oneOf, record, text, texts, time, withDefault, type Read } from './reader';
 
 /** line 是收着时写的那一句：这一节讲了什么 */
 export const facet = record({ id: text, name: text, updatedAt: time, line: maybe(text) });
@@ -145,6 +145,20 @@ const uses = record({
 });
 export type Uses = Read<typeof uses>;
 
+/** 用户和助手一起整理的一回（知识库第 42 张）：从哪条收藏开始，看中了什么，自己写的一句，给了没选的，没写进来的几条和为什么 */
+const together = record({
+  turn: text,
+  at: time,
+  /** 开头的那条收藏（key）和它的题目 */
+  item: text,
+  title: text,
+  /** advised：用户一样都没点，照推荐写的 */
+  picked: list(record({ title: text, texts: list(text), advised: withDefault(flag, false) })),
+  said: maybe(text),
+  passed: withDefault(list(text), []),
+  left: withDefault(list(record({ title: text, why: withDefault(text, '') })), []),
+});
+
 export const topic = record({
   id: text,
   name: text,
@@ -175,6 +189,12 @@ export const topic = record({
   gaps: list(record({ id: text, text, why: text })),
   related: list(record({ topic: ref, why: text, by: hand })),
   history: list(record({ turn: text, at: time, text })),
+  /** 看中的是画面时，页上带着的原图：哪条收藏（key）的，film 是片子，指着就放 */
+  shots: withDefault(list(record({ item: text, thumb: text, film: maybe(text), width: count, height: count })), []),
+  /** 一起整理过的几回，新的在前 */
+  together: withDefault(list(together), []),
+  /** 收藏里又有哪几条和它有关，还没写进来（收藏的编号） */
+  more: withDefault(list(number), []),
   editedFields: list(text),
   ai: maybe(texts),
   /** 上一次更新没写成的原因：正文照旧是上一版 */

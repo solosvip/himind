@@ -63,6 +63,8 @@ export function wordsOf(change: KnowledgeChange, name: (id: string) => string | 
       return change.id.startsWith('e') ? `移出知识库${called(change.id)}` : change.id.startsWith('p') ? '删除一段' : '移出待归类';
     case 'hide':
       return '移除相关资源';
+    case 'forget':
+      return '删除整理时的选择';
     case 'undo':
       return '撤回';
   }
