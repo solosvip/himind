@@ -1,4 +1,4 @@
-// 展开以后的上半截：最上面一条能拖，右边是以前的聊天、新对话、收起；下面是这段聊天说过的话，正在答的边写边出。
+// 展开以后的上半截：最上面一条能拖，右边是以前的聊天、新对话、拉到最高、收起；下面是这段聊天说过的话，正在答的边写边出。
 // 自己往下滚，滚到最后一句顶着最上面就停，长的答话从头读起；用户自己滚过的不拽回来，再说一句才又跟着走。
 import { Fragment, memo, useLayoutEffect, useRef } from 'react';
 import type { AssistantLine } from '../../bridge';
@@ -17,6 +17,9 @@ export interface TalkPaneProps extends RowActs {
   /** 有收起来的几段 */
   older: boolean;
   grip: ReturnType<typeof useGrip>;
+  /** 拉到了最高 */
+  full: boolean;
+  onFull(): void;
   onAgain(line: AssistantLine): void;
   onUndo(line: AssistantLine): void;
   onCopy(line: AssistantLine): void;
@@ -29,7 +32,7 @@ export interface TalkPaneProps extends RowActs {
 const GAP = 3_600_000;
 const whenText = (at: Date, now: Date) => (daysFrom(at, now) ? `${dateText(at, now)} ${hourText(at)}` : hourText(at));
 
-export function TalkPane({ lines, older, grip, onAgain, onUndo, onCopy, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
+export function TalkPane({ lines, older, grip, full, onFull, onAgain, onUndo, onCopy, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
   const log = useRef<HTMLDivElement>(null), follow = useRef(true), put = useRef(0), key = useKeyText(), now = new Date(), last = lines.at(-1);
   useLayoutEffect(() => void (follow.current = true), [last?.id]);
   useLayoutEffect(() => {
@@ -45,6 +48,7 @@ export function TalkPane({ lines, older, grip, onAgain, onUndo, onCopy, onOlder,
         <i className="ask-grip" />
         {older && <RowButton icon="clock" label="以前的聊天" onClick={(event) => onOlder(event.currentTarget)} />}
         {lines.length > 0 && <RowButton icon="cat-edit" label="新对话" onClick={onRenew} />}
+        <RowButton icon={full ? 'shrink' : 'expand'} label={full ? '恢复高度' : '拉到最高'} onClick={onFull} />
         <RowButton icon="chevronD" label="收起" shortcut={key('ask')} onClick={onFold} />
       </header>
       {lines.length > 0 && (
