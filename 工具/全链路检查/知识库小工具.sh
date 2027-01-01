@@ -26,6 +26,8 @@ wrote="((said) => [...document.querySelectorAll('.tp-art .tp-say[data-claim]')].
   [...document.querySelectorAll('.tp-art .tp-say[data-spot=\"' + one.dataset.spot + '\"]')].map((half) => half.textContent).join('').includes(said)))"
 # 「最近更新」开着：点开写着这个人的那一回，撤回它
 undo_turn() {
+  # 点得太早那一页还没列出来（2027-01-01 碰上一回）
+  expect "（最近更新里有 @$1 那一回）" "[...document.querySelectorAll('.kb-feed > li')].some((one) => one.textContent.includes('$1'))"
   ev "[...document.querySelectorAll('.kb-feed > li')].find((one) => one.textContent.includes('$1')).querySelector('.kb-feed-it').click(); true" >/dev/null
   expect "点开 @$1 那一回：有「撤回」" "[...document.querySelectorAll('.kb-feed > li[data-on] footer button')].some((one) => one.textContent === '撤回')"
   tap ".kb-feed > li[data-on] footer button" 撤回

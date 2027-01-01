@@ -1,6 +1,7 @@
 # 网页检查：底下的框（助手第 04、05 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
 # 停在哪、开着往上长、边打边列、↑↓ 和回车（1）；拖走、换页和重开还在、拖回去吸住（2）；碰到提示条、滚到底、GitHub 首页打字、图片铺开时怎么让（3）；
-# 说一句、选模型、答完打开那一条、走开了不拽、停下、没答成（4）；展开着：几条的小数字、接着说、新对话、以前的聊天、选中的字、自己滚过的不拽（5）。
+# 说一句、选模型、答完打开那一条、走开了不拽、停下、没答成（4）；展开着：几条的小数字、接着说、新对话、以前的聊天、选中的字、自己滚过的不拽（5）；
+# 拉高拉宽、记住多大、窗口变小（6）。
 # 条件胶囊、搜到的那一页在 searchPanel.sh、searchAll.sh；知识库几页停在哪在 knowledge*.sh；主题页收成一颗圆在 knowledgeSteps.sh。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 bar_tools=$(cat <<'JS'
@@ -61,8 +62,8 @@ check "收着：340 × 44，停在列表这一栏正中，离底边 22（防：�
   "(() => { const b = $B.box($B.bar()), p = $B.box($B.page()); return b.w === $S.px('--ask-w') && b.h === $S.px('--h-ask') && Math.abs(b.mid - p.mid) <= 1
     && innerHeight - b.bottom === $S.px('--ask-bottom') || JSON.stringify([b, p]); })()"
 ab eval "window.__was = $B.box($B.bar()); window.__sent = window.__fakeShell.sent.length; $S.ask(true)" >/dev/null
-expect "⇧⌘F：在原地变宽到 600 或离这一栏两边各 24，底边不动，光标在里面" \
-  "(() => { const b = $B.box($B.bar()), p = $B.box($B.page()), wide = Math.min($S.px('--ask-w-on'), p.w - 48);
+expect "⇧⌘F：在原地变宽到 720 或离这一栏两边各 12，底边不动，光标在里面" \
+  "(() => { const b = $B.box($B.bar()), p = $B.box($B.page()), wide = Math.min($S.px('--ask-w-on'), p.w - 24);
     return document.activeElement === $B.input() && Math.abs(b.w - wide) <= 1 && Math.abs(b.mid - window.__was.mid) <= 1
       && b.bottom === window.__was.bottom || JSON.stringify([b, p]); })()"
 check "还没打字：回车没有事可做，右边那颗按不动" "$B.does() === '' && $S.\$('.askbar-go').disabled && $B.rows().length === 0"
@@ -143,7 +144,8 @@ expect "往窗口外面拖：整个留在窗口里（防：拖出去就再也找
   "(() => { const b = $B.box($B.bar()); return b.right <= innerWidth && b.bottom <= innerHeight && b.x > innerWidth / 2 || JSON.stringify(b); })()"
 ab eval "$S.ask(true)" >/dev/null
 expect "停在角上点开：也整个在窗口里" "(() => { const b = $B.box($B.bar());
-  return $B.on() && b.w === $S.px('--ask-w-on') && b.right <= innerWidth && b.bottom <= innerHeight || JSON.stringify(b); })()"
+  return $B.on() && Math.abs(b.w - Math.min($S.px('--ask-w-on'), $B.box($B.page()).w - 24)) <= 1
+    && b.right <= innerWidth && b.bottom <= innerHeight || JSON.stringify(b); })()"
 ab eval "$B.press('Escape')" >/dev/null
 expect "（收起来，停稳）" "!$B.on() && $B.box($B.bar()).w === $S.px('--ask-w')"
 delta=$(ab eval "(() => { const b = $B.box($B.bar()), p = $B.box($B.page());
@@ -369,4 +371,92 @@ expect "（在列表上展开）" "$B.refs().length === 3 && !$S.animating()"
 ab eval "$B.refs()[0].click()" >/dev/null
 expect "点它指着的一条：详情盖上来，框收成一小条" "$S.detail() === 'overlay' && !$B.talk() && $B.opened() === $B.F.assistant.talk[0].refs[0].id || $B.opened()"
 no_page_errors "底下的框：展开说过的话"
+fi
+
+if section 6 拉高拉宽; then
+# 按住展开着的哪一边（top、left、right、top-left、top-right）拉：横着、竖着各挪多少
+edge() {
+  local xy=$(ab eval "(() => { const b = $B.box($S.\$('.askbar-edge[data-edge=$1]')); return Math.round(b.mid) + ' ' + Math.round(b.y + b.h / 2); })()")
+  xy=(${=xy//\"/})
+  ab mouse move $xy >/dev/null; ab mouse down >/dev/null
+  ab mouse move $(( xy[1] + $2 / 2 )) $(( xy[2] + $3 / 2 )) >/dev/null
+  ab mouse move $(( xy[1] + $2 )) $(( xy[2] + $3 )) >/dev/null; ab mouse up >/dev/null
+}
+# 框的四条边和刚记下的 window.__was 差多少：左 上 右 下
+drift="(() => { const b = $B.box($B.bar()), w = window.__was;
+  return [b.x - w.x, b.y - w.y, b.right - w.right, b.bottom - w.bottom].map(Math.round).join(' '); })()"
+was="window.__was = $B.box($B.bar()); true"
+open_bar "?sources=all&prompts=30"
+ab eval "$B.F.ai.uses.assistant = 'm00000002'; $B.call()" >/dev/null
+expect "（⌘J）" "$B.on() && $B.words().length === 2"
+ab eval "$B.press('ArrowDown')" >/dev/null
+ab eval "$B.press('ArrowDown')" >/dev/null
+expect "（挑着第二句）" "$S.\$('.askbar-others .askbar-row[data-hi]')?.textContent.startsWith('还有哪几条')"
+ab eval "$B.press('Enter')" >/dev/null
+expect "（答完展开了，列着三样）" "$B.refs().length === 3 && !$B.busy() && !$S.animating()"
+ab eval "$was" >/dev/null
+edge top 20 -120
+expect "按住上边往上拉：变高，底下和两边不动（防：拖成了挪框）" "$drift === '0 -120 0 0' || $drift"
+ab eval "$was" >/dev/null
+edge right 150 40
+expect "按住右边往右拉：只有右边动，能盖到详情上（防：两头一起长，或者到这一栏的边就拉不动）" "$drift === '0 0 150 0' || $drift"
+check "松手以后五边都在，没有一边还铺着整扇窗口（防：拉完一回，哪儿都点不动了）" "$S.\$\$('.askbar-edge').length === 5 && !$S.\$('.askbar-edge[data-held]')"
+ab eval "$was" >/dev/null
+edge top-left 60 30
+expect "按住左上角往里拉：高和宽一起变，右边和底下不动" "$drift === '60 30 0 0' || $drift"
+
+ab eval "$was; $B.tool('新对话').click()" >/dev/null
+expect "新对话，一句都没有：还是拉的那么大（防：忽大忽小）" "$B.lines().length === 0 && !$S.animating() && $drift === '0 0 0 0' || $drift"
+ab eval "$B.tool('收起').click()" >/dev/null
+expect "收起来：底下那一小条还在这一栏正中（防：拉宽一回，底下那条就歪了）" \
+  "(() => { const b = $B.box($B.bar()), p = $B.box($B.page());
+    return !$S.animating() && b.w === $S.px('--ask-w') && Math.abs(b.mid - p.mid) <= 1 || JSON.stringify([b, p]); })()"
+big=$(ab eval "[window.__was.x, window.__was.y, window.__was.w, window.__was.h].map(Math.round).join(' ')")
+open_bar "?sources=all&prompts=30"
+ab eval "$B.F.ai.uses.assistant = 'm00000002'; $B.call()" >/dev/null
+say 为什么会这样
+ab eval "$B.talk() || $S.\$('.askbar-more')?.click(); true" >/dev/null
+expect "整页重开再展开：还是那么大、在那里（防：每回都要重新拉）" "!!$B.talk() && !$B.busy() && !$S.animating() && $B.at() === $big || $B.at()"
+# 详情还在旁边的窗口（再窄详情盖满，展开着的照规矩收起来，第 5 段看过）
+ab set viewport 1180 560 >/dev/null
+expect "窗口小了：自己缩进来，整个露着，不盖工具栏" \
+  "(() => { const b = $B.box($B.bar());
+    return !!$B.talk() && !$S.animating() && b.x >= 12 && b.right <= innerWidth - 12 && b.y >= 70 && b.bottom <= innerHeight - 12
+      || JSON.stringify([$S.detail(), b]); })()"
+ab set viewport 1440 900 >/dev/null
+expect "变回去：又是拉的那么大（防：缩过一回就回不去）" "!$S.animating() && $B.at() === $big || $B.at()"
+
+top="$S.px('--win-inset') + $S.px('--block-inset') + $S.px('--tb-band') + $S.px('--sp-12')"
+ab eval "$was" >/dev/null
+edge top 0 -800
+expect "一直往上拉：停在工具栏底下，那颗按钮换成「恢复高度」" "$B.box($B.bar()).y === $top && !!$B.tool('恢复高度') || $B.at()"
+ab eval "$S.holdToasts(); $B.input().blur(); window.dispatchEvent(new KeyboardEvent('keydown',
+  { key: 'Backspace', code: 'Backspace', metaKey: true, bubbles: true, cancelable: true })); true" >/dev/null
+expect "框顶到最上面时出提示条：整个看得见，不盖打字那一行（防：抬到框上面，就出了窗口）" \
+  "(() => { const one = $S.\$('.toast:not([data-leaving])'); if (!one) return '没出';
+    const t = $B.box(one); return t.y >= 0 && t.bottom <= $B.box($S.\$('.askbar-line')).y || JSON.stringify(t); })()"
+ab eval "$B.tool('恢复高度').click()" >/dev/null
+expect "恢复高度：回到拉到最高以前的那么高" "!$S.animating() && $drift === '0 0 0 0' || $drift"
+ab eval "$S.\$('.askbar-edge[data-edge=top-left]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))" >/dev/null
+expect "双击角上：回到平常那么大，什么都不记了" \
+  "(() => { const b = $B.box($B.bar()), p = $B.box($B.page()); return !$S.animating() && Math.abs(b.w - Math.min($S.px('--ask-w-on'), p.w - 24)) <= 1
+    && Math.abs(b.mid - p.mid) <= 1 && localStorage.getItem('himind.askbar.size') === null || JSON.stringify([b, p]); })()"
+
+# 键盘：上边 ↑↓、右边 ←→，↩ 和双击一样
+ab eval "$was; $S.\$('.askbar-edge[data-edge=top]').focus();
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))" >/dev/null
+expect "Tab 到上边按 ↑：高一档（防：只有鼠标拉得动）" "!$S.animating() && $drift === '0 -24 0 0' || $drift"
+ab eval "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))" >/dev/null
+expect "↩：回到平常那么高" "!$S.animating() && $drift === '0 0 0 0' || $drift"
+
+# 拉大过的再挪走
+ab eval "$was" >/dev/null
+edge right 120 0
+xy=$(ab eval "(() => { const b = $B.box($S.\$('.askbar .ask-bar')); return Math.round(b.x + 60) + ' ' + Math.round(b.y + 24); })()")
+xy=(${=xy//\"/})
+ab mouse move $xy >/dev/null; ab mouse down >/dev/null
+ab mouse move $(( xy[1] + 50 )) $(( xy[2] - 40 )) >/dev/null
+ab mouse move $(( xy[1] + 100 )) $(( xy[2] - 80 )) >/dev/null; ab mouse up >/dev/null
+expect "按住最上面那一条别的地方：整个挪走，多大不变（防：拉宽过就挪不动）" "$drift === '100 -80 220 -80' || $drift"
+no_page_errors "底下的框：拉高拉宽"
 fi

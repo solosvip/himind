@@ -1,18 +1,42 @@
-/* 展开说过的话（助手第 05 张）：最上面一条能拖，下面是一段聊天。用户说的靠右、垫浅灰，助手答的直接写在玻璃上，指着的几样排在一块白的里。只引用令牌 */
+/* 展开说过的话（助手第 05、17 张）：最上面一条能拖，四周能拉大，下面是一段聊天，多了在里面滚。用户说的靠右、垫浅灰，助手答的直接写在玻璃上，指着的几样排在一块白的里。只引用令牌 */
+.askbar-up[data-talk], .askbar-up[data-talk] > .ask-talk { display: flex; flex-direction: column; }
+.askbar-up[data-talk] > .ask-talk { flex: 1 1 auto; min-height: 0; }
+.askbar-up[data-talk] > :not(.ask-talk) { flex: none; }
 .ask-bar {
-  position: relative; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2);
+  position: relative; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2);
   height: var(--h-ask-bar); padding: 0 calc(var(--sp-8) + var(--sp-2)); cursor: grab; touch-action: none;
 }
 .ask-grip {
   position: absolute; top: var(--sp-6); left: 50%; width: var(--ask-grip-w); height: var(--h-ask-grip); translate: -50% 0;
   border-radius: var(--r-full); background: var(--c-fill-press); transition: background-color var(--dur-fast);
 }
-.ask-bar:hover .ask-grip { background: var(--c-hairline-strong); }
+/* 能拉的几边：上边连正中那道把手，左右两边，两个上角。不盖着那一条上的按钮。拉的时候按住的那一边铺满整扇窗口：哪儿都是那个箭头，
+   划进原版的框也照样跟手（别写成管整扇窗口的规则：每一帧都要重算，知识树走起来会顿） */
+.askbar-edge { position: absolute; touch-action: none; }
+.askbar-edge:focus { outline: none; }
+.askbar-edge:focus-visible { border-radius: var(--r-full); outline: var(--focus-w) solid var(--c-focus); }
+.askbar-edge[data-edge='top'] {
+  inset: calc(var(--ask-edge) / -2) calc(var(--ask-edge) / 2 + var(--sp-4)) auto; height: var(--ask-edge); cursor: ns-resize;
+}
+.askbar-edge[data-edge='top']::after {
+  content: ''; position: absolute; top: 0; left: 50%; width: calc(var(--ask-grip-w) + var(--sp-48)); height: var(--sp-20); translate: -50% 0;
+}
+.askbar-edge:is([data-edge='left'], [data-edge='right']) { inset-block: calc(var(--ask-edge) / 2 + var(--sp-4)) 0; width: var(--ask-edge); cursor: ew-resize; }
+.askbar-edge[data-edge='left'] { left: calc(var(--ask-edge) / -2); }
+.askbar-edge[data-edge='right'] { right: calc(var(--ask-edge) / -2); }
+.askbar-edge:is([data-edge='top-left'], [data-edge='top-right']) {
+  top: calc(var(--ask-edge) / -2); width: calc(var(--ask-edge) + var(--sp-4)); height: calc(var(--ask-edge) + var(--sp-4));
+}
+.askbar-edge[data-edge='top-left'] { left: calc(var(--ask-edge) / -2); cursor: nwse-resize; }
+.askbar-edge[data-edge='top-right'] { right: calc(var(--ask-edge) / -2); cursor: nesw-resize; }
+.askbar:is(:has(> [data-edge='top']:hover), [data-drag^='top']) .ask-grip { background: var(--c-hairline-strong); }
+.askbar-edge[data-held]::before { content: ''; position: fixed; inset: 0; }
 
 .ask-log {
   position: relative;
+  flex: 0 1 auto;
   box-sizing: border-box;
-  max-height: min(var(--ask-log-h), 100vh - var(--tb-band) - var(--h-ask-bar) - var(--h-ask-on) - var(--ask-bottom) - var(--h-ask-line) - var(--sp-32));
+  min-height: 0;
   padding: var(--sp-4) var(--sp-20) var(--sp-16);
   outline: none;
   font: var(--type-body);
