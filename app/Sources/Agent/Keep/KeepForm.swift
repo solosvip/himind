@@ -38,7 +38,7 @@ struct KeepForm {
             let choices = plan.uses.map {
                 AssistantFormAPI.Choice(id: $0.id, text: $0.text, makes: $0.makes.orNil, note: $0.note.orNil, suggested: $0.suggested)
             }
-            let none = AssistantFormAPI.Choice(id: KeepPlan.none, text: "不用写", note: plan.skip.orNil ?? "只改上面的标签和分类",
+            let none = AssistantFormAPI.Choice(id: KeepPlan.none, text: "不用写", note: plan.skip.orNil ?? (blocks.isEmpty ? "不写进知识库" : "只改上面的收藏原因和分类"),
                                                suggested: !plan.uses.contains(where: \.suggested), alone: "不写")
             blocks.append(.init(.choices, id: use, title: "以后做什么事用得上它", choices: choices + [none]))
         }
@@ -110,7 +110,7 @@ struct KeepForm {
                 return row(((block.labels ?? []) + (block.others ?? [])).filter { on.contains($0.id) }.map(\.text), advised: !picks.touched(block.id))
             case .items:
                 return row((block.items ?? []).filter { on.contains($0.id) }
-                    .map { [$0.ref.author ?? "", $0.ref.title].filter { !$0.isEmpty }.joined(separator: "：") })
+                    .map { [$0.ref.author ?? "", KeepWords.brief($0.ref.title)].filter { !$0.isEmpty }.joined(separator: "：") })
             case .choices:
                 let all = block.choices ?? [], mine = all.filter { on.contains($0.id) }
                 // 他自己另写了一件事的，没点的推荐那件不算

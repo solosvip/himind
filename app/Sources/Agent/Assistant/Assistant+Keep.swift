@@ -48,7 +48,7 @@ extension Assistant {
         do {
             let desk = try await library.keepDesk(items, labels: topic == nil && items.count == 1)
             guard let first = desk.heads.first else { throw KeepWords.gone }
-            draft.begin(.init(kind: .read, what: first.source.title))
+            draft.begin(.init(kind: .read, what: KeepWords.brief(first.source.title)))
             var talk = KeepTalk(library: library, line: line, asker: asker, room: limits.material)
             let plan: Result<KeepPlan, AIClient.Failure>
             do { plan = try await topic == nil ? thought(items, desk, &talk, draft) : added(to: topic ?? "", desk, &talk, draft) } catch {
@@ -144,11 +144,12 @@ extension Assistant {
         }
         let written = await write(writings, for: line, asker, draft)
         if Task.isCancelled { return .failure(LocalTalk.cancelled) }
-        var made: [Library.KeepMade] = [], said = KeepSaid(isAdding: job.plan.topic != nil), failure: AIClient.Failure?
+        var made: [Library.KeepMade] = [], old: [Bool] = [], said = KeepSaid(), failure: AIClient.Failure?
         for (writing, result) in zip(writings, written) {
             switch result {
             case .success(let page):
                 said.dropped += page.dropped
+                old.append(writing.old != nil)
                 made.append(.init(use: writing.use, draft: page.draft, keys: writing.materials.map(\.source.key), left: try await left(writing, page.draft)))
             case .failure(let why):
                 failure = failure ?? why
@@ -161,7 +162,9 @@ extension Assistant {
                             guides: writings.compactMap(\.guide?.name), model: asker.name, seen: job.plan.seen + job.seen)
         let done = try await library.finishKeep(sheet, made, idea: job.idea, turn)
         said.relabeled = done.relabeled
-        said.pages = zip(made, done.pages).map { ($0.use.page, $0.draft, $1) }
+        said.pages = zip(made, old).enumerated().map { at, one in
+            .init(name: one.0.use.page, draft: one.0.draft, isOld: one.1, topic: done.pages.indices.contains(at) ? done.pages[at] : nil)
+        }
         return .success(said.text)
     }
 
@@ -199,7 +202,8 @@ extension Assistant {
     private func left(_ writing: KeepWriting, _ draft: KeepDraft) async throws -> [KeepTurn.Page.Left] {
         let used = Set(writing.materials.map(\.source.key)), ties = writing.use.ties.filter { !used.contains($0.key) }
         let titles = Dictionary(uniqueKeysWithValues: try await library.assistantRefs(ties.map(\.key)).map { ($0.key, $0.title) })
-        return draft.left.map { .init(title: $0.title, why: $0.why) } + ties.compactMap { tie in titles[tie.key].map { .init(title: $0, why: tie.note) } }
+        return draft.left.map { .init(title: $0.title, why: $0.why) } + ties.compactMap { tie in titles[tie.key]
+            .map { .init(title: KeepWords.brief($0), why: tie.note) } }
     }
 
     private static func seen(_ materials: [ReportMaterial]) -> [AssistantHands.Seen] { materials.map { .init(key: $0.source.key, title: $0.source.title) } }

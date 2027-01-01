@@ -130,7 +130,7 @@ export function soleUndo({ undo, deeds = [] }: Pick<Ending, 'undo' | 'deeds'>): 
 export function endText(line: Ending): string {
   if (line.undo === 'done') return '已撤销修改';
   // 等他点的要写出来：答的话里说得再清楚，不展开看不到那颗「执行」
-  if (line.form) return '相关收藏已找到，等待选择';
+  if (line.form && line.state === 'done') return '相关收藏已找到，等待选择';
   const deeds = (line.deeds ?? []).filter((one) => !one.going), waiting = deeds.filter((one) => one.state === 'waiting').length;
   if (waiting) return `${waiting} 项操作待确认`;
   if (!line.edit && deeds.length && deeds.every((one) => one.state === 'undone')) return '已撤销修改';

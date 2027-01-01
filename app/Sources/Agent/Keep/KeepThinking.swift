@@ -97,7 +97,7 @@ struct KeepThinking: Sendable {
 
     func read(_ fields: KeepFields) throws -> KeepPlan {
         var plan = KeepPlan(heads: desk.heads.map(\.source.key))
-        plan.told = KnowledgeWording.ended(fields.text("内容", most: 160))
+        plan.told = KeepWords.sentence(fields.text("内容", most: 160))
         guard !plan.told.isEmpty else { throw KeepTalk.Miss(why: "「内容」是空的") }
         plan.skip = fields.text("不用写", most: 60)
         plan.uses = try fields.rows("用处").prefix(Self.mostUses).enumerated().compactMap { index, one in

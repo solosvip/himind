@@ -4,7 +4,7 @@ import Foundation
 struct KeepRelating: Sendable {
     /// 找到的一条：给它看开头和最像的那一段
     struct Found: Sendable {
-        let key: String, title: String, text: String
+        let key: String, title: String, author: String?, text: String
     }
 
     /// 知识树上已经有的一页
@@ -98,7 +98,7 @@ struct KeepRelating: Sendable {
 
     /// 照号把每件事的几格填上。漏了的那件问它再要
     func read(_ fields: KeepFields, _ uses: [KeepPlan.Use]) throws -> [KeepPlan.Use] {
-        let rows = fields.rows("用处")
+        let rows = named(fields).rows("用处")
         return try uses.enumerated().map { index, use in
             // 只有一件的，号写错了也是它
             guard let one = rows.first(where: { $0.text("号") == use.id }) ?? (uses.count == 1 ? rows.first : nil) else {
@@ -119,14 +119,20 @@ struct KeepRelating: Sendable {
 
     /// 补进旧页的：只有一件事，就是这一页
     func read(_ fields: KeepFields, adding page: Page) throws -> KeepPlan {
+        let fields = named(fields)
         var plan = KeepPlan(heads: desk.heads.map(\.source.key), topic: page.id)
-        plan.told = KnowledgeWording.ended(fields.text("内容", most: 160))
+        plan.told = KeepWords.sentence(fields.text("内容", most: 160))
         guard !plan.told.isEmpty else { throw KeepTalk.Miss(why: "「内容」是空的") }
         plan.skip = fields.text("不用写", most: 60)
         var use = KeepPlan.Use(id: KeepPlan.page, text: page.name, makes: "", note: "", suggested: true, page: page.name, topic: page.id)
         (use.ties, use.gaps) = (ties(fields, all: true), gaps(fields))
         plan.uses = [use]
         return plan
+    }
+
+    private func named(_ fields: KeepFields) -> KeepFields {
+        fields.naming(desk.heads.map { ($0.source.key, $0.source.author ?? KeepWords.brief($0.source.title)) } + found
+            .map { ($0.key, $0.author ?? KeepWords.brief($0.title)) })
     }
 
     private func ties(_ fields: KeepFields, all: Bool = false) -> [KeepPlan.Tie] {

@@ -3,6 +3,7 @@
 // 点「存到知识库」是 openKeep：展开、把要整理的几条交给框去说（AskBar 里说完就清掉）。
 // 点到别处：收起来，打了一半的字和条件还在，回来接着打；一个字都没有的，条件也不留。Esc 是不要了，一起清掉。
 import { useSyncExternalStore } from 'react';
+import type { AssistantKeep } from '../../bridge';
 import { createStore } from '../../parts';
 import { BLANK, type Conditions, type Kind } from '../../search';
 
@@ -29,14 +30,9 @@ export interface Bar {
   /** ⌘F 叫开的：是来搜的，写好的标注这一回先不带 */
   seek: boolean;
   /** 要一起整理的几条收藏：框接过去说了就清掉。topic 是要补进去的那一页 */
-  keep: Keep | null;
+  keep: AssistantKeep | null;
   /** 每叫开一回加一：光标放进去，里面的字全选上 */
   turn: number;
-}
-
-export interface Keep {
-  items: readonly number[];
-  topic?: string;
 }
 
 const START: Bar = { on: false, text: '', query: BLANK, picking: null, kept: '', talk: false, quote: null, seek: false, keep: null, turn: 0 };

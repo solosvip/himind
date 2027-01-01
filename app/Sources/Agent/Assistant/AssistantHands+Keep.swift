@@ -21,7 +21,7 @@ extension AssistantHands {
         for one in picked.prefix(KeepRelating.mostFound) {
             guard let item = try? await library.keepHeads([one.id]).first else { continue }
             let text = ReportReading.trimmed(item.page, to: KeepRelating.excerpt, topic: one.ask, close: one.text.map { [$0] } ?? [])
-            found.append(.init(key: item.source.key, title: item.source.title, text: text))
+            found.append(.init(key: item.source.key, title: item.source.title, author: item.source.author, text: text))
         }
         return found
     }

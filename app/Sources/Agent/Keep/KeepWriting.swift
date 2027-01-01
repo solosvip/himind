@@ -112,6 +112,7 @@ struct KeepWriting: Sendable {
     // MARK: - 认
 
     func read(_ fields: KeepFields) throws -> KeepDraft {
+        let fields = fields.naming(materials.map { ($0.source.key, $0.source.author ?? KeepWords.brief($0.source.title)) })
         var draft = KeepDraft(line: KnowledgeWording.ended(fields.text("一句", most: 120)))
         guard old != nil || !draft.line.isEmpty else { throw KeepTalk.Miss(why: "「一句」是空的") }
         // 同一节写了两回的并成一节
@@ -177,7 +178,7 @@ struct KeepWriting: Sendable {
 
     /// 一格一格对着表头：少了的补空的
     static func cells(_ row: KeepFields, _ count: Int) -> [String] {
-        let cells = (row.raw["格"].array ?? []).map { KeepFields(.object(["格": $0])).text("格", most: 60) }
+        let cells = (row.raw["格"].array ?? []).map { KeepFields(.object(["格": $0]), names: row.names).text("格", most: 60) }
         return (0..<count).map { cells.indices.contains($0) ? cells[$0] : "" }
     }
 

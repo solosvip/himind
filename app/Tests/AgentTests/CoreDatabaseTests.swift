@@ -7,7 +7,7 @@ import Testing
 // 核心库的结构只加不删（规格「资料库」，AGENTS.md G 段「数据迁移只增不删」）。
 @Suite struct CoreDatabaseTests {
     /// 已经发出去的每一步的指纹。用户的库已经走过这些步骤，改了它们，用户的库和新装的就不一样了。
-    /// 要改结构：在 CoreDatabase.migrations 末尾加一步（加在最后一段 CoreDatabase+Migrations78.swift 的末尾），再把那一步的指纹加在这里末尾（检查没过时会打出来）。
+    /// 要改结构：在 CoreDatabase.migrations 末尾加一步（加在最后一段 CoreDatabase+Migrations90.swift 的末尾），再把那一步的指纹加在这里末尾（检查没过时会打出来）。
     static let shipped = [
         "0f4c5d3280c4d1191e2fe10769a11050fbfe6575bfc972a6aae7e021ada2f420",  // 第 1 步：收藏和它的成员（v0.4.31）
         "7dabdf5b804bbf4e6adbef5d3729acc04143abf38004733ea2d72fdba3fdab9e",  // 第 2 步：图片和头像的下载记录、设置（v0.4.33）
@@ -99,6 +99,7 @@ import Testing
         "04efd20b9cf3cd649a5f0611febb59bc37002dbee19981de20a90c0651681e26",  // 第 88 步：每日检查列的，点了不改的（v0.4.929）
         "fd8a010b5ef3fbd4d64484bbd7224c5536b2f9c1e90578a304942f150c7457bb",  // 第 89 步：助手替他点的几样，备好没点的也留着（v0.4.941）
         "31a7e3bc3f17a35cb0e6fbe325ca6f5d43ee3d1fa3df606ce89e97c5c320432a",  // 第 90 步：助手上网见过的网页（v0.4.944）
+        "c0b9dc718d9c50662ef8dc0ff5dce65270d618d369624a41bbabebb3010971bf",  // 第 91 步：「存到知识库」摆出来的一屏、每一回整理的选择（v0.4.952）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

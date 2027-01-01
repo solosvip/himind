@@ -83,7 +83,7 @@ interface SaidProps extends RowActs {
   line: AssistantLine;
   onUndo(line: AssistantLine): void;
   onCopy(line: AssistantLine): void;
-  /** 最后一句没答成的，能再来一回 */
+  /** 最后一句没答成的，能再来一回。交出来的一屏没写成的不用：那一屏摆回来了，改了再交 */
   onAgain?(line: AssistantLine): void;
 }
 
@@ -116,7 +116,7 @@ const Said = memo(function Said({ line, onAgain, onUndo, onCopy, onPick, onGoing
         {state === 'failed' && (
           <p className="ask-doing" data-bad="">
             <span>{problem ?? '未能回答'}</span>
-            {onAgain && <Button variant="secondary" size="sm" onClick={() => onAgain(line)}>重试</Button>}
+            {onAgain && !chosen && <Button variant="secondary" size="sm" onClick={() => onAgain(line)}>重试</Button>}
           </p>
         )}
         {(undo === 'can' || copied) && (

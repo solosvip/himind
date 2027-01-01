@@ -6,7 +6,7 @@
 import {
   useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode,
 } from 'react';
-import type { AssistantDeed, AssistantNote, AssistantPlace, AssistantRef, DeedChoice, WindowShell } from '../../bridge';
+import type { AssistantDeed, AssistantKeep, AssistantNote, AssistantPlace, AssistantRef, DeedChoice, WindowShell } from '../../bridge';
 import { closeCommandPalette } from '../../command-palette';
 import { Icon } from '../../icons';
 import { isComposing, liftToasts, openMenu, showToast, tokenPx, useStable } from '../../parts';
@@ -18,7 +18,7 @@ import { useKeyText } from '../../shortcuts';
 import { copiedAnswer, doingText, endText, soleUndo } from './answer';
 import {
   bar, clearBar, dropQuote, endPick, enterBar, foldBar, keepTaken, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar,
-  type Keep, type Quoted,
+  type Quoted,
 } from './bar';
 import { BarChips } from './BarChips';
 import { BarEnd } from './BarEnd';
@@ -186,7 +186,7 @@ export function AskBar({
     if (reply.reason === 'unset') return onChoose(form.current!.querySelector<HTMLElement>('.askbar-send, .askbar-go') ?? input.current!, again);
     showToast(reply.reason === 'offline' ? '无法连接后台，未能开始整理' : `未能开始整理：${reply.message}`, { icon: 'alert' });
   };
-  const begin = useStable(async (to: Keep) => {
+  const begin = useStable(async (to: AssistantKeep) => {
     const reply = await talks.keep(to.items, spot, to.topic);
     if (!reply.ok) trouble(reply, () => void begin(to));
   });
@@ -247,7 +247,8 @@ export function AskBar({
     const reply = await talks.reopen(id);
     if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，未能打开这段聊天' : `未能打开这段聊天：${reply.message}`, { icon: 'alert' });
   };
-  const again = useStable((one: (typeof lines)[number]) => void say(one.said, one.quote === null ? null : { text: one.quote }, one.notes ?? []));
+  const again = useStable((one: (typeof lines)[number]) =>
+      void (one.keep ? begin(one.keep) : say(one.said, one.quote === null ? null : { text: one.quote }, one.notes ?? [])));
   const undo = useStable(async ({ id }: Pick<(typeof lines)[number], 'id'>) => {
     const reply = await talks.undo(id);
     if (!reply.ok) return void showToast(reply.reason === 'offline' ? '无法连接后台，未能撤销' : `未能撤销：${reply.message}`, { icon: 'alert' });

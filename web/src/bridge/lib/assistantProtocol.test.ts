@@ -63,6 +63,22 @@ describe('和助手说话', () => {
     expect(ASSISTANT_PATHS).toContain(web.path);
   });
 
+  test('「存到知识库」摆出来的一屏、交出来的、没想成的都读得懂，没想成的带着是哪几条；点那一下、交出来，发的和样例一样', () => {
+    const asking = parseLine(samples.assistantAsking)!;
+    expect(asking.form!.blocks.map((one) => one.kind)).toEqual(['labels', 'choices', 'items', 'gaps', 'pages']);
+    expect([asking.chosen, asking.keep]).toEqual([undefined, undefined]);
+    expect(parseLine(samples.assistantHanded)).toMatchObject({ undo: 'can', chosen: samples.assistantHanded.chosen });
+    expect(parseLine(samples.assistantUnkept)!.keep).toEqual({ items: [7, 9], topic: 'n0000000301' });
+    expect(parseLine({ ...samples.assistantUnkept, keep: { items: [7] } })!.keep).toEqual({ items: [7] });
+    const lost = [{ items: [] }, { items: ['7'] }, null].map((keep) => parseLine({ ...samples.assistantUnkept, keep })!);
+    expect(lost.map((one) => [one.problem, one.keep]), '读不懂的当没有，那一句照看').toEqual(lost.map(() => ['余额不足', undefined]));
+    const sent: object[] = [], web = samples.webToShell, { assistant } = createShell({ post: (message) => sent.push(message), listen: () => {} });
+    void assistant.keep([7, 9], 'n0000000301');
+    void assistant.fill(6, { use: ['u1'] }, ['use/u1'], '只要做法');
+    (['keepItems', 'fillForm'] as const).forEach((name, at) => expect({ ...sent.slice(-2)[at], id: web[name].id }, name).toEqual(web[name]));
+    expect(ASSISTANT_PATHS).toEqual(expect.arrayContaining([web.keepItems.path, web.fillForm.path]));
+  });
+
   test('网页发的和样例一样：要这段、要正在答的那句、说一句、停下、新对话、要收起来的、接着收起来的那段说', () => {
     const sent: object[] = [];
     const { assistant } = createShell({ post: (message) => sent.push(message), listen: () => {} });

@@ -65,8 +65,14 @@ struct KeepTalk: Sendable {
 /// 它交来的一个 JSON，一格一格取。格子写成别的样子（一个字符串当一串、数字当字）的照样认
 struct KeepFields: Sendable {
     let raw: JSONValue
+    /// 写给用户看的格子里带着收藏的编号（他不认得）的，换成名字：编号 → 是谁的、叫什么
+    var names: [String: String] = [:]
 
-    init(_ raw: JSONValue) { self.raw = raw }
+    init(_ raw: JSONValue, names: [String: String] = [:]) { (self.raw, self.names) = (raw, names) }
+
+    func naming(_ materials: [(key: String, name: String)]) -> KeepFields {
+        .init(raw, names: Dictionary(materials.map { ($0.key, $0.name) }, uniquingKeysWith: { a, _ in a }))
+    }
 
     init?(reply: String) {
         guard let open = reply.firstIndex(of: "{"), let close = reply.lastIndex(of: "}"), open < close,
@@ -74,8 +80,14 @@ struct KeepFields: Sendable {
         self.raw = raw
     }
 
-    /// 一格字：换行、连着的空格并成一个。most 是最多留多少字
-    func text(_ key: String, most: Int = .max) -> String { Self.line(raw[key], most) }
+    /// 照抄的一格（编号、表里的名字）：换行、连着的空格并成一个
+    func text(_ key: String) -> String { Self.line(raw[key], .max) }
+    /// 写给用户看的一格。most 是最多留多少字
+    func text(_ key: String, most: Int) -> String {
+        var text = Self.line(raw[key], .max)
+        for (key, name) in names where text.contains(key) { text = text.replacing(key, with: name) }
+        return text.count > most ? text.prefix(most - 1) + "…" : text
+    }
     /// 换行照留
     func whole(_ key: String) -> String { (raw[key].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -84,7 +96,7 @@ struct KeepFields: Sendable {
     }
 
     func rows(_ key: String) -> [KeepFields] {
-        (raw[key].array ?? (raw[key].isObject ? [raw[key]] : [])).filter(\.isObject).map(KeepFields.init)
+        (raw[key].array ?? (raw[key].isObject ? [raw[key]] : [])).filter(\.isObject).map { KeepFields($0, names: names) }
     }
 
     func flag(_ key: String) -> Bool {

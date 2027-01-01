@@ -39,6 +39,9 @@ struct KeepJob: Sendable {
             }
         }
         if note.skips { uses = [] }
+        // 摆着的那几件不写了，它们底下勾着的几条也没用上
+        let used = Set(uses.filter { shown.contains($0.id) }.flatMap(\.ties).map(\.key))
+        picks.picks[KeepForm.with] = picks.picks[KeepForm.with]?.filter { plan.topic != nil || used.contains($0) }
         picks.chosen = KeepForm.chosen(blocks, picks)
     }
 
@@ -51,23 +54,25 @@ struct KeepJob: Sendable {
 
 /// 写完聊天里答的那一句
 struct KeepSaid {
-    let isAdding: Bool
-    /// 页名、写了什么、是哪一页（没有新东西的是 nil）
-    var pages: [(name: String, draft: KeepDraft, topic: String?)] = []
+    struct Page {
+        var name: String, draft: KeepDraft
+        /// 补进已经有的一页；是哪一页，没有新东西的是 nil
+        var isOld: Bool, topic: String?
+    }
+
+    var pages: [Page] = []
     var failed: [(name: String, why: String)] = []
     var dropped = 0
     var relabeled = false
 
-    init(isAdding: Bool) { self.isAdding = isAdding }
-
     var text: String {
-        guard !pages.isEmpty || !failed.isEmpty else { return relabeled ? "没有写。标签和分类照你点的改好了。" : "没有写。" }
+        guard !pages.isEmpty || !failed.isEmpty else { return relabeled ? "没有写进知识库，收藏原因和分类已改好。" : "没有写进知识库。" }
         let written = pages.filter { $0.topic != nil }, count = written.reduce(0) { $0 + $1.draft.count }
         let clashes = written.reduce(0) { $0 + $1.draft.clashes.count }
         var parts: [String] = []
         if !written.isEmpty {
             let what = [count > 0 ? "\(count) 件事" : nil, clashes > 0 ? "\(clashes) 处说法相反" : nil].compactMap(\.self).joined(separator: "，")
-            parts.append((isAdding ? "补好了" : "写好了") + (what.isEmpty ? "。" : "：\(what)。"))
+            parts.append((written.allSatisfy(\.isOld) ? "补好了" : "写好了") + (what.isEmpty ? "。" : "：\(what)。"))
         }
         if dropped > 0 { parts.append("有 \(dropped) 行和原文对不上，没有写进去。") }
         for one in pages where one.topic == nil { parts.append("「\(one.name)」上已经都有了，没有新的要写。") }

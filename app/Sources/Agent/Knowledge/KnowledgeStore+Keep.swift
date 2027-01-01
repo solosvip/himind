@@ -211,7 +211,7 @@ private final class KnowledgeKeeping {
     /// 两边各说各的，合成一句有争议的说法；正文里一边一行，最后是怎么选
     private func oppose(_ clash: KeepDraft.Clash, on page: String) throws -> Int {
         let facet = try facet(KnowledgePage.clashes, on: page), cites = clash.sides.flatMap(\.cites)
-        let why = "\(Set(cites.map(\.key)).count) 条收藏说法相反"
+        let count = Set(cites.map(\.key)).count, why = count > 1 ? "\(count) 条收藏说法相反" : "同一条收藏里写着两种说法"
         let whole = KeepDraft.Row(text: "\(clash.about)，几边说法相反", cites: clash.sides.first?.cites ?? [])
         guard let id = try add(whole, to: facet, mark: .disputed, why: why) else { return 0 }
         for one in cited(clash.sides.dropFirst().flatMap(\.cites)) { try cite(id, one, whole.text, .against) }

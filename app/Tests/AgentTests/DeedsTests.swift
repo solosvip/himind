@@ -180,7 +180,7 @@ import Testing
         (#"{"act":"改外观"}"#, "没有写要改什么"), (#"{"act":"导出","ids":["x/9701"]}"#, "format 要写"), (#"{"act":"导出","ids":["x/404"],"format":"HTML"}"#, "没有这几条：x/404"),
         (#"{"act":"置顶作者","source":"X","author":"查无此人","pinned":true}"#, "没有「查无此人」"), (#"{"act":"分类排前后","category":"烹饪"}"#, "没有「烹饪」这个分类"),
         (#"{"act":"改图片质量","image_quality":300}"#, "70～95"), (#"{"act":"选模型","feature":"翻译","model":"没接过的"}"#, "没有「没接过的」"),
-        (#"{"act":"清空废纸篓","source":"微博"}"#, "source 只能写"), (#"{"act":"取消拆解","id":"j0000000000"}"#, "没有做成"),
+        (#"{"act":"清空废纸篓","source":"微博"}"#, "source 只能写"), (#"{"act":"导入排版样式","path":"/没有这个文件.md"}"#, "没有做成"),
     ]
 
     @Test("写错了：说清差在哪、该怎么写", arguments: wrong) func tellsWrong(order: String, why: String) async throws {

@@ -16,7 +16,7 @@ extension Library {
         var touched = Touched(), turn = turn, written: [String?] = []
         do {
             try database.together {
-                try database.keeps.sweep(before: now().addingTimeInterval(-30 * 86_400))
+                try sweepKeeps()
                 guard let item = try sheet.plan.heads.first.flatMap(extractItem) else { throw KeepWords.gone }
                 turn.item = try knowledge.enroll(item)
                 if sheet.plan.topic == nil, sheet.plan.heads.count == 1 { turn.edits = try relabel(item, turn.picks, &touched) }
@@ -38,6 +38,9 @@ extension Library {
         tell(touched)
         return (written, !turn.edits.isEmpty)
     }
+
+    /// 删掉的「整理时的选择」，满三十天的真的删：开机时、写的时候各看一回
+    func sweepKeeps() throws { try database.keeps.sweep(before: now().addingTimeInterval(-30 * 86_400)) }
 
     private func keepSources(_ keys: Set<String>) throws -> [String: KnowledgeStore.Kept] {
         var sources: [String: KnowledgeStore.Kept] = [:]

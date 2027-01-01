@@ -43,7 +43,7 @@ export function scriptOf(chosen: readonly WireItem[], topic: string | undefined,
   const choices = [
     { id: 'fix', text: '早上那杯又酸又涩时，把它调回来', makes: '做法', note: '先动哪一样、一次动多少、尝到什么算对', suggested: true, alone: null },
     { id: 'buy', text: '买壶以前，想清楚要不要能定温的', makes: '对比', note: '几种水温冲出来差多少，不定温的壶怎么凑合', suggested: false, alone: null },
-    { id: 'none', text: '不用写', makes: null, note: '只改上面的标签和分类', suggested: false, alone: '不写' },
+    { id: 'none', text: '不用写', makes: null, note: '只改上面的收藏原因和分类', suggested: false, alone: '不写' },
   ];
   return {
     title: titleOf(item),
@@ -80,7 +80,7 @@ export function scriptOf(chosen: readonly WireItem[], topic: string | undefined,
       let backs: (() => void)[] = [];
       return {
         pages,
-        answer: pages.length ? '写好了：三件事，一处说法相反。' : '没有写。标签和分类照你点的改好了。',
+        answer: pages.length ? '写好了：三件事，一处说法相反。' : '没有写进知识库，收藏原因和分类已改好。',
         done: () => void (backs = pages.map(({ use, id }) => keepTurn(id, turnOf(item, use, text, picked, passed.map((one) => one.text))))),
         undo: () => backs.forEach((back) => back()),
       };

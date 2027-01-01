@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-// 和助手一起整理出来的一页比别的页多的几样（知识库第 42 张；样例 topics 里有一页写全了）。
+// 和助手一起整理出来的一页比别的页多的几样（知识库第 42 张；样例 topic 里写全了）。
 extension Knowledge {
     /// 看中的是画面时，页上带着的原图：哪条收藏的、小图的地址、宽高；是片子的带上片子的地址，指着就放
     struct Shot: Codable, Sendable, Equatable {

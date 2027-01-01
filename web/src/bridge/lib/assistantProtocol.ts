@@ -95,6 +95,14 @@ export interface AssistantLine {
   form?: AssistantForm;
   /** 他交出去的那一屏里选了什么；这一句不是交一屏的不写 */
   chosen?: FormChosen[];
+  /** 点了「存到知识库」没想成的：再来一回照这几条 */
+  keep?: AssistantKeep;
+}
+
+/** 一起整理哪几条收藏；topic 是补进知识库里已经有的那一页 */
+export interface AssistantKeep {
+  items: readonly number[];
+  topic?: string;
 }
 
 /** 收起来的一段聊天：头一句、最后一句是什么时候说的 */
@@ -155,12 +163,17 @@ export function parseLine(raw: unknown): AssistantLine | null {
   const askedAt = parseTime(raw.asked_at), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
   if (!askedAt || !state || !refs) return null;
   const edit = parseEditSummary(raw.edit), notes = every(raw.notes, parseNote), deeds = every(raw.deeds, parseDeed);
-  const form = parseForm(raw.form), chosen = every(raw.chosen, parseChosen);
+  const form = parseForm(raw.form), chosen = every(raw.chosen, parseChosen), keep = parseKeep(raw.keep);
   return {
     id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote), doing: parseDoing(raw.doing), refs,
     undo: known(UNDOS, raw.undo), ...(edit && { edit }), ...(notes?.length && { notes }), ...(deeds?.length && { deeds }),
-    ...(form && { form }), ...(chosen?.length && { chosen }),
+    ...(form && { form }), ...(chosen?.length && { chosen }), ...(keep && { keep }),
   };
+}
+
+function parseKeep(raw: unknown): AssistantKeep | null {
+  const items = isFields(raw) ? every(raw.items, (one) => (isInteger(one) ? one : null)) : null, topic = isFields(raw) ? words(raw.topic) : null;
+  return items?.length ? { items, ...(topic && { topic }) } : null;
 }
 
 const parseNote = (raw: unknown): AssistantNote | null =>

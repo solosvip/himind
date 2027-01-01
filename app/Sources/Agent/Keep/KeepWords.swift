@@ -16,7 +16,20 @@ enum KeepWords {
     /// 头一条的题目；几条一起的写一共几条
     static func title(in place: String?) -> String? {
         let items = items(in: place)
-        return items.first.map { items.count > 1 ? "\($0.title) 等 \(items.count) 条" : $0.title }
+        return items.first.map { brief($0.title) + (items.count > 1 ? " 等 \(items.count) 条" : "") }
+    }
+
+    /// 推文的题目就是开头一大段：写在聊天里、页底的截短，尽量断在标点上
+    static func brief(_ title: String) -> String {
+        guard title.count > 24 else { return title }
+        let start = title.prefix(24), stop = start.lastIndex { "，。！？；：,.!?;: ".contains($0) }
+        return (stop.map { start.distance(from: start.startIndex, to: $0) >= 8 ? start[..<$0] : start } ?? start) + "…"
+    }
+
+    /// 单独站成一段的话：末尾要有句号
+    static func sentence(_ text: String) -> String {
+        let text = KnowledgeWording.ended(text)
+        return text.isEmpty || text.last.map { "。！？…".contains($0) } == true ? text : text + "。"
     }
 
     static func keys(in place: String?) -> (items: [String], topic: String?)? {
