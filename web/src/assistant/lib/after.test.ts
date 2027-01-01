@@ -86,5 +86,5 @@ test('摆出一屏来问的展开给他看；照他点的写好一页：收起�
   expect(afterwards(made, still)).toMatchObject({ open: { ref: topic }, show: false, fold: true });
   expect(afterwards(made, { ...still, here: () => true })).toEqual({ open: null, show: false, fold: true });
   expect(afterwards(made, { ...still, moved: true }).open, '走开了就不拉他回来').toBeNull();
-  expect(afterwards({ ...made, state: 'failed', answer: '', problem: '余额不足' }, still), '没写成的照别的没答成的一样').toMatchObject({ show: true });
+  expect(afterwards({ ...made, state: 'failed', answer: '', problem: '余额不足', undo: null }, still), '没写成的照别的没答成的一样').toMatchObject({ show: true });
 });
