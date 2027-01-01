@@ -45,7 +45,7 @@ export function RowHead({ item, now, actions, categories, at, children, hint, to
         {busy ? (
           <span className="item-row-busy">
             <StatusDot state="running" />
-            {busy}
+            <span>{busy}</span>
           </span>
         ) : (
           category && (

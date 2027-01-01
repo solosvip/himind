@@ -668,7 +668,7 @@
   kb-page-foot: 180px   # 知识库的页底下留给那个框
   kb-src-row: 26px   # 左边来源一行高
   kb-src-icon: 16px   # 左边来源图标那一格
-  kb-date-w: 64px   # 更新记录放日期那一列
+  kb-date-w: 64px   # 更新记录放日期那一列，往年的带年份时跟着让宽
   kb-head: 22px   # 依据栏顶上那一行高
   kb-mark: 13px   # 一句说法的标记（那片银杏叶）多大
   kb-mark-listed: 14px   # 没写进正文的那几条，左边那片
