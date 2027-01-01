@@ -1,7 +1,7 @@
 // 展开以后的上半截：最上面一条能拖，右边是以前的聊天、新对话、拉到最高、收起；下面是这段聊天说过的话，正在答的边写边出。
 // 自己往下滚，滚到最后一句顶着最上面就停，长的答话从头读起；用户自己滚过的不拽回来，再说一句才又跟着走。
 import { Fragment, memo, useLayoutEffect, useRef } from 'react';
-import type { AssistantLine } from '../../bridge';
+import { linesOf, type AssistantLine } from '../../bridge';
 import { Button, RowButton, StatusDot, tokenPx } from '../../parts';
 import { dateText, daysFrom, hourText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
@@ -102,7 +102,7 @@ const Said = memo(function Said({ line, onAgain, onUndo, onCopy, onPick, onGoing
         {chosen && (
           <dl className="ask-chosen">
             {chosen.map(({ title, texts, advised }) => (
-              <div key={title}><dt>{advised ? `${title}（按推荐）` : title}</dt>{texts.map((one) => <dd key={one}>{one}</dd>)}</div>
+              <div key={title}><dt>{advised ? `${title}（按推荐）` : title}</dt>{linesOf(texts).map((one) => <dd key={one}>{one}</dd>)}</div>
             ))}
           </dl>
         )}

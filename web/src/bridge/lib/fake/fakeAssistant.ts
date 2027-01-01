@@ -306,7 +306,7 @@ export function fakeAssistant(around: FakeAssistantAround) {
   async function answer(method: string, path: string, raw: string | undefined, params = new URLSearchParams()) {
     const body = JSON.parse(raw ?? '{}') as {
       text?: string; place?: AssistantPlace; id?: number; choice?: DeedChoice; notes?: { row: number; text: string }[];
-      items?: number[]; topic?: string; picks?: FormPicks;
+      items?: number[]; topic?: string; picks?: FormPicks; touched?: string[];
     };
     if (method === 'GET' && path === ASSISTANT_PATH) return talk();
     if (method === 'GET' && path === ASSISTANT_LINE_PATH) {
@@ -344,10 +344,11 @@ export function fakeAssistant(around: FakeAssistantAround) {
       return yes({ ...line });
     }
     if (path === ASSISTANT_FORM_PATH) {
-      const done = keep.fill(nextLine, body.id ?? 0, body.picks ?? {}, body.text?.trim() ?? '');
+      const done = keep.fill(nextLine, body.id ?? 0, body.picks ?? {}, body.touched ?? [], body.text?.trim() ?? '');
       if (!done) return no(409, '这一屏已经交过了');
       const line = begin(body.text?.trim() ?? '', { chosen: done.chosen });
-      walk(line, [{ kind: 'page', what: done.page.title }, { kind: 'proof' }], done.finish);
+      walk(line, done.pages.length ? [{ kind: 'page', what: done.pages.map((one) => one.title).join('、') }, { kind: 'proof' }] : [{ kind: 'think' }],
+          done.finish);
       return yes({ ...line });
     }
     if (path === ASSISTANT_DEED_PATH) {

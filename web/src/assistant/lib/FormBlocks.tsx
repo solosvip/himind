@@ -1,12 +1,12 @@
-// 助手摆出来等用户点的一屏（助手第 18 张）：一块一块，都是点一下就行。能选的几样（推荐的只写「推荐」，不替他勾上）、
-// 要一起写的收藏（勾着的才写进去，右边点开看原文）、对比的表（点表头是更在意这一样，那一列亮起来）、写进哪一页。
+// 助手摆出来等用户过目的一屏（助手第 18 张）：一块一块，都是点一下就行。为什么收、放哪一类（助手先改好，胶囊点一下去掉、再点加上）、
+// 以后做什么事用得上（推荐的只写「推荐」，不替他勾上）、为这件事从收藏里补上的（勾着的才写进去，右边点开看原文）、
+// 几条都没讲到的、写成哪几页。点了哪一件，下面三块跟着换。
 // 点了哪几样记在 formPicks.ts；交出去在打字那一行（AskBar.tsx），这里没有按钮。
-import type { AssistantForm, AssistantRef, FormBlock, FormItem } from '../../bridge';
+import type { AssistantForm, AssistantRef, FormBlock, FormChoice, FormItem } from '../../bridge';
 import { Icon } from '../../icons';
-import { CheckRow, openMenu, RowButton } from '../../parts';
-import { textWidth } from '../../tweet';
+import { AddTag, CheckRow, openMenu, RowButton, Tag } from '../../parts';
 import { iconOf } from './AnswerText';
-import { press, useFilled } from './formPicks';
+import { press, shownOf, useFilled } from './formPicks';
 import './form.css';
 
 export interface FormBlocksProps {
@@ -15,40 +15,71 @@ export interface FormBlocksProps {
   onOpen(ref: AssistantRef, quote: string | undefined): void;
 }
 
+type Labels = Extract<FormBlock, { kind: 'labels' }>;
+
 export function FormBlocks({ form, here, onOpen }: FormBlocksProps) {
-  const { picks } = useFilled(form);
+  const filled = useFilled(form), blocks = shownOf(form, filled), labels = blocks.filter((one): one is Labels => one.kind === 'labels');
+  const on = (block: FormBlock) => filled.picks[block.id] ?? [], toggle = (block: FormBlock) => (id: string) => press(form, block, id);
   return (
     <div className="ask-form">
-      {form.blocks.map((block) => {
-        const on = picks[block.id] ?? [], toggle = (id: string) => press(form, block, id);
-        return (
-          <section key={block.id} role="group" aria-label={block.title} data-kind={block.kind}>
-            <h4>{block.title}{block.kind === 'table' && <small>点表头选择</small>}</h4>
-            {block.kind === 'choices' && (
-              <ul className="ask-refs">
-                {block.choices.map(({ id, text, note, suggested }) => (
-                  <li key={id}>
-                    <CheckRow className="ask-pick" checked={on.includes(id)} onChange={() => toggle(id)}>
-                      <span className="ask-pick-words"><b>{text}</b>{note && <small>{note}</small>}</span>
-                      {suggested && <em className="ask-pick-tip">推荐</em>}
-                    </CheckRow>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {block.kind === 'items' && (
-              <ul className="ask-refs">
-                {block.items.map((one) => (
-                  <ItemRow key={one.id} one={one} on={on.includes(one.id)} here={here(one.ref)} onToggle={() => toggle(one.id)} onOpen={onOpen} />
-                ))}
-              </ul>
-            )}
-            {block.kind === 'table' && <Compared block={block} on={on} onToggle={toggle} />}
-            {block.kind === 'page' && <PageRow block={block} at={on[0]} onPick={toggle} />}
-          </section>
-        );
-      })}
+      {labels.length > 0 && (
+        <div className="ask-refs ask-labels">
+          {labels.map((one) => <LabelRow key={one.id} block={one} on={on(one)} onToggle={toggle(one)} />)}
+        </div>
+      )}
+      {blocks.map((block) => block.kind !== 'labels' && (
+        <section key={block.id} role="group" aria-label={block.title} data-kind={block.kind}>
+          <h4>{block.title}</h4>
+          <ul className="ask-refs">
+            {block.kind === 'choices' && block.choices.map((one) => (
+              <ChoiceRow key={one.id} one={one} on={on(block).includes(one.id)} onToggle={() => toggle(block)(one.id)} />
+            ))}
+            {block.kind === 'items' && block.items.map((one) => (
+              <ItemRow key={one.id} one={one} on={on(block).includes(one.id)} here={here(one.ref)} onToggle={() => toggle(block)(one.id)} onOpen={onOpen} />
+            ))}
+            {block.kind === 'gaps' && block.gaps.map(({ text }) => <li key={text} className="ask-gap" data-content="">{text}</li>)}
+            {block.kind === 'pages' && block.pages.map(({ id, title, note }) => (
+              <li key={id} className="ask-page" data-content=""><Icon name="ginkgo" size="md" /><b>{title}</b>{note && <small>{note}</small>}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
+  );
+}
+
+/** 一行胶囊：助手怎么想的写在上面，下面标着的是强调色；没列出来的在「＋」里挑 */
+function LabelRow({ block: { title, note, labels, others }, on, onToggle }: { block: Labels; on: readonly string[]; onToggle(id: string): void }) {
+  const shown = [...labels, ...others.filter((one) => on.includes(one.id))], rest = others.filter((one) => !on.includes(one.id));
+  return (
+    <div className="ask-label" role="group" aria-label={title}>
+      <span>{title}</span>
+      <div>
+        {note && <p data-content="">{note}</p>}
+        <div className="ask-tags">
+          {shown.map(({ id, text }) => <Tag key={id} pressed={on.includes(id)} onClick={() => onToggle(id)}>{text}</Tag>)}
+          {rest.length > 0 && (
+            <AddTag onClick={({ currentTarget }) => openMenu(currentTarget, rest.map(({ id, text }) => ({ label: text, onSelect: () => onToggle(id) })))}>
+              其他{title}
+            </AddTag>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ChoiceRow({ one: { text, makes, note, suggested }, on, onToggle }: { one: FormChoice; on: boolean; onToggle(): void }) {
+  return (
+    <li>
+      <CheckRow className="ask-pick" checked={on} onChange={onToggle}>
+        <span className="ask-pick-words">
+          <b>{text}</b>
+          {(makes || note) && <small>{makes && <i>写成{makes}</i>}{note}</small>}
+        </span>
+        {suggested && <em className="ask-pick-tip">推荐</em>}
+      </CheckRow>
+    </li>
   );
 }
 
@@ -67,56 +98,5 @@ function ItemRow({ one: { ref, relation, note }, on, here, onToggle, onOpen }: {
       </CheckRow>
       <RowButton icon="chevronR" label={here ? '正在看' : `打开「${ref.title}」`} disabled={here} onClick={() => onOpen(ref, undefined)} />
     </li>
-  );
-}
-
-/** 一栏里每格都不超过这么宽（几个汉字）的，不折行：日期、数不会断成两截 */
-const TIGHT = 6;
-
-function Compared({ block: { head, columns, rows }, on, onToggle }: {
-  block: Extract<FormBlock, { kind: 'table' }>; on: readonly string[]; onToggle(id: string): void;
-}) {
-  const lit = (at: number) => on.includes(columns[at]!.id) || undefined;
-  const tight = columns.map((_, at) => rows.every(({ cells }) => textWidth(cells[at]!) <= TIGHT) || undefined);
-  return (
-    <div className="ask-table" data-content="">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{head}</th>
-            {columns.map(({ id, text }, at) => (
-              <th key={id} scope="col" data-on={lit(at)} data-tight={tight[at]}>
-                <button type="button" className="part-focus" aria-pressed={on.includes(id)} onClick={() => onToggle(id)}>{text}</button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ name, cells }) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              {cells.map((cell, at) => <td key={columns[at]!.id} data-on={lit(at)} data-tight={tight[at]}>{cell}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function PageRow({ block: { pages }, at, onPick }: { block: Extract<FormBlock, { kind: 'page' }>; at: string | undefined; onPick(id: string): void }) {
-  const now = pages.find((one) => one.id === at) ?? pages[0]!;
-  const words = <><Icon name="ginkgo" size="md" /><span className="ask-ref-title">{now.title}</span><small>{now.note}</small></>;
-  if (pages.length === 1) return <div className="ask-refs ask-page" data-content=""><div className="ask-ref">{words}</div></div>;
-  return (
-    <div className="ask-refs ask-page" data-content="">
-      <button type="button" className="ask-ref part-focus" aria-haspopup="menu" onClick={({ currentTarget }) =>
-        openMenu(currentTarget, pages.map(({ id, title, note }) => ({
-          label: title, detail: note, radio: true, checked: id === now.id, onSelect: () => onPick(id),
-        })))}>
-        {words}
-        <Icon name="chevronD" size="sm" />
-      </button>
-    </div>
   );
 }

@@ -24,7 +24,7 @@ import { BarChips } from './BarChips';
 import { BarEnd } from './BarEnd';
 import { BarUpper, OTHER, sayKey } from './BarUpper';
 import { Edges } from './Edges';
-import { countOf, useFilled } from './formPicks';
+import { countOf, handed, sendOf, useFilled } from './formPicks';
 import { hintsFor, type Where } from './hints';
 import { moved } from './moved';
 import { heightOf, placeOf, wideOf, type PlaceInput, type Sizes } from './place';
@@ -196,7 +196,7 @@ export function AskBar({
     void begin(keep);
   }, [keep]);
   const hand = async (words: string) => {
-    const reply = await talks.fill(asking!.id, filled, words, spot);
+    const reply = await talks.fill(asking!.id, handed(asking!, filled), words, spot);
     if (reply.ok) saidBar();
     else trouble(reply, () => void hand(words));
   };
@@ -360,7 +360,7 @@ export function AskBar({
             more={!talk && !q && !chosen && !picking && lines.length + past.length > 0}
             does={doesText(enter, busy, { q, found, semantic: data.semantic })}
             asks={enter === 'ask'}
-            send={enter === 'fill' ? (ticked || q ? asking!.send : '按推荐写') : null}
+            send={enter === 'fill' ? sendOf(asking!, filled, q) : null}
             shortcut={key('ask')}
             onUndo={big || noted || !ended ? null : ended.undo === 'can' ? () => void undo(ended) : sole && (() => void act(sole, 'undo'))}
             onMore={openTalk}

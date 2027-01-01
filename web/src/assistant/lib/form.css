@@ -2,7 +2,6 @@
 .ask-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-16); margin-top: var(--sp-4); }
 .ask-form > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
 .ask-form h4 { margin: 0; padding-left: var(--sp-2); font: var(--type-ui-medium); color: var(--c-text-2); }
-.ask-form h4 > small { margin-left: var(--sp-8); font: var(--type-caption); }
 .ask-form .ask-refs { margin: 0; overflow: hidden; }
 
 .ask-pick.check-row { gap: var(--sp-12); min-height: var(--h-ask-pick); padding: var(--sp-8) var(--sp-12); border-radius: 0; }
@@ -26,28 +25,31 @@
 .ask-with .ask-pick-words > b > small {
   flex: none; max-width: 36%; overflow: hidden; font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap;
 }
-.ask-with i { margin-right: var(--sp-8); font-style: normal; font-weight: 600; color: var(--c-text); }
+.ask-pick-words > small > i { margin-right: var(--sp-8); font-style: normal; font-weight: 600; color: var(--c-text); }
 .ask-with i[data-relation='against'] { color: var(--c-warn-text); }
 .ask-with[data-off] :is(.ask-pick-words > b, i) { color: var(--c-text-2); }
 
-/* 对比的表：点表头，那一列亮起来 */
-.ask-table { overflow-x: auto; border-radius: var(--r-float); background: var(--c-block); box-shadow: var(--sh-block); }
-.ask-table table { width: 100%; border-collapse: collapse; font: var(--type-ui); color: var(--c-text); }
-.ask-table :is(th, td) { padding: var(--sp-8) var(--sp-12); font-weight: 400; text-align: left; vertical-align: top; }
-.ask-table tr + tr, .ask-table tbody > tr { box-shadow: var(--sh-line-top); }
-.ask-table tbody th { font-weight: 500; }
-.ask-table [data-tight] { white-space: nowrap; }
-.ask-table thead th { padding-block: 0; color: var(--c-text-2); vertical-align: middle; }
-.ask-table thead button {
-  min-height: var(--h-ask-pick); margin: 0 calc(-1 * var(--sp-8)); padding: 0 var(--sp-8); border: 0; border-radius: var(--r-row); background: none;
-  font: var(--type-ui-medium); color: var(--c-text-2); text-align: left; transition: color var(--dur-fast);
-}
-.ask-table thead button:hover { color: var(--c-text); }
-.ask-table [data-on] { background: var(--c-accent-soft); }
-.ask-table thead [data-on] button { color: var(--c-edit-new); }
+/* 还没人讲到的：只写着，不能点 */
+.ask-gap { padding: var(--sp-8) var(--sp-12); font: var(--type-ui); color: var(--c-text); }
 
-.ask-page > .ask-ref > .icon:first-child { color: var(--c-icon); }
-.ask-page > .ask-ref > small { max-width: 50%; }
+/* 写成的一页：页名在左，哪一种内容、放在树上哪儿在右；窄了折到下一行 */
+.ask-page {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-8); min-height: var(--h-ask-pick); padding: var(--sp-6) var(--sp-12);
+  box-sizing: border-box; font: var(--type-ui);
+}
+.ask-page > .icon { flex: none; color: var(--c-icon); }
+.ask-page > b { font: var(--type-ui-medium); color: var(--c-text); }
+.ask-page > small { margin-left: auto; font: var(--type-caption); color: var(--c-text-2); }
+
+/* 为什么收、放哪一类：左边叫什么，右边先是助手怎么想的，下面一行胶囊。两行的左边一样宽，字和胶囊对齐 */
+.ask-labels { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--sp-16); font: var(--type-ui); }
+.ask-label {
+  display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: var(--sp-12); color: var(--c-text);
+}
+.ask-label + .ask-label { box-shadow: var(--sh-line-top); }
+.ask-label > span { color: var(--c-text-2); }
+.ask-label > div { display: grid; row-gap: var(--sp-8); }
+.ask-tags { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
 
 /* 交出去的：选了什么写在用户说的那一格里 */
 .ask-chosen { display: grid; gap: var(--sp-8); margin: 0; white-space: normal; }

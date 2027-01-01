@@ -1,6 +1,7 @@
-// 整理时的选择：这一页是用户和助手一起整理出来的，每一回从哪条收藏开始、看中了什么、自己写了什么、哪几条没放进来、给了没点的。
+// 整理时的选择：这一页是用户和助手一起整理出来的，每一回从哪条收藏开始、它是什么内容、为什么收、以后做什么事用它、写成了哪一种、
+// 自己写了什么、哪几条没放进来、给了没点的。
 // 收在这一页最下面，更新记录的上面；以后定整理的规矩照它看。指着一回能把这一回的选择删掉，页上写好的不动。
-import type { Topic } from '../../../bridge';
+import { linesOf, type Topic } from '../../../bridge';
 import { dateText, fullTimeText } from '../../../shared';
 import type { Run } from '../useChange';
 import './together.css';
@@ -20,7 +21,7 @@ function Chose({ name, texts, quiet = false, advised = false }: { name: string; 
   return texts.length === 0 ? null : (
     <div data-quiet={quiet || undefined}>
       <dt>{name}{advised && <small>按推荐</small>}</dt>
-      <dd>{texts.map((text, i) => <span key={i}>{text}</span>)}</dd>
+      <dd>{linesOf(texts).map((text, i) => <span key={i}>{text}</span>)}</dd>
     </div>
   );
 }
@@ -38,7 +39,9 @@ export function Together({ turns, now, run, onOpen }: TogetherProps) {
             <button type="button" className="tp-undo part-focus" onClick={() => void run({ op: 'forget', turn: one.turn })}>删除</button>
           </header>
           <dl>
+            <Chose name="是什么" texts={one.what ? [one.what] : []} />
             {one.picked.map(({ title, texts, advised }) => <Chose key={title} name={title} {...{ texts, advised }} />)}
+            <Chose name="写成" texts={one.makes ? [one.makes] : []} />
             <Chose name="你写的" texts={one.said ? [one.said] : []} />
             <Chose name="没有选" texts={one.passed} quiet />
             <Chose name="没写进来" texts={leftOf(one)} quiet />

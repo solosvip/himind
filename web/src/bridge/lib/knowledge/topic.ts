@@ -145,14 +145,17 @@ const uses = record({
 });
 export type Uses = Read<typeof uses>;
 
-/** 用户和助手一起整理的一回（知识库第 42 张）：从哪条收藏开始，看中了什么，自己写的一句，给了没选的，没写进来的几条和为什么 */
+/** 用户和助手一起整理的一回（知识库第 42 张）：从哪条收藏开始，它是什么、写成了哪一种，为什么收、以后做什么事用它，自己写的一句，给了没选的，没写进来的几条和为什么 */
 const together = record({
   turn: text,
   at: time,
   /** 开头的那条收藏（key）和它的题目 */
   item: text,
   title: text,
-  /** advised：用户一样都没点，照推荐写的 */
+  /** 助手说它是什么内容；为用户点的那件事写成了哪一种（做法、对比……） */
+  what: maybe(text),
+  makes: maybe(text),
+  /** advised：用户没动过，照推荐的来 */
   picked: list(record({ title: text, texts: list(text), advised: withDefault(flag, false) })),
   said: maybe(text),
   passed: withDefault(list(text), []),
