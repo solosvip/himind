@@ -125,7 +125,7 @@ expect "助手没选模型：当场弹出来选，什么都没开始（防：按
   "document.querySelector('.menu:not([data-leaving])')?.textContent.includes('选择助手使用的模型') && !$K.kept().length"
 snap save-no-model-1440
 ab eval "$K.pick('Claude 强')" >/dev/null
-expect "选好了接着整理这一条" "$K.kept().length === 1 && $K.bar().hasAttribute('data-busy')"
+expect "选好了接着整理这一条" "$K.kept().length === 1 && $K.bar().hasAttribute('data-open')"
 no_page_errors "存到知识库：没选模型"
 fi
 
