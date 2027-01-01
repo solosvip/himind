@@ -269,7 +269,7 @@ struct AgentService: Sendable {
             let settings = SettingsRoutes(library: library, downloads: downloads, storage: storage, bundledPlugin: bundledPlugin)
             let marks = MarkRoutes(library: library)
             let categories = CategoryRoutes(library: library)
-            let knowledge = KnowledgeRoutes(library: library, finder: knowledgeFinder, settler: settler)
+            let knowledge = KnowledgeRoutes(library: library, finder: knowledgeFinder, settler: settler, more: .init(library: library, search: search))
             let knowledgeFind = KnowledgeFindRoutes(finder: knowledgeFinder)
             let extracts = ExtractRoutes(desk: desk, trials: ExtractTrials(library: library, models: ai))
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)

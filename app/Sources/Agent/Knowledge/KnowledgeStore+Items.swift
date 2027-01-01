@@ -17,6 +17,13 @@ extension KnowledgeStore {
         try database.execute("UPDATE kb_aliases SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
         try database.execute("UPDATE kb_turns SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
         try database.execute("UPDATE kb_claims SET turned_by = ? WHERE turned_by = ?", [.integer(to), .integer(from)])
+        try database.execute("UPDATE kb_keeps SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
+        for row in try database.rows("SELECT id, shots FROM kb_nodes WHERE shots IS NOT NULL") {
+            guard let id = row[0].text, let shots = Self.read([Int64].self, row[1]), shots.contains(from) else { continue }
+            var had: Set<Int64> = []
+            let moved = shots.map { $0 == from ? to : $0 }.filter { had.insert($0).inserted }
+            try database.execute("UPDATE kb_nodes SET shots = ? WHERE id = ?", [try Self.json(moved), .text(id)])
+        }
         // 同一个方向两条都拆过的，留着并进去的那条自己的
         try database.execute("UPDATE OR IGNORE kb_splits SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
         try database.execute("DELETE FROM kb_items WHERE id = ?", [.integer(from)])

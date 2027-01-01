@@ -36,26 +36,7 @@ extension Deeds {
     private static let directions = Deed.Listed(road: .get(KnowledgeAPI.directions), list: "directions")
     private static let direction = Deed.Need.listed("direction", "哪个方向", directions).named("id")
 
-    static let knowledge = Group(name: "存到知识库", deeds: [
-        Deed(name: "存到知识库", about: "照拆解方向把收藏拆开，核对后写进知识库", road: .post(KnowledgeAPI.extract),
-             needs: [.keys("哪几条收藏"), .listed("direction", "照哪个方向拆；他没说就不写，照各自合适的", directions).maybe],
-             also: [.post(KnowledgeAPI.extractPlan), .get(KnowledgeAPI.directions)], asks: over(5, paid),
-             calls: { filled, door in
-                 let keys = filled["ids"].array ?? []
-                 if filled["direction"] != .null { return [.init(.post(KnowledgeAPI.extract),
-                     ["keys": .array(keys), "directions": .array([filled["direction"]])])] }
-                 // 没说照哪个：和窗口里的小窗一样，先问合适的有哪几个；一条一条问，各有各的
-                 var calls: [DeedCall] = []
-                 for key in keys {
-                     let plan = try await door.ask(.init(.post(KnowledgeAPI.extractPlan), ["keys": .array([key]), "wait": .bool(true)]))
-                     if let cannot = plan["cannot"].string { throw Rejection.badRequest(cannot) }
-                     calls.append(.init(.post(KnowledgeAPI.extract), ["keys": .array([key]), "directions": plan["checked"]]))
-                 }
-                 return calls
-             }),
-        .look("拆解进度", "存到知识库的几条各到哪了、停在哪", KnowledgeAPI.extract, only: ["id", "key", "title", "state", "why", "waits", "until", "ahead"]),
-        Deed(name: "取消拆解", about: "一件还没拆完的不拆了", road: .post(KnowledgeAPI.extractCancel), needs: [.text("id", "拆解进度里那一件的 id，j 开头")]),
-        Deed(name: "重试拆解", about: "一件没拆成的再来一次", road: .post(KnowledgeAPI.extractRetry), needs: [.text("id", "拆解进度里那一件的 id，j 开头")]),
+    static let knowledge = Group(name: "知识库的拆解方向、自动读", deeds: [
         .look("自动读收藏情况", "每存一条自动读进知识库：开没开、读到哪、花了多少", KnowledgeAPI.study),
         Deed(name: "自动读收藏", about: "新存的收藏要不要自动读进知识库", road: .post(KnowledgeAPI.study), needs: [.flag("on", "开写 true，关写 false")],
              also: [.get(KnowledgeAPI.study)],

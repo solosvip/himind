@@ -7,6 +7,7 @@ struct KnowledgeRoutes: Sendable {
     let library: Library
     let finder: KnowledgeFinder
     let settler: Settler
+    let more: KeepMore
 
     /// 一页没说要几个时给多少、最多给多少
     private static let page = 50, most = 200
@@ -84,7 +85,7 @@ struct KnowledgeRoutes: Sendable {
         case KnowledgeAPI.topics:
             let id = try text("id"), heads = query["heads"] == "1"
             return .encoded(try await library.withKnowledge { try $0.topics(under: id, heads: heads, offset: offset, limit: limit) })
-        case KnowledgeAPI.topic: return .encoded(try await finder.topic(try text("id")))
+        case KnowledgeAPI.topic: return .encoded(await more.add(to: try await finder.topic(try text("id"))))
         case KnowledgeAPI.entries:
             let direction = try text("direction"), group = query["group"], state = query["state"].flatMap(Knowledge.Idea.State.init(rawValue:))
             guard state != nil || query["state"] == nil else { throw Rejection(status: 400, message: "没有「\(query["state"] ?? "")」这个状态") }

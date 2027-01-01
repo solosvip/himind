@@ -36,6 +36,8 @@ extension Knowledge {
             case accept
             /// 以前写成一段段正文的主题，换成一行一件事的排法：id
             case layout
+            /// 删掉「整理时的选择」里的一回：turn 是 Together 那个 turn。页上写好的不动
+            case forget
             /// 退回一回：turn
             case undo
         }

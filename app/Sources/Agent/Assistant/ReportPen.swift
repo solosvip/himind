@@ -12,20 +12,17 @@ struct ReportMaterial: Sendable {
     var item: Int64?
 }
 
-/// 和写报告的 AI 来回：开得了会话的接着说，开不了的把前面的一起再带一遍。每一问都记账（assistant_rounds）
+/// 和写报告的 AI 来回（SideTalk）
 struct ReportPen: Sendable {
-    let library: Library
     let line: AssistantRecords.Line
-    let asker: any AIAsker
     /// 材料一共带多少字
     let room: Int
-    private var talk: (any AITalk)?
-    private var messages: [AIClient.Message] = []
+    private var side: SideTalk
     /// 核对数的时候照它：每条真交过去的是哪些字
     private var given: [String] = []
 
     init(library: Library, line: AssistantRecords.Line, asker: any AIAsker, room: Int) {
-        (self.library, self.line, self.asker, self.room) = (library, line, asker, room)
+        (self.line, self.room, side) = (line, room, SideTalk(library: library, line: line, asker: asker))
     }
 
     /// 离题目最近的几段：收藏编号 → 像的在前
@@ -72,8 +69,8 @@ struct ReportPen: Sendable {
         while true {
             given = await Self.fitted(materials, in: room, topic, near)
             let texts = zip(materials, given).map { "# 编号 \($0.source.key)\n\($1)" }
-            if let failure = await open() { return .failure(failure) }
-            let result = await ask(words(texts), did: .init(kind: kind, what: title, seen: seen), heard)
+            if let failure = await side.open(ReportScript.rules) { return .failure(failure) }
+            let result = await side.ask(words(texts), did: .init(kind: kind, what: title, seen: seen), heard)
             guard case .failure(let failure) = result, failure.reach == .shorter, blank(), room == self.room, !Task.isCancelled else { return result }
             room /= 2
             await close()
@@ -97,51 +94,17 @@ struct ReportPen: Sendable {
         }
         let (first, faults) = run(placed)
         guard !faults.isEmpty, again, !Task.isCancelled,
-              case .success(let reply) = await ask(ReportScript.redo(faults), did: .init(kind: .check), { _ in }) else {
+              case .success(let reply) = await side.ask(ReportScript.redo(faults), did: .init(kind: .check), { _ in }) else {
             return ReportCheck.settled(first, without: faults)
         }
         let (second, left) = run(ReportCheck.redone(first, ReportScript.redone(reply, faults)))
         return ReportCheck.settled(second, without: left)
     }
 
-    mutating func close() async {
-        await talk?.close()
-        talk = nil
-        messages = []
-    }
-
-    private mutating func open() async -> AIClient.Failure? {
-        switch await asker.talk(ReportScript.rules) {
-        case .success(let opened): talk = opened
-        case .failure(let failure): return failure
-        case nil: messages = [.init(role: "system", content: ReportScript.rules)]
-        }
-        return nil
-    }
-
-    private mutating func ask(_ text: String, did: AssistantHands.Did, _ heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
-        let began = ContinuousClock.now, result: Result<String, AIClient.Failure>, sent: Int
-        if let talk {
-            sent = text.count
-            result = await talk.say(text, heard: heard)
-        } else {
-            messages.append(.init(role: "user", content: text))
-            sent = messages.reduce(0) { $0 + $1.content.count }
-            result = await asker.askLong(messages, heard: heard)
-            if case .success(let reply) = result { messages.append(.init(role: "assistant", content: reply)) }
-        }
-        var round = AssistantRecords.Round(line: line.id, model: asker.name, sent: sent, got: 0,
-                                           milliseconds: Int((ContinuousClock.now - began) / .milliseconds(1)), did: [did])
-        switch result {
-        case .success(let reply): round.got = reply.count
-        case .failure(let failure): round.problem = failure.message
-        }
-        do { try await library.noteAssistant(round, in: line.talk) } catch { AgentLog.write("助手：写报告这一问没记上：\(error)") }
-        return result
-    }
+    mutating func close() async { await side.close() }
 
     /// 每条带多少字：短的整条带，长的挑和题目最像的几段
-    private static func fitted(_ materials: [ReportMaterial], in room: Int, _ topic: String, _ near: Near) async -> [String] {
+    static func fitted(_ materials: [ReportMaterial], in room: Int, _ topic: String, _ near: Near) async -> [String] {
         let shares = ReportReading.shares(materials.map(\.page.count), room: room)
         let long = zip(materials, shares).filter { $0.page.count > $1 }.compactMap(\.0.item)
         let close = long.isEmpty ? [:] : await near(long, topic)

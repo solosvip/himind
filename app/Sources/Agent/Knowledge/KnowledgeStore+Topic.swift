@@ -30,7 +30,7 @@ extension KnowledgeStore {
         guard let id, let spot = try shape[id], spot.kind == .topic, let row = try row(.nodes, id), let line = try topicRows([spot]).first else {
             throw Rejection(status: 404, message: "找不到这个主题，可能已被删除")
         }
-        let facets = try facets(of: [id], sections: true)[id] ?? []
+        var facets = try facets(of: [id], sections: true)[id] ?? []
         let rows = try placed(in: facets.map(\.id)), files = Set(rows.filter(\.isLive).map(\.id))
         var paragraphs = try self.rows(.paragraphs, "WHERE topic = ? AND gone_at IS NULL ORDER BY position, id", [.text(id)]).compactMap { row in
             row["id"].map { id in
@@ -44,6 +44,7 @@ extension KnowledgeStore {
         paragraphs = paragraphs.enumerated().sorted { a, b in
             (a.element.facet.flatMap { order[$0] } ?? .max, a.offset) < (b.element.facet.flatMap { order[$0] } ?? .max, b.offset)
         }.map(\.element)
+        let handy = Self.handy(&facets, &paragraphs)
         let claims = try claims(rows, on: id, told(paragraphs, besides: sections(of: id))), past = try past(rows)
         let aliases = try self.rows(.aliases, "WHERE topic = ? AND gone_at IS NULL ORDER BY rowid", [.text(id)]).compactMap { $0["name"] }
         let items = try items(spot.items), above = try shape.path(to: id).map { (kind: $0.kind, ref: Knowledge.Ref(id: $0.id, name: $0.name)) }
@@ -55,11 +56,12 @@ extension KnowledgeStore {
                            facets: facets,
                            sources: items.values.sorted { ($0.savedAt, $0.key) < ($1.savedAt, $1.key) }, voices: Self.voices(claims, items),
                            verdicts: try verdicts(claims), claims: claims, past: some(past), timeline: some(KnowledgeTimeline(rows).moments),
-                           paragraphs: paragraphs,
+                           paragraphs: paragraphs, uses: handy,
                            gaps: try self.rows(.gaps, "WHERE topic = ? AND filled_at IS NULL ORDER BY position, id", [.text(id)])
                                .map { .init(id: $0["id"] ?? "", text: $0["text"] ?? "", why: $0["why"] ?? "") },
                            related: try related(id), history: try history(id), editedFields: row.edited(["name", "line"]), ai: row.written(["name", "line"]),
-                           trouble: try SettleStuck(database).trouble(id, row["updated_at"] ?? "")))
+                           trouble: try SettleStuck(database).trouble(id, row["updated_at"] ?? ""), shots: try shots(row["shots"]),
+                           together: try together(id)))
     }
 
     /// 撑着这一页的几个条目各能信多少，照头一回用到它的先后；移出知识库的、没查证过的不在里面

@@ -135,6 +135,14 @@ final class ItemPreviews {
         return covers
     }
 
+    /// 一条收藏里下好的头一段片子
+    func film(_ item: Int64) throws -> String? {
+        let first = "SELECT name, updated_at FROM files WHERE item_id = ? AND kind = 'video' AND state = 'done' AND name LIKE '%.mp4' ORDER BY name LIMIT 1"
+        return try database.rows(first, [.integer(item)]).first.flatMap { row in
+            row[0].text.flatMap { name in row[1].text.flatMap { ListImage(path: "/item/\(item)/\(name)", version: Self.originalVersion($0))?.string } }
+        }
+    }
+
     /// 一条收藏里这几张图（照下载地址认）的小图，条目写着讲的是第几张图时画（v0.4.719）
     func thumbs(item: Int64, urls: [String]) throws -> [String: String] {
         guard !urls.isEmpty else { return [:] }

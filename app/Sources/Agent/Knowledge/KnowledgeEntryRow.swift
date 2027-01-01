@@ -10,8 +10,10 @@ struct KeptQuote: Codable, Equatable {
     /// 没写是还在
     var state: Knowledge.Quote.State?
     var now: String?
+    /// 原话是外文的，中文意思（一起整理时写的）
+    var zh: String?
 
-    var shown: Knowledge.Quote { .init(text: text, state: state ?? .found, now: now) }
+    var shown: Knowledge.Quote { .init(text: text, state: state ?? .found, now: now, zh: zh) }
 }
 
 /// 存着的一张图、一段视频：记下载地址，收藏重新抓取以后编号变了也认得
