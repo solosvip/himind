@@ -134,7 +134,7 @@ import Testing
         #expect(after.count == 3 && Array(after.dropFirst()) == before, "\(before) → \(after)")
     }
 
-    @Test("只有链接、还没有内容的收藏：打开小窗就写明；几条一起的不全是就不拦") func saysBeforeStarting() async throws {
+    @Test("只有链接、还没有内容的收藏：开始以前就写明；几条一起的不全是就不拦") func saysBeforeStarting() async throws {
         let run = try await Extract.start(items: ["101", "102"])
         defer { run.agent.stop() }
         try run.agent.sql("UPDATE items SET needs_completion = 1 WHERE source_id = '102'")

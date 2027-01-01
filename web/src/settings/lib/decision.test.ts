@@ -45,13 +45,13 @@ describe('决策模型', () => {
     expect(who).toEqual(['OpenRouter', '阿里云百炼', 'Claude Code', 'ChatGPT']);
   });
 
-  it('两句都写明挑拆解方向也会发，不说不发以前的收藏（防：以前的收藏点「存到知识库」也会发过去，写着不发）', () => {
+  it('两句都写明挑拆解方向也会发，不说不发以前的收藏（防：以前的收藏被拆进知识库时也会发过去，写着不发）', () => {
     const said = agreement(ai, 'm1');
     expect(said.facts!.map(([name, value]) => `${name}｜${value}`)).toEqual([
       '发送｜标题、正文、文字稿、图片中的文字', '一同发送｜分类的名称和说明、收藏原因的名称、拆解方向的说明', '不发送｜图片、视频',
     ]);
     expect(said.title).toBe('允许将收藏发送给「OpenRouter」？');
-    expect(said.detail).toContain('点「存到知识库」时，用这条收藏的开头（最多 4000 字）');
+    expect(said.detail).toContain('拆进知识库时，用这条收藏的开头（最多 4000 字）');
     expect(reasonAgreement(ai, 'm1').facts!.at(-1)).toEqual(['不发送', '图片、视频']);
   });
 

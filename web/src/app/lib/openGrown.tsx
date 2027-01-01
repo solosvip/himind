@@ -9,7 +9,7 @@ import { kbPage, navGo, originalPage } from '../../nav';
 import { openPanel, showToast } from '../../parts';
 import { openTopic } from '../../topic-page';
 
-/** key 是哪条收藏；onSave 开「存到知识库」的小窗 */
+/** key 是哪条收藏；onSave 是再和助手整理一回 */
 export function openGrown(shell: WindowShell, key: string, at: HTMLElement, onSave: () => void): void {
   const onPlace = (say: string, near: readonly string[]) =>
     pickTopic(shell, at, (to) => void place(shell, say, to), { near, label: '归入哪个主题', align: 'end' });

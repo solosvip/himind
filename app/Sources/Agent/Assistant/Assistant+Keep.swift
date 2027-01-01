@@ -173,29 +173,29 @@ extension Assistant {
                        _ draft: Draft) async -> [Result<KeepPen.Written, AIClient.Failure>] {
         guard !writings.isEmpty else { return [] }
         let pen = KeepPen(library: library, line: line, asker: asker, room: limits.material) { [hands] in await hands.tools.search.closest(in: $0, to: $1) }
-        let left = Mutex(writings.count)
+        let left = Countdown(writings.count)
         draft.begin(.init(kind: .page, what: writings.map(\.use.page).joined(separator: "、")))
         return await withTaskGroup(of: (Int, Result<KeepPen.Written, AIClient.Failure>).self) { group in
-            var written: [Int: Result<KeepPen.Written, AIClient.Failure>] = [:], next = 0
-            func begin() {
-                guard writings.indices.contains(next) else { return }
-                let at = next
-                next += 1
+            var written: [Int: Result<KeepPen.Written, AIClient.Failure>] = [:]
+            for (at, writing) in writings.enumerated() {
+                if at >= 2, let (done, result) = await group.next() { written[done] = result }
                 group.addTask {
-                    (at, await pen.write(writings[at]) {
-                        // 都写到核对这一步了才说在核对
-                        if left.withLock({ $0 -= 1; return $0 }) == 0 { draft.begin(.init(kind: .proof)) }
-                    })
+                    // 都写到核对这一步了才说在核对
+                    (at, await pen.write(writing) { if left.isLast() { draft.begin(.init(kind: .proof)) } })
                 }
             }
-            begin()
-            begin()
-            while let (at, result) = await group.next() {
-                written[at] = result
-                begin()
-            }
+            for await (done, result) in group { written[done] = result }
             return writings.indices.map { written[$0] ?? .failure(LocalTalk.cancelled) }
         }
+    }
+
+    /// 几件同时做的事，做到最后一件时知道
+    private final class Countdown: Sendable {
+        private let left: Mutex<Int>
+
+        init(_ count: Int) { left = Mutex(count) }
+
+        func isLast() -> Bool { left.withLock { $0 -= 1; return $0 == 0 } }
     }
 
     /// 没写进这一页的：它说没收的几样，和他没勾的几条

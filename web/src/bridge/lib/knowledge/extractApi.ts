@@ -12,8 +12,8 @@ export const EXTRACT_TRY_PATH = '/v1/knowledge/extract/try';
 export const KNOWLEDGE_ITEM_PATH = '/v1/knowledge/item';
 
 export interface ExtractApi {
-  /** 打开小窗：勾好了哪几样。wait：等快速决策回来（最多二十秒） */
-  plan(keys: readonly string[], wait?: boolean): Promise<Result<ExtractPlan>>;
+  /** 照一个方向重新拆一条以前问：拆过哪几样、开不开得了始 */
+  plan(key: string, direction: string): Promise<Result<ExtractPlan>>;
   /** 开始：一条收藏一件活 */
   start(keys: readonly string[], directions: readonly string[]): Promise<Result<ExtractStarted>>;
   /** 进度：没做完的全给，做完的给最近几十件，新的在前 */
@@ -36,7 +36,7 @@ export function extractApi(shell: {
   const at = (name: string, value: string) => `${name}=${encodeURIComponent(value)}`;
   const done = (body: unknown) => (accepted(body) ? true : null);
   return {
-    plan: (keys, wait) => shell.send('POST', EXTRACT_PLAN_PATH, { keys, ...(wait && { wait: true }) }, (body) => plan(body) ?? null, '知识库'),
+    plan: (key, direction) => shell.send('POST', EXTRACT_PLAN_PATH, { keys: [key], only: direction }, (body) => plan(body) ?? null, '知识库'),
     start: (keys, directions) => shell.send('POST', EXTRACT_PATH, { keys, directions }, (body) => started(body) ?? null, '知识库'),
     jobs: () => shell.get(EXTRACT_PATH, [], (body) => jobs(body)?.jobs ?? null, '进度'),
     grown: (key) => shell.get(KNOWLEDGE_ITEM_PATH, [at('key', key)], (body) => grown(body) ?? null, '知识库'),

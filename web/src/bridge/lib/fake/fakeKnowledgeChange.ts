@@ -44,13 +44,16 @@ const field = new Map<string, string>();
 let last = '';
 let made = 0;
 
+/** ?kbmore：收藏里又有几条和它讲同一件事的 */
+const moreAsked = () => new URLSearchParams(globalThis.location?.search ?? '').has('kbmore');
+
 export function heldTopic(id: string, make: () => object | null): HeldTopic | null {
   if (merged.has(id)) return null;
   let topic = held.get(id);
   if (!topic) {
     const fresh = make() as HeldTopic | null;
     if (!fresh) return null;
-    topic = { ...structuredClone(fresh), ...(kept.has(id) && { together: kept.get(id)!, more: [] }) };
+    topic = { ...structuredClone(fresh), ...(moreAsked() && { more: [3, 4] }), ...(kept.has(id) && { together: kept.get(id)!, more: [] }) };
     held.set(id, topic);
   }
   last = id;

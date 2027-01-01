@@ -166,17 +166,16 @@ check "视频、文件页收集到了要看的字（防检查空转）：标题�
 check "视频、文件页：界面自己的字，中文和英文字母之间都空了一格（「去 YouTube 看」「3 KB」「12 页」）" "$W.unspaced()"
 check "视频、文件页：信息行的日期写「收藏于 10月16日」「添加于 10月18日」，不写「2026-10-18」" "/添加于 \\d+月\\d+日/.test(document.querySelector('.file-detail .file-facts').textContent) && !/\\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.file-detail .file-facts').textContent)"
 
-# —— 知识库：知识树和左栏、分支页、存到知识库的小窗、本地模型和本地处理
+# —— 知识库：知识树和左栏、分支页、存到知识库摆出来的一屏、本地模型和本地处理
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 expect "写法：打开知识库，知识树画出来了" "document.querySelectorAll('.kt-name').length > 10"
 ab eval "$wording_js; $W.collect(); document.querySelector('.kt-trunk').click()" >/dev/null
 expect "写法：走进一个主干" "document.querySelectorAll('.kt-row').length > 1"
 ab eval "$W.collect(); $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "写法：回到 X" "!!$S.selected()"
-ab eval "$S.hit('KeyL', 'l')" >/dev/null
-expect "写法：按 L，存到知识库的小窗摆好了、方向挑好了" "!!document.querySelector('.sheet .save-row') && !document.querySelector('.sheet .status-dot')"
-ab eval "$W.collect(); [...document.querySelectorAll('.sheet-foot button')].find((b) => b.textContent === '取消').click();
-  $S.\$('[data-foot=settings]').click()" >/dev/null
+ab eval "window.__fakeShell.ai.uses.assistant = 'm00000002'; $S.hit('KeyL', 'l')" >/dev/null
+expect "写法：按 L，助手想好了，摆出来一屏" "!!document.querySelector('.ask-form')"
+ab eval "$W.collect(); $S.\$('.ask-bar [aria-label=收起]').click(); $S.\$('[data-foot=settings]').click()" >/dev/null
 expect "写法：设置" "!!document.querySelector('.settings') && !!document.querySelector('[data-tab=\"模型\"]')"
 ab eval "$W.collect(); document.querySelector('[data-tab=\"模型\"]').click()" >/dev/null
 expect "写法：设置的本地模型" "!!document.querySelector('.settings [data-model=asr]')"
@@ -186,8 +185,8 @@ ab eval "$W.collect(); (document.activeElement ?? document.body).dispatchEvent(n
   bubbles: true, cancelable: true })); $S.\$('.set-nav [data-tab=\"AI 功能\"]').click()" >/dev/null
 expect "写法：设置的本地处理" "!!document.querySelector('.settings [data-group=\"什么时候处理\"]')"
 ab eval "$W.collect()" >/dev/null
-check "知识库收集到了要看的字（防检查空转）：左栏、知识树、存到知识库的小窗、本地模型和本地处理" "(() => {
-  const want = ['知识树', '最近更新', '待归类', '存到知识库', '开始',
+check "知识库收集到了要看的字（防检查空转）：左栏、知识树、存到知识库摆出来的一屏、本地模型和本地处理" "(() => {
+  const want = ['知识树', '最近更新', '待归类', '存到知识库', '以后做什么事用得上它', '从收藏里补上的', '按推荐写',
     '语义搜索', '本地语音识别', '了解更多', '仅在接通电源时处理'];
   return want.every((s) => $W.texts.has(s)) || JSON.stringify(want.filter((s) => !$W.texts.has(s)));
 })()"

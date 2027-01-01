@@ -5,25 +5,19 @@ import { spaced } from '../../shared';
 export interface FirstFacts {
   /** 收了几条 */
   saved: number;
-  /** 拆解、沉淀各发给谁（服务商，或者本机 AI 工具的名字）；没选是 null，没问到是 undefined */
-  split: string | null | undefined;
-  settle: string | null | undefined;
-  /** 哪个拆解方向的内容会归入知识树（开着的头一个）；一个都没开是 null */
-  direction: string | null;
-  /** 拆出来几条内容，里头几条是会归入知识树的方向拆的；待归类几项 */
-  entries: number;
-  fitting: number;
+  /** 助手用的模型发给谁（服务商，或者本机 AI 工具的名字）；没选是 null，没问到是 undefined */
+  model: string | null | undefined;
+  /** 待归类几项，树上已经有的主干 */
   waiting: number;
-  /** 树上已经有的主干 */
   trunks: readonly string[];
-  /** 正在拆、正在归的几条收藏；整队停住了的原因；没拆成、没归成的几条 */
+  /** 正在照方向拆、正在归的几条收藏（其他 AI 拆进来的、重新拆解的）；整队停住了的原因；没拆成、没归成的几条 */
   splitting: number;
   settling: number;
   paused: string | null;
   failed: number;
 }
 
-/** 点了去哪：设置里选模型、设置「知识库」（拆解方向、自动读取）、收藏的列表、待归类、拆解进度 */
+/** 点了去哪：设置里选模型、设置「知识库」（自动读取）、收藏的列表、待归类、拆解进度 */
 export type FirstGo = 'models' | 'directions' | 'items' | 'waiting' | 'progress';
 
 export interface FirstStep {
@@ -47,49 +41,32 @@ export interface FirstWords {
   /** 现在是第几步 */
   at: number;
   next: FirstNext;
-  /** 会把什么发给谁：拆解一行、沉淀一行 */
+  /** 会把什么发给谁，一行一样 */
   sends: readonly string[];
 }
 
 const PROGRESS = { button: '查看进度', go: 'progress' } as const;
-const MODELS = { button: '前往设置', go: 'models' } as const;
-const ITEMS = { button: '前往收藏', go: 'items' } as const;
 
 /** 现在该做的一件：停住的、正在做的最先说，再是等用户点头的，再是还没弄好的 */
-function nextOf({ saved, split, settle, direction, entries, fitting, waiting, splitting, settling, paused, failed }: FirstFacts): FirstNext {
-  if (paused !== null) return { text: paused, state: 'failed', ...PROGRESS };
-  if (splitting) return { text: `正在拆解 ${splitting} 条收藏`, state: 'running', ...PROGRESS };
-  if (settling) return { text: `正在归入知识树 ${settling} 条`, state: 'running', ...PROGRESS };
-  if (waiting) return { text: `${waiting} 项内容等待归类`, button: '前往待归类', go: 'waiting' };
-  if (split === null) return { text: `选择拆解${settle === null ? '和沉淀' : ''}使用的模型`, ...MODELS };
-  if (settle === null) return { text: '选择沉淀使用的模型', ...MODELS };
-  if (failed) return { text: `${failed} 条收藏处理失败`, state: 'failed', ...PROGRESS };
-  if (direction === null) return { text: '没有开启会归入知识树的拆解方向', button: '前往设置', go: 'directions' };
-  // 归得进的拆过、树还空着：全撤回了，或者归不上去，不能怪没选中
-  if (entries && !fitting) return { text: `拆解时选中「${direction}」，才会归入知识树`, ...ITEMS };
-  return { text: saved ? '在任意一条收藏下方点「存到知识库」' : '保存收藏后，在它下方点「存到知识库」', ...ITEMS };
+function nextOf({ saved, model, waiting, splitting, settling, paused, failed }: FirstFacts): [at: number, next: FirstNext] {
+  if (paused !== null) return [splitting || !settling ? 1 : 2, { text: paused, state: 'failed', ...PROGRESS }];
+  if (splitting) return [1, { text: `正在拆解 ${splitting} 条收藏`, state: 'running', ...PROGRESS }];
+  if (settling) return [2, { text: `正在归入知识树 ${settling} 条`, state: 'running', ...PROGRESS }];
+  if (waiting) return [2, { text: `${waiting} 项内容等待归类`, button: '前往待归类', go: 'waiting' }];
+  if (model === null) return [0, { text: '选择助手使用的模型', button: '前往设置', go: 'models' }];
+  if (failed) return [1, { text: `${failed} 条收藏处理失败`, state: 'failed', ...PROGRESS }];
+  return [1, { text: saved ? '在任意一条收藏下方点「存到知识库」' : '保存收藏后，在它下方点「存到知识库」', button: '前往收藏', go: 'items' }];
 }
-
-function sendsOf({ split, settle }: FirstFacts): string[] {
-  return [
-    `拆解时将标题、正文、文字稿、图片中的文字发送给${spaced(split ?? '所选模型')}`,
-    `沉淀时将拆出的内容和其他收藏中相近的段落发送给${spaced(settle ?? '所选模型')}`,
-  ];
-}
-
-const STEP_OF: Record<FirstGo, number> = { models: 0, directions: 1, items: 1, waiting: 2, progress: 1 };
 
 export function firstWords(facts: FirstFacts): FirstWords {
-  const { split, settle, entries, waiting, trunks, splitting, settling } = facts;
-  const next = nextOf(facts);
-  // 停住的那一队是在归的，也算走到了第三步
-  const at = next.go === 'progress' && !splitting && settling ? 2 : STEP_OF[next.go];
-  const names = [split, settle].filter((one) => typeof one === 'string');
-  const [chosen, taken, rooted] = [names.length === 2, entries > 0, trunks.length > 0];
+  const { model, waiting, trunks } = facts, [at, next] = nextOf(facts), rooted = trunks.length > 0;
   const steps: FirstStep[] = [
-    { name: '选择模型', done: chosen, note: chosen ? [...new Set(names)].join('、') : '拆解和沉淀各选一个', go: 'models' },
-    { name: '拆解收藏', done: taken, note: taken ? `已拆出 ${entries} 条内容` : '在收藏下方点「存到知识库」', go: 'items' },
-    { name: '确认主干', done: rooted, note: rooted ? trunks.join('、') : waiting ? `${waiting} 项待归类` : 'AI 提出，由你确认', go: 'waiting' },
+    { name: '选择模型', done: typeof model === 'string', note: model ?? '用于助手', go: 'models' },
+    { name: '选择收藏', done: false, note: '在收藏下方点「存到知识库」', go: 'items' },
+    { name: '确认用途', done: rooted, note: rooted ? trunks.join('、') : waiting ? `${waiting} 项待归类` : '助手先给出建议，确认后写成主题', go: waiting ? 'waiting' : 'items' },
   ];
-  return { steps: steps.map((step, i) => (i === at && !step.done ? { ...step, note: '' } : step)), at, next, sends: sendsOf(facts) };
+  return {
+    steps: steps.map((step, i) => (i === at && !step.done ? { ...step, note: '' } : step)), at, next,
+    sends: [`整理时将这条收藏和相关收藏的文字，以及最近收藏的标题发送给${spaced(model ?? '所选模型')}`],
+  };
 }

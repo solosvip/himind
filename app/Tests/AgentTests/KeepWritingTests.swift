@@ -31,7 +31,7 @@ import Testing
         let table = #"{"节":"水量","头":["天气","浇几回"],"行":[{"格":["晴天","一回"],"出处":\#(Keep.cite("9901", "一次浇透"))},{"格":["阴天"],"出处":[]},{"格":["",""]}]}"#
         let rows = [section("浇水", [Keep.water]), section("「有争议」", [Keep.pot]), section("浇水", [Keep.pot, Keep.row("空的", "", "[]")])]
         let draft = try Self.draft(#"{"一句":"盆要大。","节":[\#(rows.joined(separator: ","))],"表":[\#(table)],"原图":["x/9902","x/777"],"没写进来":[{"什么":"《搬家》"}]}"#)
-        #expect(draft.sections.map(\.name) == ["浇水", "要点"] && draft.sections[0].rows.map(\.label) == ["什么时候浇", "花盆"], "\(draft.sections)")
+        #expect(draft.sections.map(\.name) == ["浇水", "基本情况"] && draft.sections[0].rows.map(\.label) == ["什么时候浇", "花盆"], "\(draft.sections)")
         #expect(draft.tables.first?.rows.map(\.cells) == [["晴天", "一回"], ["阴天", ""]] && draft.shots == ["x/9902"], "\(draft)")
         #expect(draft.left == [.init(title: "搬家", why: "")] && draft.handy == nil && draft.line == "盆要大")
     }

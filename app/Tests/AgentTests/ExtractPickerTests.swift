@@ -3,7 +3,7 @@ import Shared
 import Testing
 @testable import Agent
 
-// 打开拆解小窗时替用户勾方向（知识库第 02 张）：开着的方向各问快速决策一道是非题。假的决策模型，内容全是编的。
+// 没说照哪个方向拆时替他挑（知识库第 02 张）：开着的方向各问快速决策一道是非题。假的决策模型，内容全是编的。
 @Suite struct ExtractPickerTests {
     struct Setup {
         let run: ExtractTests.Run
@@ -38,6 +38,14 @@ import Testing
         #expect(used.status == 200, "\(used.body)")
         let directions = try await run.library.knowledgeDirections().directions.filter(\.on)
         return Setup(run: run, fake: fake, picker: ExtractPicker(library: run.library, models: run.agent.agent.ai), items: items, directions: directions)
+    }
+
+    @Test("方向已经定了的（窗口里重新拆解一份）：就是那一个，一问都不问") func asksNothing() async throws {
+        let setup = try await Self.start(["讲磨豆子的一条"])
+        defer { setup.stop() }
+        let keys: JSONValue = .array([.string("x/201")]), only = setup.directions[1].id
+        let plan = try await ExtractTests.post(setup.run, KnowledgeAPI.extractPlan, ["keys": keys, "only": .string(only)])
+        #expect(plan.body["checked"] == .array([.string(only)]) && plan.body["thinking"] == .null && setup.asked.isEmpty, "\(plan.body)")
     }
 
     @Test("开着的方向各问一道，过半的才勾；几条一起时哪一条说有就勾上；同一批不重问") func picksAboveHalf() async throws {

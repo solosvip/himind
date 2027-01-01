@@ -168,27 +168,19 @@ import Testing
         #expect(state.month == .init(items: 0) && state.each != nil, "\(state)")
     }
 
-    @Test("存到知识库的小窗：开着的时候说其中几条没读过，点了就读；读过的、没开的时候不说") func picks() async throws {
+    @Test("点名要读的几条：点了就读，读过的不再读一遍") func picks() async throws {
         let run = try await S.start(Model([]), on: false)
         defer { run.agent.stop() }
         try await Self.save(run, 101...102)
-        func unread() async throws -> JSONValue {
-            let keys = JSONValue.object(["keys": .array([.string("x/101"), .string("x/102")])])
-            return try await run.agent.post(KnowledgeAPI.extractPlan, keys, origin: nil).body["unread"]
-        }
-        #expect(try await unread() == .null)
         run.clock.advance(seconds: 5)
         try await S.turn(run, true)
-        #expect(try await unread() == .int(2))
         let state = try await S.act(run, .init(action: .read, keys: ["x/102"]))
         #expect(state.older == 1, "\(state)")
         await S.settle(run)
         #expect(Self.reads(run) == 1)
-        #expect(try await unread() == .int(1))
         try await S.act(run, .init(action: .read, keys: ["x/101", "x/102"]))
         await S.settle(run)
         #expect(Self.reads(run) == 2, "读过的不再读一遍")
-        #expect(try await unread() == .null)
     }
 
     @Test("试了几回都没读成的：写着有几条，不算在排着的里；点了重试再来") func fails() async throws {

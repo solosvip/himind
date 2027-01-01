@@ -52,6 +52,7 @@ interface WireLine {
   deeds?: WireDeed[];
   form?: WireForm;
   chosen?: FormChosen[];
+  keep?: { items: readonly number[]; topic?: string };
 }
 
 export interface FakeAssistantControls {
@@ -62,6 +63,8 @@ export interface FakeAssistantControls {
   outcome: Pick<WireLine, 'answer'> & Partial<Pick<WireLine, 'state' | 'problem' | 'refs' | 'deeds'>> | null;
   /** 每句是在哪儿说的，照先后 */
   places: AssistantPlace[];
+  /** 每回要整理的是哪几条、补进哪一页 */
+  kept: { items: readonly number[]; topic?: string }[];
 }
 
 export type FakeAssistantAround = Omit<FakeReportsAround, 'prompts'> & Omit<FakeEditsAround, 'daily'> & FakeDeedsAround & FakeKeepAround;
@@ -77,7 +80,7 @@ export function fakeAssistant(around: FakeAssistantAround) {
   const { items, moved } = around, reports = fakeReports({ ...around, prompts: () => around.prompted().list });
   const edits = fakeEdits({ ...around, daily: () => around.settings().automatic.check }), deeds = fakeDeeds(around), keep = fakeKeep(around);
   let nextLine = 1, nextTalk = 1;
-  const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [] };
+  const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [], kept: [] };
   const no = (status: number, error: string) => ({ status, body: { error } });
   const yes = (body: unknown) => ({ status: 200, body });
   /** 哪一句改过哪份报告 */
@@ -339,8 +342,15 @@ export function fakeAssistant(around: FakeAssistantAround) {
     if (path === ASSISTANT_KEEP_PATH) {
       const made = keep.begin(body.items ?? [], body.topic);
       if (!made) return no(404, '找不到这条收藏');
+      const to = { items: body.items!, ...(body.topic && { topic: body.topic }) };
+      controls.kept.push(to);
       const line = begin(body.topic ? '补进知识库的这一页' : '存到知识库', { quote: made.title });
-      walk(line, [{ kind: 'read', what: made.title }, ...made.steps], () => ({ answer: made.answer, form: made.form }));
+      walk(line, [{ kind: 'read', what: made.title }, ...made.steps], () => {
+        // 没想成的带着是哪几条，重试照它
+        const failed = controls.outcome && { ...controls.outcome, keep: to };
+        controls.outcome = null;
+        return failed ?? { answer: made.answer, form: made.form };
+      });
       return yes({ ...line });
     }
     if (path === ASSISTANT_FORM_PATH) {

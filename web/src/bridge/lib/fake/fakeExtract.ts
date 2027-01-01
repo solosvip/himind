@@ -1,7 +1,7 @@
 // 假外框的拆解（后台那边是 /v1/knowledge/extract…，样例 app/Tests/Samples/knowledge/extract.json）：
-// 小窗问勾哪几样、开始、进度自己一步步往下走、停下和重试、读不懂时 AI 的原话、一条收藏拆出了什么。
-// 假装的：先照默认勾长到知识树的那一样，想一下再加「提示词」；一件活拆完归进知识树上现成的一个主题，等一下、把那一页写完才算做完。
-// 检查照 __fakeShell.extract 摆：先不先说在想、开不了始的话、下一件出什么岔子。
+// 重新拆解以前问的、开始、进度自己一步步往下走、停下和重试、读不懂时 AI 的原话、一条收藏拆出了什么。
+// 假装的：一件活拆完归进知识树上现成的一个主题，等一下、把那一页写完才算做完。
+// 检查照 __fakeShell.extract 摆：开不了始的话、下一件出什么岔子、直接放几件进度。
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
 import { everyTopic, fakeTree, grownBefore } from './fakeKnowledge';
@@ -33,10 +33,6 @@ export interface FakeJob {
 }
 
 export interface FakeExtractControls {
-  /** 头一回问勾哪几样时，先说在想 */
-  thinking: boolean;
-  suggested: string[];
-  why: string | null;
   note: string | null;
   /** 写上字就开不了始 */
   cannot: string | null;
@@ -46,6 +42,8 @@ export interface FakeExtractControls {
   jobs: FakeJob[];
   /** 每一回开始发来的 */
   started: { keys: string[]; directions: string[] }[];
+  /** 别的 AI 拆进来几条（来源/平台编号），照哪几个方向 */
+  begin(keys: string[], directions: string[]): void;
   /** 直接换上这一批进度，推一声（摆「三十条里两条没成」那种场面） */
   put(jobs: FakeJob[]): void;
 }
@@ -54,8 +52,6 @@ export interface FakeExtractHooks {
   items(): readonly WireItem[];
   /** 知识库变了：推一声 */
   push(ids: string[]): void;
-  /** 开着自动读取时，这几条里没读过的几条 */
-  unread(keys: readonly string[]): number;
 }
 
 const NO_MODEL = '未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择';
@@ -79,14 +75,12 @@ export function fakeExtract(hooks: FakeExtractHooks) {
   // 任务号每开一页从别处起：后台的号不重样，「看过了」记在浏览器里，重开一页不能撞上上一页的
   let made = Math.floor(Math.random() * 1e8) * 10;
   const controls: FakeExtractControls = {
-    thinking: true,
-    suggested: ['d0000000001', 'd0000000002'],
-    why: '讲了能照做的步骤，还给了一段能直接用的提示词',
     note: null,
     cannot: null,
     next: 'done',
     jobs: [],
     started: [],
+    begin: (keys, directions) => void start(keys, directions),
     put(jobs) {
       controls.jobs = jobs;
       hooks.push(jobs.map((job) => job.id));
@@ -174,34 +168,29 @@ export function fakeExtract(hooks: FakeExtractHooks) {
       ...(grows ? { says: now.says } : {}),
     };
   };
-  const plan = (keys: string[], waited: boolean): FakeReply | Promise<FakeReply> => {
+  const plan = (keys: string[]): FakeReply => {
     const split: Record<string, number> = {}, had = keys.length === 1 ? grown(keys[0]!) : null;
     for (const one of had?.entries ?? []) split[one.direction.id] = (split[one.direction.id] ?? 0) + 1;
     const splitOf = ([direction, entries]: [string, number]) => ({ direction, entries, ...(direction === SETTLES ? { says: had?.says?.length ?? 0 } : {}) });
-    const common = { split: Object.entries(split).map(splitOf), ...(controls.note ? { note: controls.note } : {}),
-      ...(hooks.unread(keys) ? { unread: hooks.unread(keys) } : {}) };
-    const first = controls.suggested.slice(0, 1);
-    if (controls.cannot) return { status: 200, body: { checked: first, cannot: controls.cannot, ...common } };
-    if (controls.thinking && !waited) return { status: 200, body: { checked: first, thinking: true, ...common } };
-    const answer = { status: 200, body: { checked: controls.suggested, ...(controls.why ? { why: controls.why } : {}), ...common } };
-    return waited ? new Promise((done) => later('extractPlan', () => done(answer))) : answer;
+    const { note, cannot } = controls;
+    return { status: 200, body: { split: Object.entries(split).map(splitOf), ...(note ? { note } : {}), ...(cannot ? { cannot } : {}) } };
   };
 
   return {
     controls,
-    answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
+    answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | null {
       const placed = method === 'POST' && path === KNOWLEDGE_CHANGE_PATH ? placeSay(raw, everyTopic()) : null;
       if (placed) hooks.push(placed.body.topics.length ? placed.body.topics : ['r0000009999']);
       if (placed) return placed;
       if (!path.startsWith('/v1/knowledge/extract') && path !== '/v1/knowledge/item') return null;
-      const sent = JSON.parse(raw || '{}') as { keys?: string[]; directions?: string[]; wait?: boolean; id?: string };
+      const sent = JSON.parse(raw || '{}') as { keys?: string[]; directions?: string[]; id?: string };
       if (method === 'GET') {
         if (path === '/v1/knowledge/item') return { status: 200, body: grown(query.get('key') ?? '') };
         if (path === '/v1/knowledge/extract') return { status: 200, body: { jobs: controls.jobs } };
         if (path === '/v1/knowledge/extract/heard') return { status: 200, body: { text: '好的，我来看看这条收藏。下面是我整理的几点：\n1. 先磨细一格\n2. ……' } };
         return null;
       }
-      if (path === '/v1/knowledge/extract/plan') return plan(sent.keys ?? [], !!sent.wait);
+      if (path === '/v1/knowledge/extract/plan') return plan(sent.keys ?? []);
       if (path === '/v1/knowledge/extract') {
         if (controls.cannot) return { status: 409, body: { error: controls.cannot } };
         return { status: 200, body: { jobs: start(sent.keys ?? [], sent.directions ?? []) } };

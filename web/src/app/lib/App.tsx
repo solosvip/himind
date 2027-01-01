@@ -33,7 +33,7 @@ import { CommandPalette, openCommandPalette } from '../../command-palette';
 import { DropVeil } from '../../drop';
 import { createItemsFeed, findItem, orderTime, ranked } from '../../item-list';
 import { useInbox } from '../../inbox';
-import { ProgressSheet, SaveSheet, useAnnounceDone } from '../../save-to-library';
+import { ProgressSheet, ResplitSheet, useAnnounceDone } from '../../save-to-library';
 import { stepEntry, useIdeaState, useSourceMarks } from '../../library';
 import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
@@ -487,7 +487,7 @@ export function App({ shell }: { shell: WindowShell }) {
       <SwipeNav can={(dir) => canGo(nav, dir)} go={(dir) => (dir === 'back' ? navBack() : navForward())} />
       {filing.dragLayer}
       <ImageViewer shell={shell} />
-      <SaveSheet shell={shell} openSettings={openTab} />
+      <ResplitSheet shell={shell} openSettings={openTab} />
       <ProgressSheet shell={shell} openSettings={openTab} openPage={(path) => navGo(kbPage(path))} />
       <AskLayer {...{ shell, layout, width, openTab }} nav={itemNav} title={titleOf(nav.page)} picked={picked.map((one) => one.id)}
         search={searchData} fallbackSource={sourceId} reach={browse.reach} narrow={chooseFilter} />

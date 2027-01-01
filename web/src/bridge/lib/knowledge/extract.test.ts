@@ -4,10 +4,10 @@ import itemSample from '../../../../../app/Tests/Samples/knowledge/item.json';
 import { grown, heard, jobs, plan, started, tried } from './extract';
 
 describe('拆解的消息：后台给的样例都读得懂', () => {
-  it('打开小窗：先照默认勾、还在想；想好了带一句为什么；开不了始写清为什么', () => {
+  it('重新拆解以前问到的：拆过哪几样；视频还没转文字的先说一声；开不了始写清为什么', () => {
     const [first, second, third] = sample.plan.map((one) => plan(one)!);
-    expect(first).toMatchObject({ checked: ['d0000000001'], thinking: true, why: null, cannot: null, split: [] });
-    expect(second).toMatchObject({ thinking: false, why: '讲了能照做的步骤', split: [{ direction: 'd0000000001', entries: 1, says: 9 }] });
+    expect(first).toEqual({ split: [], cannot: null, note: null });
+    expect(second).toMatchObject({ split: [{ direction: 'd0000000001', entries: 1, says: 9 }] });
     expect(second!.note).toContain('还没转成文字');
     expect(third!.cannot).toContain('未选择模型');
   });

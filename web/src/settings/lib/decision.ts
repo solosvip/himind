@@ -79,7 +79,7 @@ export function recipientOf(ai: AIModels, id: string): string {
   return model ? providerOf(model.url) : id === CHATGPT_ID ? 'ChatGPT' : (nameOf(ai, id) ?? id);
 }
 
-// 点「存到知识库」会把那条收藏发过去帮着勾拆解方向，以前的收藏也算：下面两句都不写「不发送以前的收藏」。
+// 其他 AI 把收藏拆进知识库时，会把那条发过去挑拆解方向，以前的收藏也算：下面两句都不写「不发送以前的收藏」。
 
 /** 打开「AI 自动填写」收藏原因以前弹的那一句（第 14 张）：以前同意的只说了归类，多发原因的名称要另外同意 */
 export function reasonAgreement(ai: AIModels, id: string): ConfirmOptions {
@@ -106,7 +106,7 @@ export function agreement(ai: AIModels, id: string): ConfirmOptions {
       ['一同发送', '分类的名称和说明、收藏原因的名称、拆解方向的说明'],
       ['不发送', '图片、视频'],
     ],
-    detail: '存入新收藏后自动归类、填写收藏原因、识别提示词；点「存到知识库」时，用这条收藏的开头（最多 4000 字）选出合适的拆解方向。可随时停用。',
+    detail: '存入新收藏后自动归类、填写收藏原因、识别提示词；其他 AI 将收藏拆进知识库时，用这条收藏的开头（最多 4000 字）选出合适的拆解方向。可随时停用。',
     confirmLabel: '允许并使用',
     tone: 'choice',
     // 在填写窗口里按 ↩ 保存以后紧接着弹它：焦点停在「取消」上，多按一下 ↩ 不算同意

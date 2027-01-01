@@ -19,7 +19,7 @@ describe('功能分配里列哪几样', () => {
     // 语义搜索：接口的只认字，画面得用本地模型
     expect(desc('semanticSearch', 'semantic')).toBe('在本机按含义搜索文字、图片和视频画面');
     expect(desc('semanticSearch', 'm1')).toContain('图片和视频画面需使用本地模型');
-    expect(desc('knowledgeSplit', 'm1')).toBe('按拆解方向，从收藏中提取内容');
+    expect(desc('knowledgeSplit', 'm1')).toBe('重新拆解，或其他 AI 将收藏拆进知识库时使用');
     expect(desc('quickDecide', 'm1')).toContain('准确度不如专门的决策模型');
     expect(desc('quickDecide', 'm2')).toBe('按内容将收藏放进合适的分类');
     // 认提示词和归类是同一次提问：没选自动归类的，写着「自动找出」就是假话

@@ -69,7 +69,7 @@ import Testing
         try await mac.save("别的", ["图片/1.webp"])
         try await mac.backUp()
         // 删的两个和一个 15 MB 的挤在同一个包里，不到半成：restic 平常不清这种包，选了删除的要真清掉
-        let item = try await mac.save("一条", ["图片/1.webp", "图片/2.webp", "视频/3.mp4"], bytes: 50_000)
+        let item = try await mac.save("一条", ["图片/1.webp", "图片/2.webp", "视频/3.mp4"], bytes: 200_000)
         var big = Data(count: 15_000_000)
         big.withUnsafeMutableBytes { arc4random_buf($0.baseAddress!, $0.count) }
         try big.write(to: mac.root.appending(path: "\(Self.folder("一条"))/大.bin"))
@@ -81,7 +81,9 @@ import Testing
         #expect(before.filter { $0.files.contains("\(Self.folder("一条"))/图片/1.webp") }.count == 4)
         let data = Self.size(disk.appending(path: "\(BackupAPI.folderName)/data"))
         try await erase(mac, ["一条"])
-        #expect(Self.size(disk.appending(path: "\(BackupAPI.folderName)/data")) < data - 80_000, "防：只清了整包没人用的")
+        // 删完会再备一份，里面有新的数据库：量的时候给它留出地方
+        let left = Self.size(disk.appending(path: "\(BackupAPI.folderName)/data"))
+        #expect(left < data - 300_000, "防：只清了整包没人用的。原来 \(data)，现在 \(left)")
         let after = try await D.versions(disk)
         let gone = Set(["\(Self.folder("一条"))/图片/1.webp", "\(Self.folder("一条"))/视频/3.mp4"])
         for version in before {

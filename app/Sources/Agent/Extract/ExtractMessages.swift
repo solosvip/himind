@@ -77,7 +77,7 @@ extension Knowledge {
         var jobs: [One]
     }
 
-    /// 打开「存到知识库」小窗要的几样
+    /// 开始拆以前要的几样
     struct ExtractPlan: Codable, Sendable, Equatable {
         /// 这条已经照哪个方向拆过、几份；拆出来的都长在树上的那个方向另写几句
         struct Had: Codable, Sendable, Equatable {
@@ -96,8 +96,6 @@ extension Knowledge {
         var cannot: String?
         /// 能开始，先让用户知道的一句
         var note: String?
-        /// 开着「每存一条，自己读一遍」时：其中还没读过的几条，点「读进知识树」补读。没开、都读过的不写
-        var unread: Int?
     }
 
     /// 试跑到哪了

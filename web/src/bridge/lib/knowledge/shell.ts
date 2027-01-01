@@ -5,7 +5,7 @@ import { studyApi, type StudyApi } from './study';
 
 export interface KnowledgeShell {
   knowledge: KnowledgeApi;
-  /** 存到知识库：拆、进度、试跑 */
+  /** 照拆解方向拆：重新拆解、进度、试跑 */
   extract: ExtractApi;
   /** 自动读取：开关、读到哪了、花了多少、补读以前的 */
   study: StudyApi;

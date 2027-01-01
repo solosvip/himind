@@ -1,5 +1,5 @@
 # 全链路检查的一段（知识库第 17 张）：打开「自动读取」，存一条，什么都不用点，himind 自己读一遍写进知识树；来了新说法，旧的那句跟着改。
-# 没选模型时开关打不开 → 选好、打开，以前存的一条不读 → 以前的一条在小窗里点了才读：新的一页没地方放，点头加一根主干 →
+# 没选模型时开关打不开 → 选好、打开，以前存的一条不读 → 以前的一条点了名才读：新的一页没地方放，点头加一根主干 →
 # 打开以后才存的一条自己读：旧的那句换成新的、原来那句划掉留着，右下角说一声 → 「最近更新」里撤回这一回，旧的那句回来 → 叫它写最上面的「结论」→ 关掉。
 # 收藏是编的，模型是本机的假 AI 服务（怎么答在 假读收藏模型.py）。刚存进来的要歇 20 秒才读：存早一点，等的时候先走别的几步。
 # 用户改了页上一句、整句跟着改的那一问要歇两分钟，这里等不到，由后台的检查管（TopTests、RewordingTests）；「结论」平常要够八句、也要歇，这里照主题页的「重试」叫它马上写。
@@ -33,19 +33,12 @@ expect "打开：以前存的只说还有几条没读，一条都没开始（防
 save 9702 e2e_thinner "粉水比改用 1 比 16，1 比 15 太浓。浅烘的豆子要多加 10 克水。"
 expect "打开以后存的一条：排着等读（防：后台不知道存进来了一条）" "$(study_row now)?.querySelector('.set-label')?.textContent.endsWith('还剩 1 条') === true"
 
-# —— 以前的一条，点了才读
+# —— 以前的一条，点名了才读
+code=$(curl -s -o $work/读.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  --data '{"action": "read", "keys": ["x/9701"]}' "http://127.0.0.1:$agent_port/v1/knowledge/study")
+[[ $code == 200 ]] || { print -r -- "✗ 没能叫它读以前的一条（$code）：$(<$work/读.json)"; exit 1; }
 ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null
 expect "离开设置" "!document.querySelector('.settings')"
-ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
-open_saved e2e_ratio 手冲粉水比
-ev "$book.click(); true" >/dev/null
-expect "以前的一条：小窗里有「读进知识树」，先勾着" "document.querySelector('$in_sheet .save-row[data-direction=read][aria-checked=true] .save-name')?.textContent === '读进知识树'"
-ev "for (const row of document.querySelectorAll('$in_sheet .save-row[aria-checked=true]:not([data-direction=read])')) row.click(); true" >/dev/null
-expect "一个方向都不拆、只读：能开始，不用再选拆解的模型（防：读用的是另一个模型，却说还没选）" \
-  "document.querySelectorAll('$in_sheet .save-row[aria-checked=true]').length === 1
-    && !!document.querySelector('$in_sheet .sheet-foot [data-variant=primary]:enabled')"
-ev "document.querySelector('$in_sheet .sheet-foot [data-variant=primary]').click(); true" >/dev/null
-expect "点「开始」：小窗收起" "!document.querySelector('$in_sheet')"
 ev "document.querySelector('.sb-nav [data-kb]').click(); true" >/dev/null
 kb_row waiting
 heap="document.querySelector('.kb-wt-loose')"

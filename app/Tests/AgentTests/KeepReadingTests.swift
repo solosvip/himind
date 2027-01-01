@@ -32,7 +32,7 @@ import Testing
         #expect(KeepWords.title(in: place) == "番茄、黄瓜《一起种》 等 2 条")
         #expect(KeepWords.keys(in: KeepWords.place([items[1]], page: nil))?.topic == nil)
         #expect(KeepWords.keys(in: "随便说了一句") == nil && KeepWords.keys(in: nil) == nil)
-        #expect(KeepWords.brief("种番茄最要紧的是盆够大，别的都好说，水和光照跟着天气走就行") == "种番茄最要紧的是盆够大…", "断在标点上")
+        #expect(KeepWords.brief("种番茄最要紧的是盆够大，别的都好说，水和光照跟着天气走就行") == "种番茄最要紧的是盆够大，别的都好说…", "断在标点上")
         #expect(KeepWords.brief("短的不截") == "短的不截" && KeepWords.sentence("讲怎么浇水") == "讲怎么浇水。" && KeepWords.sentence("行吗？") == "行吗？")
     }
 
