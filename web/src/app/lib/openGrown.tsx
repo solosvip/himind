@@ -13,7 +13,7 @@ import { openTopic } from '../../topic-page';
 export function openGrown(shell: WindowShell, key: string, at: HTMLElement, onSave: () => void): void {
   const onPlace = (say: string, near: readonly string[]) =>
     pickTopic(shell, at, (to) => void place(shell, say, to), { near, label: '归入哪个主题', align: 'end' });
-  openPanel(at, (close) => <Here {...{ shell, itemKey: key, onSave, onPlace, close }} />, { align: 'end', label: '已拆出的内容' });
+  openPanel(at, (close) => <Here {...{ shell, itemKey: key, onSave, onPlace, close }} />, { align: 'end', label: '已存到知识库的内容' });
 }
 
 /** 没上树的一句归入一个主题：说一声，去得了那一页，也能撤销 */

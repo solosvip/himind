@@ -219,7 +219,7 @@ export function GrownPanel({ grown, onTopic, onWaiting, onPlace, onEntry, onOrig
           </Button>
         )}
         <Button variant="plain" onClick={onSave}>
-          存到知识库
+          再整理一次
         </Button>
         {onTree + left.length > 0 && (
           <Button variant="plain" className="grown-remove" onClick={onRemove}>

@@ -51,7 +51,7 @@ expect "返回：那一页换成下一步，写明会发给谁" \
 # —— 第一条：拆、待归类、加主干、归上去
 ev "document.querySelector('.kt-first .kt-next button').click(); true" >/dev/null
 save_to_kb 9601 e2e_brew 水温先提到
-expect "拆好了：那本书写着拆出 1 句说法（防：外框不转这条路、后台没去问模型、答的读不懂）" "$book?.dataset.tip === '已拆出 1 句说法' || $book?.dataset.tip"
+expect "拆好了：那本书写着存进去 1 句说法（防：外框不转这条路、后台没去问模型、答的读不懂）" "$book?.dataset.tip === '已存到知识库：1 句说法' || $book?.dataset.tip"
 ev "$book.click(); true" >/dev/null
 expect "点它：列着拆出的那一句；一根主干都没有时归不上去，写着待归类（防：拆出来没处看，不知道去哪点头）" \
   "document.querySelector('$left button')?.textContent === '水温先提到 93 度待归类' || document.querySelector('$left')?.textContent"

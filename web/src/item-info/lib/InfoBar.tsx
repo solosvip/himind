@@ -39,7 +39,7 @@ export interface InfoBarProps {
   reveal(): void;
   /** 查证以后的总评，点了看它的原文哪句能信；没查证过是 null */
   verdict: { text: string; open(): void } | null;
-  /** 知识库：这一条拆出了多少（「17 句说法、3 条其他内容」；没拆过是空的），点了做什么；button 是点的那颗 */
+  /** 知识库：这一条存进去多少（「17 句说法、3 条其他内容」；没存过是空的），点了做什么；button 是点的那颗 */
   kb: { got: string; open(button: HTMLElement): void };
 }
 
@@ -103,7 +103,7 @@ export function InfoBar(props: InfoBarProps) {
           icon={kb.got ? 'bookFill' : 'book'}
           iconSize="md"
           pressed={!!kb.got}
-          label={kb.got ? `已拆出 ${kb.got}` : '存到知识库'}
+          label={kb.got ? `已存到知识库：${kb.got}` : '存到知识库'}
           shortcut={kb.got ? undefined : key('kb')}
           data-act="kb"
           onClick={from(kb.open)}

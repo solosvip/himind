@@ -176,7 +176,7 @@ done
 ab set viewport 1440 900 >/dev/null
 ab eval "$K.esc()" >/dev/null
 expect "关掉进度窗口：侧栏不再写拆解" "!$K.sheet() && $K.tasks() === ''"
-expect "详情底下那颗按下了，悬停写拆出了多少" "$K.button().getAttribute('aria-pressed') === 'true' && $K.button().dataset.tip === '已拆出 9 句说法、2 条其他内容'"
+expect "详情底下那颗按下了，悬停写存进去多少" "$K.button().getAttribute('aria-pressed') === 'true' && $K.button().dataset.tip === '已存到知识库：9 句说法、2 条其他内容'"
 ab eval "window.__topic = $K.fake().jobs[0].grew[0].topic.name; $K.toastAct('已补充到', '查看')" >/dev/null
 expect "提示条的「查看」：到那个主题的页面" "document.querySelector('.tp-art h1')?.textContent === window.__topic"
 no_page_errors "存到知识库：进度和结果"
