@@ -194,6 +194,8 @@ actor PromptGatherer {
         }
         // 问到一半用户换了模型、不用了：是原来那个模型的事，不拿它停住新选的
         if try await library.chosenModel(for: .promptGather) != chosen { return .more }
+        // 记下没成那一下就告诉窗口了：也先不算在做，不然窗口来问时还写着「在找」，后面没有人再叫它问一遍（待定第 304 张）
+        working = nil
         try await settle(job, outcome)
         return .more
     }
