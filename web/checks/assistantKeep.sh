@@ -147,7 +147,9 @@ expect "题目下面写着从哪条收藏开始整理的，点了滚到那回的
 ab eval "$P.turns()[0].querySelector('.tp-undo').click()" >/dev/null
 expect "删掉这一回的选择：只去掉记录，页上写好的不动（防：删个记录把内容也删了）" \
   "!$P.turns().length && $P.topic() === '手冲发酸怎么调' && document.querySelectorAll('.tp-say').length > 3"
-ab eval "document.querySelector('.toast-action')?.click()" >/dev/null
+expect "说一声删掉了" "document.querySelector('.toast')?.textContent.includes('已删除这次整理时的选择')"
+ab eval "document.querySelector('.toast-action').click()" >/dev/null
+expect "点「撤回」：记录又回来了（防：手滑点到删除，找不回来）" "$P.turns().length === 1"
 no_page_errors "存到知识库：那一页上记着的选择"
 
 open_keep '&kbmore=2'

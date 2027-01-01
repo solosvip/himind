@@ -110,7 +110,7 @@ export function AskBar({
   // 助手摆着一屏等他点：回车是把点好的交出去，打的一句跟着去
   const asking = busy || noted || quote !== null ? null : (lines.findLast((one) => one.form)?.form ?? null), filling = talk && asking !== null;
   const filled = useFilled(asking), ticked = filling ? countOf(asking, filled) : 0;
-  const off = useSyncExternalStore(yielding.subscribe, yielding.get), away = hidden || (off && !big);
+  const off = useSyncExternalStore(yielding.subscribe, yielding.get), away = (hidden || off) && !big;
   const seat = useSyncExternalStore(seats.subscribe, seats.get), dragged = useSyncExternalStore(moved.subscribe, moved.get);
   const sizes = useMemo(sizesNow, []), toast = useMemo(toastNow, []), key = useKeyText(), size = useSyncExternalStore(sized.subscribe, sized.get);
   const input = useRef<HTMLInputElement>(null), up = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null);
