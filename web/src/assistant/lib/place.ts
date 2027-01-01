@@ -1,7 +1,8 @@
-// 框停在哪、多大（纯函数）：收着是一小条，点进去变宽，上面列着东西时往上长。平常在这一栏底下正中，页面另有讲究的照它的（seat.ts），
-// 用户拖过的停在拖到的地方。不管哪种都整个露在窗口里。
+// 框停在哪、多大（纯函数）：收着是一小条，点进去变宽，上面列着东西时往上长；展开说过的话时照用户拉的那么大（sized.ts、pull.ts）。
+// 平常在这一栏底下正中，页面另有讲究的照它的（seat.ts），用户拖过的停在拖到的地方。不管哪种都整个露在窗口里。
 import type { Moved } from './moved';
 import type { Seat } from './seat';
+import type { Sized } from './sized';
 
 export interface Sizes {
   /** 收着：宽、高 */
@@ -15,10 +16,13 @@ export interface Sizes {
   /** 开着时离这一栏两边至少留多少；收着、拖着时离窗口边 */
   margin: number;
   edge: number;
-  /** 离窗口顶至少留多少（工具栏） */
+  /** 离窗口顶至少留多少：工具栏底下再空一点 */
   top: number;
   /** 拖回平常那儿这么近就吸回去 */
   snap: number;
+  /** 展开说过的话时：最窄、最矮；没拉过的最高占工具栏底下那一截的几成 */
+  least: { width: number; height: number };
+  share: number;
 }
 
 export interface PlaceInput {
@@ -27,6 +31,9 @@ export interface PlaceInput {
   lane: { left: number; width: number };
   window: { width: number; height: number };
   on: boolean;
+  /** 展开着说过的话：照用户拉的那么大 */
+  talk: boolean;
+  sized: Sized;
   /** 打字那一行上面列着的东西多高 */
   above: number;
   seat: Seat | null;
@@ -49,23 +56,39 @@ const FEWEST = 240;
 
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value));
 
-/** 开着时多宽：上面列着的东西也照它排 */
-export const wideOf = ({ sizes, lane }: Pick<PlaceInput, 'sizes' | 'lane'>) => Math.min(sizes.wide, lane.width - sizes.margin * 2);
+/** 开着时多宽：上面列着的东西也照它排。拉过的能比这一栏宽，只管不出窗口 */
+export function wideOf({ sizes, lane, window, talk, sized }: Pick<PlaceInput, 'sizes' | 'lane' | 'window' | 'talk' | 'sized'>): number {
+  const most = window.width - sizes.edge * 2;
+  if (talk && sized.width !== null) return between(Math.min(sizes.least.width, most), sized.width, most);
+  return Math.min(sizes.wide, lane.width - sizes.margin * 2);
+}
+
+/** 展开说过的话时多高：拉过的就那么高（fixed）；没拉过的照说过的话长，长到 most 为止。最高是从工具栏底下到平常离底边那么多 */
+export function heightOf({ sizes, window, sized }: Pick<PlaceInput, 'sizes' | 'window' | 'sized'>): { fixed: number | null; most: number } {
+  const whole = window.height - sizes.top - sizes.bottom, low = Math.min(sizes.least.height, whole);
+  if (sized.full) return { fixed: whole, most: whole };
+  if (sized.height !== null) return { fixed: between(low, sized.height, whole), most: whole };
+  return { fixed: null, most: between(low, Math.round(whole * sizes.share), whole) };
+}
 
 export function placeOf(input: PlaceInput): Place {
   const { sizes, lane, window, on, above, moved } = input, seat = moved ? null : input.seat;
+  const open = on && input.talk, own = open ? input.sized.at : null;
   const small = !on && seat?.round !== undefined, half = sizes.height / 2;
   // 旁边那一条还在原处，只往没有东西的那一边展开
   const spread = small && input.telling ? Math.min(sizes.width, lane.width - sizes.margin - (seat.x - half)) : 0, round = small && spread < FEWEST;
   const wide = wideOf(input), width = on ? wide : round ? sizes.height : small ? spread : Math.min(sizes.width, wide, seat?.width ?? Infinity);
-  const height = on ? sizes.tall + above : sizes.height;
+  const height = (open ? heightOf(input).fixed : null) ?? (on ? sizes.tall + above : sizes.height);
   // 一颗圆的点开以后在旁边那一条的地方展开：它这时让开了
   const home = lane.left + (seat ? (on ? (seat.round ?? seat.x) : small && !round ? seat.x - half + width / 2 : seat.x) : lane.width / 2);
-  const middle = !moved ? home : moved.side === 'left' ? moved.x : window.width - moved.x;
-  // 开着时不伸到旁边那一栏去；拖过的只管不出窗口
-  const [from, to] = on && !moved ? [lane.left + sizes.margin, lane.left + lane.width - sizes.margin] : [sizes.edge, window.width - sizes.edge];
+  const spot = own ?? moved, middle = !spot ? home : spot.side === 'left' ? spot.x : window.width - spot.x;
+  // 开着时不伸到旁边那一栏去，拉得比这一栏宽的往右边伸；挪过的只管不出窗口
+  const held = on && !spot, room = lane.width - sizes.margin * 2, edge = window.width - sizes.edge;
+  const to = held && width <= room ? lane.left + lane.width - sizes.margin : edge;
+  const from = held ? Math.max(sizes.edge, Math.min(lane.left + sizes.margin, to - width)) : sizes.edge;
   const left = between(from, middle - width / 2, Math.max(from, to - width));
-  const bottom = between(sizes.edge, moved?.bottom ?? seat?.bottom ?? sizes.bottom, Math.max(sizes.edge, window.height - sizes.top - height));
+  const low = own?.bottom ?? moved?.bottom ?? seat?.bottom ?? sizes.bottom;
+  const bottom = between(sizes.edge, low, Math.max(sizes.edge, window.height - sizes.top - height));
   return { left: Math.round(left), bottom: Math.round(bottom), width: Math.round(width), height: Math.round(height), round };
 }
 

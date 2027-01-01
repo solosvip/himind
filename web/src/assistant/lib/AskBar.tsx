@@ -1,9 +1,11 @@
 // 底下的框（助手第 04、05 张）：哪一页都浮着。收着是一小条，⌘F、⇧⌘F、⌘J、工具栏的放大镜、点它都打开。
 // 打几个字，上面当场列出收藏、知识库、提示词，↑↓ 挑、回车打开，没挑回车去看全部；打一句话，回车交给助手，⌘↩ 是另一种（ways.ts）。
 // 说过的话展开着时是一段聊天（TalkPane.tsx）。来源、分类、作者、收藏时间是框里的小胶囊，@ 开头只挑作者，# 开头只挑分类。
-// 停在哪、多大在 place.ts，页面另有讲究的在 seat.ts，按住左边能拖走（useGrip.ts）；列什么、回车做什么在 rows.ts，边打边找在 useFound.ts。
+// 停在哪、多大在 place.ts，页面另有讲究的在 seat.ts，按住左边能拖走（useGrip.ts），展开着能拉高拉宽（Edges.tsx）；列什么、回车做什么在 rows.ts，边打边找在 useFound.ts。
 // 去哪一页由外壳做（onGo、onOpen）：打开一条、看全部。用中文输入法打字时，选字的回车、删除键归输入法。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode,
+} from 'react';
 import type { AssistantDeed, AssistantNote, AssistantPlace, DeedChoice, WindowShell } from '../../bridge';
 import { closeCommandPalette } from '../../command-palette';
 import { Icon } from '../../icons';
@@ -20,12 +22,15 @@ import {
 import { BarChips } from './BarChips';
 import { BarEnd } from './BarEnd';
 import { BarUpper, OTHER, sayKey } from './BarUpper';
+import { Edges } from './Edges';
 import { hintsFor, type Where } from './hints';
 import { moved } from './moved';
-import { placeOf, wideOf, type PlaceInput, type Sizes } from './place';
+import { heightOf, placeOf, wideOf, type PlaceInput, type Sizes } from './place';
+import type { Edge } from './pull';
 import { cycle, hintsOf, nothing, rowsOf, stepTo, suggestionKey, type Row } from './rows';
 import { SayLine } from './SayLine';
 import { seats, yielding } from './seat';
+import { keepSized, sized } from './sized';
 import { TalkPane } from './TalkPane';
 import { running } from './talkData';
 import { useFound, type Found } from './useFound';
@@ -65,7 +70,7 @@ export interface AskBarProps extends Omit<TalkAround, 'onBatch'> {
 /** 拖回平常停的地方这么近就吸回去 */
 const SNAP = 28;
 /** 窄到放不下胶囊和字，胶囊挪到上面那一排 */
-const ROOMY = 480;
+const ROOMY = 504;
 /** 后台只看前五百个字；一句话能长得多 */
 const LONGEST = 20_000;
 /** 按回车时还没问回来，最多等这么久 */
@@ -82,8 +87,12 @@ function placed(showing: AssistantPlace, quote: Quoted | null): AssistantPlace {
 
 const sizesNow = (): Sizes => ({
   width: tokenPx('--ask-w'), height: tokenPx('--h-ask'), wide: tokenPx('--ask-w-on'), tall: tokenPx('--h-ask-on'), bottom: tokenPx('--ask-bottom'),
-  margin: tokenPx('--sp-24'), edge: tokenPx('--sp-12'), top: tokenPx('--tb-band'), snap: SNAP,
+  margin: tokenPx('--sp-12'), edge: tokenPx('--sp-12'), snap: SNAP,
+  top: tokenPx('--win-inset') + tokenPx('--block-inset') + tokenPx('--tb-band') + tokenPx('--sp-12'),
+  least: { width: tokenPx('--ask-min-w'), height: tokenPx('--ask-min-h') }, share: tokenPx('--ask-share'),
 });
+/** 右下角的提示条：占多宽、多高 */
+const toastNow = () => ({ width: tokenPx('--toast-max-w') + tokenPx('--sp-24') * 2, height: tokenPx('--h-toast') });
 
 export function AskBar({
   shell, data, names, fallbackSource, showing, notes, where, spot, here: open, onOpen, onGoing, onGo, onChoose, ...around
@@ -96,9 +105,9 @@ export function AskBar({
   const noted = notes.length > 0 && !seek && !busy, talking = talk || quote !== null || noted;
   const off = useSyncExternalStore(yielding.subscribe, yielding.get), away = hidden || (off && !big);
   const seat = useSyncExternalStore(seats.subscribe, seats.get), dragged = useSyncExternalStore(moved.subscribe, moved.get);
-  const sizes = useMemo(sizesNow, []), toasts = useMemo(() => tokenPx('--toast-max-w') + tokenPx('--sp-24') * 2, []), key = useKeyText();
+  const sizes = useMemo(sizesNow, []), toast = useMemo(toastNow, []), key = useKeyText(), size = useSyncExternalStore(sized.subscribe, sized.get);
   const input = useRef<HTMLInputElement>(null), up = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null);
-  const [above, setAbove] = useState(0), [dragging, setDragging] = useState(false);
+  const [above, setAbove] = useState(0), [dragging, setDragging] = useState(false), [pulling, setPulling] = useState<Edge | null>(null);
 
   const only = talking ? null : (picking ?? prefixKind(text)), q = text.trim(), list = talking ? [] : suggest(text, picking, query, data);
   const words = useMemo(() => searchWords(only && !picking ? q.slice(1) : q), [q, only, picking]);
@@ -119,8 +128,9 @@ export function AskBar({
   const ways = waysOf({ ...asked, found }), other = ways.other === 'ask' && busy ? null : ways.other, onOther = other !== null && here.at === OTHER;
   const enter: Does = only && !list.length ? 'none' : said ? 'ask' : onOther ? other : ways.enter, able = enter !== 'none' && !(enter === 'ask' && busy);
 
-  const place = { sizes: { ...sizes, bottom: sizes.bottom + lift }, lane, window: win, on: big, above, seat, telling: busy || fresh !== null };
-  const at = placeOf({ ...place, moved: dragged });
+  const telling = busy || fresh !== null, held = { ...sizes, bottom: sizes.bottom + lift };
+  const place = { sizes: held, lane, window: win, on: big, talk, sized: size, above, seat, telling };
+  const at = placeOf({ ...place, moved: dragged }), { fixed, most } = heightOf(place);
   const wide = wideOf(place), roomy = wide >= ROOMY, chosen = narrowedTo(query) || quote !== null || noted;
 
   useLayoutEffect(() => {
@@ -136,10 +146,11 @@ export function AskBar({
   useLayoutEffect(() => {
     if (big && up.current!.offsetHeight !== above) setAbove(up.current!.offsetHeight);
   });
-  // 右下角的提示条碰得到框时，往上让
+  // 右下角的提示条碰得到框时，往上让；框高到上面放不下它了，就停在打字那一行上面
   useEffect(() => {
-    liftToasts(!away && at.left + at.width > win.width - toasts ? at.bottom + at.height + sizes.edge : 0);
-  }, [at.left, at.width, at.bottom, at.height, win.width, away]);
+    const above = at.bottom + at.height + sizes.edge, over = above + toast.height > win.height - sizes.top;
+    liftToasts(!away && at.left + at.width > win.width - toast.width ? (over ? at.bottom + sizes.tall + sizes.edge : above) : 0);
+  }, [at.left, at.width, at.bottom, at.height, win.width, win.height, away]);
   // 展开就算看过了；打开过一回框的，收起来也不再写它
   useEffect(() => {
     if (talk) talks.seen();
@@ -230,7 +241,8 @@ export function AskBar({
   const upper = (
     <>
       {talk && (
-        <TalkPane {...{ lines, grip }} here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onCopy={copy} onPick={act}
+        <TalkPane {...{ lines, grip }} full={size.full} onFull={() => keepSized({ ...size, full: !size.full })}
+          here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onCopy={copy} onPick={act}
           onGoing={going} onOlder={older} onFold={foldBar} onRenew={() => { void talks.renew(); input.current!.focus(); }} />
       )}
       <BarUpper
@@ -250,9 +262,10 @@ export function AskBar({
       />
     </>
   );
-  // 收起来的时候，上面那些跟着淡出去再拿掉
-  const last = useRef<ReactNode>(null);
-  if (big) last.current = upper;
+  // 收起来的时候，上面那些照原来的大小跟着淡出去再拿掉
+  const last = useRef<{ upper: ReactNode; talk?: true; style: CSSProperties }>({ upper: null, style: { width: wide } });
+  const tallest = fixed === null ? { maxHeight: most - sizes.tall } : { height: fixed - sizes.tall };
+  if (big) last.current = talk ? { upper, talk, style: { width: wide, ...tallest } } : { upper, style: { width: wide } };
 
   const ended = lines.find((one) => one.id === fresh), sole = ended ? soleUndo(ended) : null, plain = placeholder(query, picking, names);
   const grey = noted ? '可以直接发送'
@@ -274,7 +287,7 @@ export function AskBar({
       data-busy={busy || undefined}
       data-round={at.round || undefined}
       data-away={away || undefined}
-      data-drag={dragging || undefined}
+      data-drag={pulling ?? (dragging || undefined)}
       data-typed={text || undefined}
       onSubmit={submit}
       onFocus={({ target }) => {
@@ -288,7 +301,7 @@ export function AskBar({
     >
       <i className="askbar-haze" />
       <div className="askbar-body">
-        <div className="askbar-up" ref={up} style={{ width: wide }} inert={!big}>{last.current}</div>
+        <div className="askbar-up" ref={up} style={last.current.style} data-talk={last.current.talk} inert={!big}>{last.current.upper}</div>
         <div className="askbar-line">
           <span className="askbar-grip" {...grip} data-tip={at.round ? (noted ? `${waiting} 处标注，${grey}` : grey) : undefined}>
             <Icon name="reply" size="md" />
@@ -325,6 +338,7 @@ export function AskBar({
         </div>
       </div>
       <i className="askbar-glow" />
+      {talk && <Edges at={at} place={{ ...place, moved: dragged }} step={sizes.margin * 2} pulling={pulling} onPull={setPulling} />}
     </form>
   );
 }
