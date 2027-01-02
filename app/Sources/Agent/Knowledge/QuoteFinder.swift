@@ -36,6 +36,28 @@ struct QuoteFinder {
         return place.map { KeptQuote(text: $0.text, before: $0.before, after: $0.after) }
     }
 
+    /// AI 抄错了一两个字的一句：回原文里真有的那一句，头尾对齐到标点。里面的数、「不」「没」这些字对不上的不认
+    func near(_ quote: String) -> KeptQuote? {
+        guard case (.changed, let now?) = find(quote, before: "", after: ""), let found = span(now) else { return nil }
+        func edge(_ at: Int) -> Int {
+            let spots = (max(0, at - 4)...min(scalars.count, at + 4)).filter { $0 == 0 || $0 == scalars.count || Self.stops.contains(scalars[$0 - 1]) }
+            return spots.min { abs($0 - at) < abs($1 - at) } ?? at
+        }
+        let start = edge(found.lowerBound)
+        var end = edge(found.upperBound)
+        // 断在逗号上的，不带那个逗号
+        if end > start, "，、；：,;:".unicodeScalars.contains(scalars[end - 1]) { end -= 1 }
+        guard start < end else { return nil }
+        let place = place(start, end)
+        guard Self.alike(quote, place.text) >= 0.85, Self.turns(quote) == Self.turns(place.text) else { return nil }
+        return KeptQuote(text: place.text, before: place.before, after: place.after)
+    }
+
+    private static let stops = Set("，。！？；：、,.!?;:\n".unicodeScalars)
+
+    /// 差一个意思就变了的：数、「不」「没」
+    private static func turns(_ text: String) -> [String] { text.matches(of: /[0-9]+|[一二两三四五六七八九十百千万亿]+|[不没无未非别勿]/).map { String($0.output) } }
+
     /// 这一句在原文第几个字到第几个字（照 unicodeScalars 数）
     func span(_ quote: String) -> Range<Int>? {
         let whole = Array(quote.unicodeScalars)

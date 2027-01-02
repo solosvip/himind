@@ -82,7 +82,7 @@ struct KeepPage: Equatable, Sendable {
         if title.count > Self.longestTitle || line.isEmpty, let cut = title.firstIndex(of: "："), cut > title.startIndex {
             (title, line) = (String(title[..<cut]), line.orNil ?? String(title[title.index(after: cut)...]))
         }
-        line = KnowledgeWording.ended(line)
+        line = KnowledgeWording.ended(line.replacing(/^一句话[：:]\s*/, with: ""))
         for part in parts.dropFirst() { add(part.name, part.pieces, part.head) }
     }
 

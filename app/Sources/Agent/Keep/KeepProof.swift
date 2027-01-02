@@ -123,12 +123,12 @@ struct KeepProof: Sendable {
 
                 标着几条的，一条抄一句：
                 - 「原话」一字不差地抄，十到六十个字，不改、不拼、不省略。那一条里真没有这个意思的，空着。
-                - 「全」光凭这一句就撑得住整行的写 true，只说到一部分的写 false。
+                - 「合」抄完拿原话和这一行比：说的是一回事写「是」；原话只说到一部分写「一部分」；原话说的不是这样写「不是」。
                 - 「谁」是那条的作者自己说的空着；是他转述别人说的，写那个人。
                 - 「意思」原话不是中文的，写它的中文意思；是中文的空着。
                 「类」四选一：做法、事实、数据、观点。
                 """)
-            sample.append(#""行":[{"号":\#(left[0]),"类":"做法","出处":[{"条":1,"原话":"","全":true,"谁":"","意思":""}]}]"#)
+            sample.append(#""行":[{"号":\#(left[0]),"类":"做法","出处":[{"条":1,"原话":"","合":"","谁":"","意思":""}]}]"#)
         }
         if !swaps.isEmpty {
             let list = swaps.enumerated().map { "\($0.offset + 1). 原来：\($0.element.old)\n   " + ($0.element.new.isEmpty ? "拿掉了" : "现在：\($0.element.new)") }
@@ -167,7 +167,7 @@ struct KeepProof: Sendable {
             case nil, .changed: row.cells.isEmpty
             case .same, .gone: false
             }
-            if canChange, let text = KnowledgeWording.ended(one.text("改成")).orNil { row.text = text }
+            let change = canChange ? KeepOld.unnamed(KnowledgeWording.ended(one.text("改成")), row.label) : ""
             row.kind = Knowledge.Kind(rawValue: one.text("类")) ?? row.kind
             var why: [String] = []
             for cite in one.rows("出处") {
@@ -177,12 +177,22 @@ struct KeepProof: Sendable {
                     why.append("\(numbers.mark(key)) 里没有「\(quote.prefix(40))」这一句")
                     continue
                 }
+                let match = cite.text("合")
+                guard !match.hasPrefix("不") else {
+                    why.append("\(numbers.mark(real)) 的原话「\(kept.text.prefix(40))」说的不是这样")
+                    continue
+                }
                 var said = kept
                 said.zh = ChineseText.hasHan(kept.text) ? nil : KnowledgeWording.ended(cite.text("意思")).orNil
                 if !row.cites.contains(where: { $0.key == real && $0.quote?.text == kept.text }) {
-                    row.cites.append(.init(key: real, quote: said, who: cite.text("谁", most: 30), isWhole: cite.raw["全"] == .null || cite.flag("全")))
+                    row.cites.append(.init(key: real, quote: said, who: cite.text("谁", most: 30), isWhole: match.isEmpty || match == "是"))
                 }
             }
+            if !row.cites.contains(where: { $0.quote != nil }), let (key, quote) = verbatim([change, row.text], in: line.keys) {
+                row.cites.append(.init(key: key, quote: quote))
+            }
+            // 换了说法，要拿得出原话才算
+            if !change.isEmpty, row.cites.contains(where: { $0.quote != nil }) { row.text = change }
             if row.cites.isEmpty, why.isEmpty { why.append("一句原话都没有抄") }
             let numerals = unknown(in: row)
             if !numerals.isEmpty { why.append("\(numerals.joined(separator: "、"))在原话那几条里找不到") }
@@ -206,10 +216,18 @@ struct KeepProof: Sendable {
         for key in fields.numbers("图").compactMap({ numbers[$0] }).prefix(3) where !draft.shots.contains(key) { draft.shots.append(key) }
     }
 
-    /// 抄对了、条数写错了的，认它真在的那一条
+    /// 抄对了、条数写错了的，认它真在的那一条；抄错了一两个字的，认那一条里真有的那一句
     private func found(_ quote: String, in key: String) -> (key: String, quote: KeptQuote)? {
         if let kept = sources[key]?.finder.kept(quote) { return (key, kept) }
         return sources.lazy.compactMap { other, source in source.finder.kept(quote).map { (other, $0) } }.first
+            ?? sources[key]?.finder.near(quote).map { (key, $0) }
+    }
+
+    /// 没抄原话，可这一行自己就是原文里的一句：它就是原话
+    private func verbatim(_ texts: [String], in keys: [String]) -> (key: String, quote: KeptQuote)? {
+        texts.lazy.filter { $0.count >= 6 }.flatMap { text in
+            keys.lazy.compactMap { key in sources[key]?.finder.kept(text).map { (key, $0) } }
+        }.first
     }
 
     private func unknown(in row: KeepDraft.Row) -> [String] {
@@ -224,7 +242,7 @@ struct KeepProof: Sendable {
 
         回那一条里重新抄；原文里真不是这么说的，在「改成」里把这一行改成原文说的那样。材料里没有人说过的，「原话」空着，算你自己补的。
         交这一个 JSON，前后不写别的字：
-        {"行":[{"号":\(left.first ?? 1),"改成":"","类":"做法","出处":[{"条":1,"原话":"","全":true,"谁":"","意思":""}]}]}
+        {"行":[{"号":\(left.first ?? 1),"改成":"","类":"做法","出处":[{"条":1,"原话":"","合":"","谁":"","意思":""}]}]}
         """
     }
 

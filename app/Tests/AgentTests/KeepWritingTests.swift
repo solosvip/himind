@@ -91,6 +91,40 @@ import Testing
         #expect(proof.left == [4] && left[2].text == "长到 30 厘米打侧枝" && left[3].cites.isEmpty && draft.dropped == 0, "\(left)")
     }
 
+    @Test("抄对了原话、意思却和它相反的：不算那条说的，退回去照原话改；改了的算，不改的当它自己补的。只说到一部分的照样算，不算各自说全了") func against() throws {
+        func row(_ number: Int, _ quote: String, _ match: String, _ change: String = "") -> String {
+            Keep.row(number, [(1, quote, "")], more: change.isEmpty ? "" : #""改成":"\#(change)","#).replacing(#""合":"是""#, with: #""合":"\#(match)""#)
+        }
+        var proof = Self.proof(["秆：主秆留三四根[1]", "浇水：土面湿着也浇[1]", "花盆：口径三十厘米起，还要深[1]"], olds: [])
+        proof.hear(try Self.fields([row(1, "只留一根主秆", "不是"), row(2, "土面干了再浇", "不是"), row(3, "花盆口径三十厘米起", "一部分")]))
+        #expect(proof.left == [1, 2] && proof.again().contains("[1] 的原话「只留一根主秆」说的不是这样"), "\(proof.again())")
+        proof.hear(try Self.fields([row(1, "只留一根主秆", "是", "只留一根主秆"), row(2, "", "")]))
+        let rows = proof.done().sections[0].rows
+        #expect(rows[0].text == "只留一根主秆" && rows.map { $0.cites.map(\.isWhole) } == [[true], [], [false]], "\(rows)")
+    }
+
+    @Test("抄错了一两个字的，认原文里真有的那一句，存的是原文的字；数变了、多了「不」的不认") func misspelt() throws {
+        var proof = Self.proof(["秆：主秆只留一根[1]", "花盆：口径 30 厘米[1]", "浇水：天天浇一点[1]"], olds: [])
+        proof.hear(try Self.fields([
+            Keep.row(1, [(1, "苗长到三十厘米就打掉了侧枝，只留一根主秆", "")]), Keep.row(2, [(1, "花盆口径四十厘米起，小了根伸不开", "")]),
+            Keep.row(3, [(1, "土面不干了再浇，一次浇透", "")]),
+        ]))
+        #expect(proof.left == [2, 3], "\(proof.again())")
+        #expect(proof.draft.sections[0].rows[0].cites.first?.quote?.text == "苗长到三十厘米就打掉侧枝，只留一根主秆。", "\(proof.draft.sections[0].rows[0])")
+    }
+
+    @Test("没抄原话，可写的就是原文里的一句：算它的出处，带上的小名字去掉；换了说法又拿不出原话的，照原来写的那样") func verbatim() throws {
+        var proof = Self.proof(["根：小了根伸不开[1]", "浇水：天天浇[1]", "秆：留一根主秆[1]"], olds: [])
+        proof.hear(try Self.fields([
+            Keep.row(1, [(1, "", "")]), Keep.row(2, [(1, "", "")], more: #""改成":"浇水：土面干了再浇，一次浇透","#),
+            Keep.row(3, [(1, "", "")], more: #""改成":"留两根也行","#),
+        ]))
+        let rows = proof.done().sections[0].rows
+        #expect(proof.left == [3] && rows[0].cites.first?.quote?.text == "小了根伸不开", "\(rows)")
+        #expect(rows[1].text == "土面干了再浇，一次浇透" && rows[1].cites.map(\.key) == ["x/9901"], "\(rows[1])")
+        #expect(rows[2].text == "留一根主秆" && rows[2].cites.isEmpty, "\(rows[2])")
+    }
+
     @Test("数要在那几条、旧的一页、说过的话里找得到，找不到的那一行不写；题目写成一整句的另起一个短的，原来那句当一句话") func figures() throws {
         // 「花盆」是页上原来有的，改了说法、还是同一条说的，不再要原话；「盆底」是新的一行
         var proof = Self.proof(["花盆：口径 45 厘米[1]", "盆底：垫高 40 厘米[1]", "条数：一共 7 条[1]"])

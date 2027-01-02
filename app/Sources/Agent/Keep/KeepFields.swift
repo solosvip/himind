@@ -18,14 +18,6 @@ struct KeepFields: Sendable {
     func whole(_ key: String) -> String { (raw[key].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
     func rows(_ key: String) -> [KeepFields] { (raw[key].array ?? (raw[key].isObject ? [raw[key]] : [])).filter(\.isObject).map(KeepFields.init) }
 
-    func flag(_ key: String) -> Bool {
-        switch raw[key] {
-        case .bool(let value): value
-        case .string(let value): ["是", "true", "对"].contains(value)
-        default: false
-        }
-    }
-
     func number(_ key: String) -> Int? { Self.number(raw[key]) }
     func numbers(_ key: String) -> [Int] { (raw[key].array ?? [raw[key]]).compactMap(Self.number) }
 

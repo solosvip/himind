@@ -92,7 +92,7 @@ enum KeepModel {
     }
 
     static func row(_ number: Int, _ cites: [(Int, String, String)], more: String = "") -> String {
-        let cites = cites.map { #"{"条":\#($0.0),"原话":"\#($0.1)","全":true,"谁":"","意思":"\#($0.2)"}"# }.joined(separator: ",")
+        let cites = cites.map { #"{"条":\#($0.0),"原话":"\#($0.1)","合":"是","谁":"","意思":"\#($0.2)"}"# }.joined(separator: ",")
         return #"{"号":\#(number),"类":"做法",\#(more)"出处":[\#(cites)]}"#
     }
 

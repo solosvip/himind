@@ -14,7 +14,8 @@ enum KeepReply: Equatable, Sendable {
 
     init(_ text: String) {
         let text = Self.opened(text), first = text.prefix { $0 != "\n" }.trimmingCharacters(in: CharacterSet(charactersIn: "「」。. "))
-        let page = text.hasPrefix("#") ? KeepPage(reading: text) : .init(), (said, replies) = Self.split(text)
+        // 交一页时后面又带了几句回话的，不算在页里
+        let (said, replies) = Self.split(text), page = text.hasPrefix("#") ? KeepPage(reading: said) : .init()
         self = first == Self.lookWord ? .look : first == Self.otherWord ? .other : page.isEmpty ? .said(said, replies: replies) : .page(page)
     }
 
@@ -49,7 +50,9 @@ enum KeepReply: Equatable, Sendable {
         var lines = text.components(separatedBy: "\n"), replies: [String] = []
         while let last = lines.last?.trimmingCharacters(in: .whitespaces), last.isEmpty || last.hasPrefix(">") {
             lines.removeLast()
-            let one = last.trimmingCharacters(in: CharacterSet(charactersIn: "> -「」")).replacing("**", with: "")
+            var one = last.trimmingCharacters(in: CharacterSet(charactersIn: "> -")).replacing("**", with: "")
+            // 整句包着一对引号的才去掉：「十几家」那句去掉
+            if one.wholeMatch(of: /「[^「」]*」/) != nil { one = String(one.dropFirst().dropLast()) }
             if !one.isEmpty { replies.insert(one.count > longest ? one.prefix(longest - 1) + "…" : one, at: 0) }  // 省略号例外：太长的截短
         }
         return (lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), Array(replies.prefix(most)))

@@ -68,13 +68,15 @@ import Testing
 
     @Test("去查、别的、接着聊、交来一页分得清；末尾连着的几行才是回话，正文里引的不算；一页包在代码框里、前面带了一句的也认") func replies() {
         #expect(KeepReply("去查") == .look && KeepReply("「去查」。\n") == .look && KeepReply("别的") == .other)
-        #expect(KeepReply("他说过：\n> 盆要大\n我看是对的。\n\n> 写成一页\n> 「先看看」") == .said("他说过：\n> 盆要大\n我看是对的。", replies: ["写成一页", "先看看"]))
+        #expect(KeepReply("他说过：\n> 盆要大\n我看是对的。\n\n> 写成一页\n> 「先看看」\n> 「盆」那句去掉") == .said("他说过：\n> 盆要大\n我看是对的。", replies: ["写成一页", "先看看", "「盆」那句去掉"]))
         #expect(KeepReply("别的我再想想") == .said("别的我再想想", replies: []), "防：开头有这两个字就当成别的事")
         let text = KeepModel.page([KeepModel.pot]), page = KeepPage(reading: text)
         #expect(page.title == "阳台种番茄" && page.sections.first?.rows == [.init(label: "花盆", text: "口径 30 厘米起", cites: [1])], "\(page)")
         let boxed = KeepReply("好，写好了：\n\n```markdown\n\(text)\n```")
         #expect(KeepReply(text) == .page(page) && boxed == .page(page), "\(boxed)")
         #expect(KeepReply("# 只有一个标题") == .said("# 只有一个标题", replies: []))
+        #expect(KeepReply(text + "\n\n> 再补一行\n> 先这样") == .page(page), "防：末尾那几句回话写进了页里")
+        #expect(KeepPage(reading: "# 浇水\n\n一句话：土面干了再浇\n\n## 怎么浇\n- 一次浇透").line == "土面干了再浇")
     }
 
     @Test("正写着的时候：写的是一页只说在写哪一页，末尾的回话、「去查」两个字都不露") func live() {
@@ -138,11 +140,11 @@ import Testing
 
     // MARK: - 一格一格取
 
-    @Test("一格一格取：数当字、一个东西当一串、写成「是」的都认；太长的截短；照抄的格子一字不动") func readsFields() throws {
-        let one = try #require(KeepFields(reply: #"好的：{"话":"说\n得对","数":3,"号":"第 2 行","行":{"号":1},"图":["[1]",2],"开":"是","长":"一二三四五六"} 完"#))
+    @Test("一格一格取：数当字、一个东西当一串都认；太长的截短；照抄的格子一字不动") func readsFields() throws {
+        let one = try #require(KeepFields(reply: #"好的：{"话":"说\n得对","数":3,"号":"第 2 行","行":{"号":1},"图":["[1]",2],"长":"一二三四五六"} 完"#))
         #expect(one.text("话") == "说 得对" && one.whole("话") == "说\n得对" && one.text("数") == "3" && one.number("号") == 2)
         #expect(one.rows("行").map { $0.number("号") } == [1] && one.numbers("图") == [1, 2])
-        #expect(one.flag("开") && !one.flag("没有") && one.text("长", most: 4) == "一二三…")
+        #expect(one.text("长", most: 4) == "一二三…")
         #expect(KeepFields(reply: "我写不出来") == nil)
     }
 }

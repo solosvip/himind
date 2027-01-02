@@ -59,6 +59,12 @@ struct KeepOld: Sendable {
         return !wrote.isEmpty && wrote.count(where: here.contains) * 2 > wrote.count
     }
 
+    /// 前面又带上了小名字的，去掉
+    static func unnamed(_ text: String, _ label: String) -> String {
+        guard !label.isEmpty, text.hasPrefix(label), let mark = text.dropFirst(label.count).first, "：:".contains(mark) else { return text }
+        return text.dropFirst(label.count + 1).trimmingCharacters(in: .whitespaces)
+    }
+
     /// 这一行说的是页上哪一行：同一节里叫同一个名字的，没有再看别的节里唯一的那个
     func row(like one: KeepPage.Row, in section: String, besides taken: Set<String>) -> Row? {
         let name = Self.bare(one.label), text = Self.bare(one.text), left = rows.filter { !taken.contains($0.claim) }
