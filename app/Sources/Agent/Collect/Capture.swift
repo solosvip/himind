@@ -94,6 +94,8 @@ struct Contents: Sendable {
         var media: Media? = nil
         /// PDF 第几页，从 1 起（电脑上的文件第 03 张）；别的是 nil
         var page: Int? = nil
+        /// 是第几张图里认出来的字（图片文字第 01 张）；作者写的、说的是 nil
+        var picture: Int? = nil
     }
 
     /// 一张图、视频（动图也算视频）的一个画面

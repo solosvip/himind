@@ -166,14 +166,14 @@ import Testing
         _ = try await agent.agent.library.updateAIModels { $0.uses["translate"] = "以后不认得的" }
         #expect(try await !StartRoutesTests.done(agent).contains(.ai), "防：分给了不认得的编号也算 AI 设好了")
         let used = try await agent.post(AIModelAPI.use, .object(["feature": .string("translate"), "model": .string("claude")]), origin: nil)
-        #expect(used.status == 200 && used.body["uses"] == .object(["translate": .string("claude")]))
+        #expect(used.status == 200 && used.body["uses"] == .object(["translate": .string("claude"), "readPictures": .string("mac")]))
         #expect(used.body["local"].array?.count == 1, "防：找到了的又补一行找不到了")
         #expect(try await StartRoutesTests.done(agent).contains(.ai), "防：只分给了本机工具，「开始使用」里 AI 那一项没勾")
 
         try FileManager.default.removeItem(at: claude)
         _ = try await find(agent, deep: false)
         let gone = try await settled(agent)
-        #expect(gone.uses == ["translate": "claude"], "防：卸掉以后分配没了")
+        #expect(gone.uses == ["translate": "claude", "readPictures": "mac"], "防：卸掉以后分配没了")
         #expect(gone.local == [.init(id: "claude", name: "Claude Code", state: .missing, note: AIModelBook.missingNote, version: nil, path: "")],
                 "防：分给了它、名单里却没有它，网页整张名单读不懂")
         #expect(try await agent.get(AIModelAPI.models).body["local"].array?.first?["state"] == .string("missing"))

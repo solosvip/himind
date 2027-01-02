@@ -155,16 +155,16 @@ actor LocalAsk {
         let preamble = [Self.preamble] + (web ? [Self.webPreamble] : [])
         let system = (preamble + messages.filter { $0.role == "system" }.map(\.content)).joined(separator: "\n\n")
         let question = messages.filter { $0.role != "system" }.map(\.content).joined(separator: "\n\n")
-        let exchange: any LocalExchange
+        let pictures = messages.flatMap(\.pictures), exchange: any LocalExchange
         do {
             try Self.make(folder)
             switch spec.route {
             case .print:
-                exchange = try ClaudePrint.Exchange(system: system, question: question, model: choice.model, effort: choice.effort, web: web,
-                                                    folder: folder, maxText: limits.maxText, heard: heard)
+                exchange = try ClaudePrint.Exchange(system: system, question: question, pictures: pictures, model: choice.model, effort: choice.effort,
+                                                    web: web, folder: folder, maxText: limits.maxText, heard: heard)
             case .acp:
-                exchange = AgyAcp.Exchange(spec, system: system, question: question, model: choice.model, work: folder, maxText: limits.maxText,
-                                           heard: heard)
+                exchange = AgyAcp.Exchange(spec, system: system, question: question, pictures: pictures, model: choice.model, work: folder,
+                                           maxText: limits.maxText, heard: heard)
             }
         } catch {
             return .failure(.init(message: "无法创建临时文件夹：\(error.localizedDescription)"))

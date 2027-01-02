@@ -18,10 +18,11 @@ extension Library {
     }
 
     /// 一条收藏给 AI 看的全文：开头几行，空一行，接原文。version 是原文的指纹，交回来时写进 Split.textVersion
-    func knowledgeText(of key: String) throws -> Knowledge.FullText {
-        var material = try knowledgeMaterial(key)
+    /// studied：评论区里别人说的去掉（knowledgeMaterial）
+    func knowledgeText(of key: String, studied: Bool = false) throws -> Knowledge.FullText {
+        var material = try knowledgeMaterial(key, studied: studied)
         material.head.usual = try knowledge.usual(source: material.source)
-        return .init(key: key, text: material.head.text + "\n\n" + material.text.body, version: material.text.version)
+        return .init(key: key, text: material.head.text + "\n\n" + material.text.reading, version: material.text.version)
     }
 
     /// 一条收藏开头那几行（谁写的、哪天发的、网址）；彻底删了的没有原件，读不出来
@@ -138,24 +139,33 @@ extension Library {
         let stats: Knowledge.Item.Stats?
     }
 
-    private func knowledgeMaterial(_ key: String) throws -> KnowledgeMaterial {
+    private func knowledgeMaterial(_ key: String, studied: Bool = false) throws -> KnowledgeMaterial {
         let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
         guard parts.count == 2, let item = try database.item(source: parts[0], sourceId: parts[1]) else {
             throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除")
         }
-        return try knowledgeMaterial(item.id)
+        return try knowledgeMaterial(item.id, studied: studied)
     }
 
-    func knowledgeMaterial(_ id: Int64) throws -> KnowledgeMaterial {
+    /// studied：拿去分析、写进知识库的那一份，评论区里别人说的去掉（AuthorOnly）；指纹、核对原话的字还是整份的
+    func knowledgeMaterial(_ id: Int64, studied: Bool = false) throws -> KnowledgeMaterial {
         let kept = try original(id), source = kept.source, contents = kept.contents, folder = kept.folder
-        // YouTube、电脑上的文件，视频不算要下载的文件，照适配器列的认（同 Library+Transcribe 的 videoFiles）
-        let videos = source.playsOnline || source.local ? source.adapter.speechVideos(in: kept.raw).map(\.url)
-            : contents.files.filter { $0.kind == .video && !$0.live }.map(\.url)
-        let own = Self.ownPicture(kept)
-        let text = KnowledgeText(contents, videos: videos, transcripts: .read(in: folder), seen: KnowledgeText.seen(in: folder), own: own)
+        let transcripts = Transcripts.read(in: folder), seen = KnowledgeText.seen(in: folder), own = Self.ownPicture(kept)
+        var text = KnowledgeText(contents, videos: Self.videos(source, kept.raw, contents), transcripts: transcripts, seen: seen, own: own)
+        if studied, case let raw = source.adapter.authorOnly(kept.raw), raw != kept.raw {
+            // 保存时间只写在开头那几行，全文里没有
+            let mine = try source.adapter.contents(raw, saved: now(), timeZone: timeZone)
+            text.keep(only: KnowledgeText(mine, videos: Self.videos(source, raw, mine), transcripts: transcripts, seen: seen, own: own, numbered: text.media))
+        }
         let views = contents.preview?.stats?.views.map(Int.init), saves = source.adapter.saves(in: kept.raw)
         return KnowledgeMaterial(item: id, source: source.id, head: KnowledgeHead(contents, title: text.title, saves: saves), text: text,
                                  stats: views == nil && saves == nil ? nil : .init(views: views, saves: saves))
+    }
+
+    /// 能转文字的视频，照 内容.md 里的先后。YouTube、电脑上的文件，视频不算要下载的文件，照适配器列的认（同 Library+Transcribe 的 videoFiles）
+    private static func videos(_ source: Source, _ raw: JSONValue, _ contents: Contents) -> [String] {
+        source.playsOnline || source.local ? source.adapter.speechVideos(in: raw).map(\.url)
+            : contents.files.filter { $0.kind == .video && !$0.live }.map(\.url)
     }
 
     /// 自己拖进来的一张图；别的是 nil

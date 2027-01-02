@@ -6,7 +6,8 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import type { Item, Shell } from '../../bridge';
 import type { IconName } from '../../icons';
 import { holdBackup } from '../../media-files';
-import { useSavedArticle, WebLive, WebOriginal } from '../../original-page';
+import { ItemInfo } from '../../item-info';
+import { usePageTexts, useSavedArticle, WebLive, WebOriginal } from '../../original-page';
 import { setWebView, useWebView } from './webView';
 import { WebText } from './WebText';
 import './webDetail.css';
@@ -49,12 +50,14 @@ export function WebDetail({ item, shell, siteIcon, onAuthor, onOpen, onPickModel
     const timer = setTimeout(() => setLate(true), LATE_MS);
     return () => clearTimeout(timer);
   }, []);
+  const pictureText = usePageTexts(shell, item);
+  const below = pictureText && <ItemInfo pictureText={pictureText} />;
   if (!answer && !late) return null;
   if (saved?.page?.live && view !== 'text' && !(quoted && saved.original)) {
     return <WebLive item={item} shell={shell} address={saved.page.live} />;
   }
   if (saved?.original && view !== 'text') {
-    return <WebOriginal item={item} shell={shell} onOpen={onOpen} backup={backup} marks={marks} quoted={quoted} />;
+    return <WebOriginal item={item} shell={shell} onOpen={onOpen} backup={backup} below={below} marks={marks} quoted={quoted} />;
   }
   return (
     <WebText
@@ -65,6 +68,7 @@ export function WebDetail({ item, shell, siteIcon, onAuthor, onOpen, onPickModel
       onAuthor={onAuthor}
       onOpen={onOpen}
       onPickModel={onPickModel}
+      below={below}
     />
   );
 }

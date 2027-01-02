@@ -130,6 +130,37 @@ export function checkAgreement(ai: AIModels, id: string): ConfirmOptions {
   };
 }
 
+/** 选给识别图片文字以前弹的那一句：别的几样都不发图，只有它发 */
+export function pictureAgreement(ai: AIModels, id: string): ConfirmOptions {
+  return {
+    title: `允许将图片发送给「${recipientOf(ai, id)}」？`,
+    facts: [
+      ['发送', '收藏中的图片'],
+      ['不发送', '视频，和设为不给其他 AI 看的内容'],
+    ],
+    detail: '存入新收藏后自动识别图片中的文字。以前的收藏不会自动识别，可随时停用。',
+    confirmLabel: '允许并使用',
+    tone: 'choice',
+    initial: 'no',
+  };
+}
+
+/** 归类时看图里的字以前弹的那一句（图片文字第 01 张）：以前同意的那句里没有这一样，要另外同意；现在选它时弹的那句已经写着 */
+export function wordsAgreement(ai: AIModels, id: string): ConfirmOptions {
+  return {
+    title: `允许将图片中的文字发送给「${recipientOf(ai, id)}」？`,
+    facts: [
+      ['新增发送', '从图片中识别出的文字'],
+      ['照旧发送', '新收藏的标题、正文、文字稿'],
+      ['不发送', '图片、视频'],
+    ],
+    detail: '归类、填写收藏原因、识别提示词时一同参考，可随时停用。',
+    confirmLabel: '允许',
+    tone: 'choice',
+    initial: 'no',
+  };
+}
+
 /** 一大段字约多少：「约 86 万字」，不到一万的写到千 */
 const lettersText = (count: number) => (count < 10_000 ? `约 ${Math.ceil(count / 1000) * 1000} 字` : `约 ${Math.round(count / 10_000)} 万字`);
 

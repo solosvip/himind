@@ -177,9 +177,12 @@ struct InsPost: Sendable {
         }
     }
 
+    /// 这条评论是谁写的
+    static func writer(_ comment: JSONValue) -> String? { number(comment["user"]["pk"]) ?? number(comment["user"]["id"]) }
+
     private static func comment(_ raw: JSONValue, author: String, _ allowsLocal: Bool) -> Comment? {
         guard let id = number(raw["pk"]) ?? number(raw["id"]) else { return nil }
-        let text = line(raw["text"]), user = raw["user"], who = number(user["pk"]) ?? number(user["id"]) ?? ""
+        let text = line(raw["text"]), user = raw["user"], who = writer(raw) ?? ""
         guard !text.isEmpty else { return nil }
         let name = line(user["username"])
         return Comment(id: id, authorId: who, name: name.isEmpty ? "Instagram 用户" : name, avatar: link(user["profile_pic_url"], allowsLocal), text: text,

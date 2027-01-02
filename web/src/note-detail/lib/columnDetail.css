@@ -4,3 +4,6 @@
 .column-fig > .note-zoom { border-radius: var(--r-float); }
 /* 「从备份恢复」那一行盖在看大图的按钮上面（和评论里的图一样） */
 .note-column > .md-body > p:first-child > .column-fig:first-child { margin-top: 0; }
+
+/* 正文和评论之间「图片文字」那一行（item-info 模块） */
+.note-column > .item-info { margin-top: var(--sp-32); }

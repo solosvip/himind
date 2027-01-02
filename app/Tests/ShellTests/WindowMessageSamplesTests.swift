@@ -44,8 +44,7 @@ import Testing
                                  lead: "虚构的公众号文章", savedAt: Date(timeIntervalSince1970: 1_796_259_600),
                                  publishedAt: Date(timeIntervalSince1970: 1_796_176_800), authorId: "3912345678", authorName: "虚构公众号",
                                  avatar: "himind://files/avatar/wechat/3912345678?v=1731301234",
-                                 media: [.init(kind: .image, width: 900, height: 383, thumb: "https://mmbiz.qpic.cn/fake/cover.jpg")],
-                                 summary: "一句话摘要")
+                                 media: [.init(kind: .image, width: 900, height: 383, thumb: "https://mmbiz.qpic.cn/fake/cover.jpg")], summary: "一句话摘要")
 
     func written(_ value: some Encodable) throws -> String {
         try json(try JSONSerialization.jsonObject(with: WindowAPI.encoder.encode(value)))
@@ -241,7 +240,8 @@ import Testing
                                             exportAsk: true, exportFolder: "/Users/me/图片导出", wechatLook: "cards", wechatAutoSave: true,
                                             inboxTweetAutoSave: true, xhsAutoSave: true, douyinAutoSave: true, redditAutoSave: true, youtubeAutoSave: true,
                                             biliAutoSave: true, insAutoSave: true, webDot: false, webDotHidden: ["juejin.cn", "sspai.com"], photoFiling: false,
-                                            automatic: ["filing": false, "intros": true, "prompts": true, "check": true, "drill": true, "web": true])
+                                            automatic: ["filing": false, "pictures": true, "intros": true, "prompts": true, "check": true,
+                                                        "drill": true, "web": true])
         #expect(try written(settings) == json(sample("settings")))
         #expect(try written(SettingsAPI.Library(path: "/Users/me/himind资料库")) == json(sample("library")))
         let parts = [("items", 1_620_000_000), ("database", 86_000_000), ("cache", 214_000_000), ("models", 0), ("runtimes", 0), ("other", 2_000_000)]

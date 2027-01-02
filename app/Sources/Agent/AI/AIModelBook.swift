@@ -14,6 +14,7 @@ import Shared
 // 每日检查也会自己把内容发出去，一样要同意，另外记（助手第 09 张）。
 // 画图的模型（GitHub这条线第 09 张）也在这份名单里，多记一样 image；试的时候真画一张（AIModelBook+Drawing）。
 // 向量模型（待定第 303 张）多记一样 embedding，只给语义搜索用，选它、换成本机那个都在 AIModelBook+Vectors。四种模型问法不一样，加好以后不能互相变。
+// 识别图片文字（图片文字第 01 张）不找模型也行，怎么选在 AIModelBook+Pictures。
 // 写错了回 Rejection（400），原话说清哪里不对；钥匙串存不进去回 500，原话里带钥匙串说的。
 actor AIModelBook {
     let library: Library
@@ -88,6 +89,8 @@ actor AIModelBook {
             if stored.uses[decide] == id, stored.needsAgreement(for: id, in: stored.agreed) { stored.uses[decide] = nil }
             let check = AIModelAPI.Feature.dailyCheck.rawValue
             if stored.uses[check] == id, stored.needsAgreement(for: id, in: stored.agreedChecks) { stored.uses[check] = nil }
+            let pictures = AIModelAPI.Feature.readPictures.rawValue
+            if stored.uses[pictures] == id, stored.needsAgreement(for: id, in: stored.agreedPictures) { stored.uses[pictures] = nil }
         }
         if let key = fields.key {
             try keychain { key.isEmpty ? try secrets.removeKey(for: id) : try secrets.setKey(key, for: id) }
@@ -128,6 +131,7 @@ actor AIModelBook {
     func use(_ use: AIModelAPI.Use, localVectors: @Sendable () async throws -> Void = { throw noLocalVectors }) async throws -> AIModelAPI.Models {
         guard let feature = AIModelAPI.Feature(rawValue: use.feature) else { throw Rejection.badRequest("不认识的功能：\(use.feature)") }
         if feature == .semanticSearch { return try await useVectors(use, local: localVectors) }
+        if feature == .readPictures { return try await usePictures(use) }
         let toolModel = try Self.localModel(use.toolModel ?? "")
         let stored = try await library.updateAIModels { stored in
             guard let model = use.model else {
@@ -144,8 +148,11 @@ actor AIModelBook {
             guard (online?.image != nil) == draws else { throw Rejection.badRequest(draws ? "重做封面只能使用图片生成模型" : "图片生成模型不能用于这项功能") }
             if use.feature == AIModelAPI.Feature.quickDecide.rawValue {
                 if use.agree, let recipient = stored.recipient(model), !stored.agreed.contains(recipient) { stored.agreed.append(recipient) }
-                // 选的时候弹的那句里写着收藏原因（第 14 张），一起同意了
-                if use.agree { stored.agreeReasons(to: model) }
+                // 选的时候弹的那句里写着收藏原因（第 14 张）、图片中的文字（图片文字第 01 张），一起同意了
+                if use.agree {
+                    stored.agreeReasons(to: model)
+                    stored.agreePictureWords(to: model)
+                }
                 guard !stored.needsAgreement(for: model, in: stored.agreed) else {
                     throw Rejection(status: 409, message: "自动归类和挑拆解方向会把收藏的文字发给它，需要你先同意")
                 }
@@ -167,7 +174,7 @@ actor AIModelBook {
     }
 
     /// 哪些不能另选思考深度：决策模型、画图的模型没有这一项；Antigravity 的深浅写在模型名里（gemini-4-neon-high），选模型就是选深浅
-    private static func noEffort(_ online: Stored?, _ id: String) -> String? {
+    static func noEffort(_ online: Stored?, _ id: String) -> String? {
         if let online { return online.talks ? nil : "这个模型不能选择思考深度" }
         guard let spec = LocalToolCatalog.all.first(where: { $0.id == id }), spec.route == .acp else { return nil }
         return "\(spec.name) 的思考深度包含在模型名中，请直接选择对应的模型"
@@ -224,13 +231,16 @@ actor AIModelBook {
     func asker(for feature: AIModelAPI.Feature) async throws -> (any AIAsker)? {
         let stored = try await library.storedAIModels()
         guard let id = stored.uses[feature.rawValue] else { return nil }
-        if let model = stored.models.first(where: { $0.id == id }) {
-            // 决策模型、画图的模型、向量模型不会回一段话，用不了这个入口
-            guard model.talks else { return nil }
-            return OnlineAsker(client: client, name: model.name, url: model.url, model: model.model, key: try keychain { try secrets.key(for: id) },
-                               effort: stored.effort(for: feature))
-        }
-        return other(id, .init(model: stored.toolModels[feature.rawValue], effort: stored.effort(for: feature)))
+        return try asker(id, .init(model: stored.toolModels[feature.rawValue], effort: stored.effort(for: feature)), in: stored)
+    }
+
+    /// 照编号要那一个的问法
+    func asker(_ id: String, _ choice: AIChoice, in stored: Library.StoredAIModels) throws -> (any AIAsker)? {
+        guard let model = stored.models.first(where: { $0.id == id }) else { return other(id, choice) }
+        // 决策模型、画图的模型、向量模型不会回一段话，用不了这个入口
+        guard model.talks else { return nil }
+        return OnlineAsker(client: client, name: model.name, url: model.url, model: model.model, key: try keychain { try secrets.key(for: id) },
+                           effort: choice.effort)
     }
 
     /// 问快速决策的入口（快速决策和技能第 12 张）：没选、选的那个删了、不认得了回 nil，那就一条都不问。
@@ -274,6 +284,9 @@ actor AIModelBook {
         // 没选过的，本机那个开着就是它
         let seek = AIModelAPI.Feature.semanticSearch.rawValue
         if stored.uses[seek] == nil, try await library.storedModel(.semantic).on { uses[seek] = AIModelAPI.localVectors }
+        // 识别图片文字：没选过的就是 Mac 自带的
+        let read = AIModelAPI.Feature.readPictures.rawValue, reads = stored.uses[read] ?? AIModelAPI.macPictures
+        if Self.ownPictures.contains(reads) { uses[read] = reads }
         // 选的模型只给分给本机 AI 工具的功能写
         let toolModels = stored.toolModels.filter { feature, _ in uses[feature].map { !known.contains($0) } ?? false }
         let efforts = stored.efforts.filter { uses[$0.key] != nil }.compactMapValues(AIModelAPI.Effort.init(rawValue:))
@@ -296,6 +309,9 @@ actor AIModelBook {
         let asked = models.models.filter { $0.image == nil && $0.embedding != true }.map(\.id) + models.local.map(\.id) + account
         models.toAgree = asked.filter { stored.needsAgreement(for: $0, in: stored.agreed) }
         models.toAgreeChecks = asked.filter { stored.needsAgreement(for: $0, in: stored.agreedChecks) }
+        models.toAgreePictures = (stored.models.filter(\.talks).map(\.id) + models.local.map(\.id) + account)
+            .filter { stored.needsAgreement(for: $0, in: stored.agreedPictures) }
+        models.toAgreeWords = stored.wordsToAgree
         models.toAgreeVectors = stored.models.filter { $0.embedding == true && stored.needsAgreement(for: $0.id, in: stored.agreedVectors) }.map(\.id)
         if !models.toAgreeVectors.isEmpty { models.letters = try await library.vectorLetters() }
         return models

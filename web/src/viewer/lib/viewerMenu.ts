@@ -6,6 +6,7 @@
 import type { DetailMedium, Post, Shell } from '../../bridge';
 import { downloadFile, imageFileEntries, removeFile, restoreEntries } from '../../media-files';
 import type { MenuEntry } from '../../parts';
+import { pictureEntries, readAlready } from '../../picture-text';
 import { formatEntries, saveImage } from './saveImage';
 import { articleFrom, postFrom, type ViewFrom, type ViewImage } from './viewerModel';
 import { viewImages } from './viewerStore';
@@ -30,7 +31,10 @@ export function imageFileRows(shell: Shell, image: ViewImage): MenuEntry[] {
   const { file } = image;
   const name = image.clip ? '动图' : '图片';
   const run = { download: () => file && void downloadFile(shell, file, name), remove: () => file && void removeFile(shell, file, name) };
-  return [...restore, ...imageFileEntries(image.clip ? 'clip' : 'image', file?.state ?? null, run, exporting)];
+  // 识别、复制图里的字：认得出是哪一条的哪个文件才有（自己拖进来的图就是那一条），动图不认；图只在备份里的，认过的才有
+  const at = file ? { item: file.item, file: file.name } : image.original === undefined ? null : { item: image.original };
+  const words = at && !image.clip && (!restore.length || readAlready(shell, at)) ? pictureEntries(shell, at) : [];
+  return [...restore, ...words, ...imageFileEntries(image.clip ? 'clip' : 'image', file?.state ?? null, run, exporting)];
 }
 
 /** 推文自己的第 media 张（视频、在下的、没下成的没有这几项）；item 是详情开着的那一条收藏，认文件用 */

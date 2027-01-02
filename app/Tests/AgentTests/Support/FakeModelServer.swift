@@ -23,13 +23,19 @@ final class FakeModelServer: @unchecked Sendable {
     /// 本地语音识别那一套（视频转文字第 03 张，startSpeech）：假模型是 config.json、model.safetensors（64 KB）
     static let speechID = "test/Tiny-ASR"
     static let speechPackages = ["mlx", "mlx-audio", "numpy"]
-    /// 两个假模型共用的版本单（numpy 两边都要：看共用缓存）
-    static let versions = ["torch": "9.9", "tiny-embedding": "1.0", "mlx": "9.9", "mlx-audio": "1.0", "numpy": "9.9"]
+    /// 识别图片文字那一套（图片文字第 01 张，startPictures）：模型分在两处放着，找字的、认字的各是 config.json、inference.onnx（64 KB）
+    static let picturesID = "test/Tiny-OCR"
+    static let picturePackages = ["onnxruntime", "numpy"]
+    static let pictureParts = ["det", "rec"].map { ModelDownloads.Part(folder: $0, id: "\(picturesID)_\($0)") }
+    /// 几个假模型共用的版本单（numpy 都要：看共用缓存）
+    static let versions = ["torch": "9.9", "tiny-embedding": "1.0", "mlx": "9.9", "mlx-audio": "1.0", "onnxruntime": "9.9", "numpy": "9.9"]
     /// 照版本单拼出交给 uv 的那一串（检查对假 uv 记的调用用）
     static func pinned(_ names: [String], _ versions: [String: String] = versions) -> String { names.map { "\($0)==\(versions[$0]!)" }.joined(separator: " ") }
 
     /// 这个假下载源摆的是哪个模型
     let id: String
+    /// 模型在哪几处：各放进哪个文件夹、编号是什么（不分的是 id 那一处）
+    private let places: [ModelDownloads.Part]
 
     private let lock = NSLock()
     private var counts: [String: Int] = [:]
@@ -47,7 +53,7 @@ final class FakeModelServer: @unchecked Sendable {
     private(set) var wheel = Data()
 
     private init(dims: Int, slowStart: Int) {
-        id = Self.modelID
+        (id, places) = (Self.modelID, [.init(folder: "", id: Self.modelID)])
         folder = TestTemp.root.appending(path: "himind-fake-models-\(UUID().uuidString)")
         files = ["config.json": Data(#"{"hidden_size": 4}"#.utf8), "model.safetensors": Self.weights,
                  "1_Pooling/config.json": Data(#"{"pooling_mode_lasttoken": true}"#.utf8), "dims.txt": Data("\(dims)".utf8),
@@ -56,9 +62,18 @@ final class FakeModelServer: @unchecked Sendable {
     }
 
     private init(speech: Void) {
-        id = Self.speechID
+        (id, places) = (Self.speechID, [.init(folder: "", id: Self.speechID)])
         folder = TestTemp.root.appending(path: "himind-fake-asr-\(UUID().uuidString)")
         files = ["config.json": Data(#"{"model_type": "qwen3_asr"}"#.utf8), "model.safetensors": Self.weights, "README.md": Data("说明，不用下".utf8)]
+    }
+
+    private init(pictures: Void) {
+        (id, places) = (Self.picturesID, Self.pictureParts)
+        folder = TestTemp.root.appending(path: "himind-fake-ocr-\(UUID().uuidString)")
+        files = Dictionary(uniqueKeysWithValues: Self.pictureParts.flatMap { part in
+            [(part.path("config.json"), Data(#"{"part": "\#(part.folder)"}"#.utf8)), (part.path("inference.onnx"), Self.weights),
+             (part.path("README.md"), Data("说明，不用下".utf8))]
+        })
     }
 
     private static var weights: Data {
@@ -75,6 +90,11 @@ final class FakeModelServer: @unchecked Sendable {
     /// 摆本地语音识别那一套（uv、Python 和语义搜索的一样是假的）
     static func startSpeech() throws -> FakeModelServer {
         try serve(FakeModelServer(speech: ()))
+    }
+
+    /// 摆识别图片文字那一套
+    static func startPictures() throws -> FakeModelServer {
+        try serve(FakeModelServer(pictures: ()))
     }
 
     private static func serve(_ fake: FakeModelServer) throws -> FakeModelServer {
@@ -104,6 +124,13 @@ final class FakeModelServer: @unchecked Sendable {
     /// 本地语音识别从这里下（startSpeech 起的那个）
     func speechSources(models: [ModelSource]? = nil, versions: [String: String] = versions) -> ModelDownloads {
         downloads(packages: Self.speechPackages, models: models, versions: versions, stall: RuntimeSources.stallLimit, slow: .live)
+    }
+
+    /// 识别图片文字从这里下（startPictures 起的那个），服务用假的（工具/全链路检查/假认图服务.py）
+    func pictureSource() -> PicturesSetup.Source {
+        var all = downloads(packages: Self.picturePackages, models: nil, versions: Self.versions, stall: RuntimeSources.stallLimit, slow: .live)
+        all.parts = places
+        return .init(downloads: all, script: TestAgent.fakePictures)
     }
 
     private func downloads(packages: [String], models: [ModelSource]?, versions: [String: String], stall: Duration,
@@ -171,6 +198,8 @@ final class FakeModelServer: @unchecked Sendable {
         if on { FileManager.default.createFile(atPath: file.path, contents: nil) } else { try? FileManager.default.removeItem(at: file) }
     }
 
+    /// 多摆一个文件（下的那几样开始以前）
+    func add(_ file: String, _ text: String) { files[file] = Data(text.utf8) }
     func cut(_ file: String) { lock.withLock { _ = cuts.insert(scope(file)) } }
     func corrupt(_ file: String) { lock.withLock { _ = corrupts.insert(scope(file)) } }
     func empty(_ file: String) { lock.withLock { _ = empties.insert(scope(file)) } }
@@ -196,7 +225,16 @@ final class FakeModelServer: @unchecked Sendable {
     /// 有请求正等着 hold 放行
     func waiting(_ file: String) -> Bool { lock.withLock { !(waiting[scope(file)] ?? []).isEmpty } }
 
-    private func scope(_ file: String) -> String { "/scope/models/\(id)/resolve/master/\(file)" }
+    private func scope(_ file: String) -> String {
+        let place = places.first { file.hasPrefix($0.folder + "/") } ?? places[0]
+        return "/scope/models/\(place.id)/resolve/master/\(place.folder.isEmpty ? file : String(file.dropFirst(place.folder.count + 1)))"
+    }
+
+    /// 放在这一处的文件，照在那里叫的名字
+    private func files(of place: ModelDownloads.Part) -> [(name: String, data: Data)] {
+        files.keys.sorted().filter { place.folder.isEmpty || $0.hasPrefix(place.folder + "/") }
+            .map { (place.folder.isEmpty ? $0 : String($0.dropFirst(place.folder.count + 1)), files[$0]!) }
+    }
 
     static func sha(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
@@ -222,22 +260,23 @@ final class FakeModelServer: @unchecked Sendable {
         }
         if path.hasPrefix("/dead/") { return Response(status: 500) }
         if path == "/pypi/uv.whl" { return Response(status: 200, body: wheel) }
-        if path == "/scope/api/v1/models/\(id)/repo/files" {
-            let entries = files.keys.sorted().map { name -> String in
-                #"{"Path": "\#(name)", "Type": "blob", "Size": \#(files[name]!.count), "Sha256": "\#(Self.sha(files[name]!))"}"#
+        if let place = places.first(where: { path == "/scope/api/v1/models/\($0.id)/repo/files" }) {
+            let entries = files(of: place).map { name, data in
+                #"{"Path": "\#(name)", "Type": "blob", "Size": \#(data.count), "Sha256": "\#(Self.sha(data))"}"#
             }
             let dirs = #"{"Path": "1_Pooling", "Type": "tree", "Size": 0}"#
             return Response(status: 200, body: Data(#"{"Data": {"Files": [\#(([dirs] + entries).joined(separator: ","))]}}"#.utf8))
         }
-        if path == "/hub/api/models/\(id)/tree/main" {
-            let entries = files.keys.sorted().map { name -> String in
-                let lfs = name.hasSuffix(".safetensors") ? #", "lfs": {"oid": "\#(Self.sha(files[name]!))"}"# : ""
-                return #"{"type": "file", "path": "\#(name)", "size": \#(files[name]!.count)\#(lfs)}"#
+        if let place = places.first(where: { path == "/hub/api/models/\($0.id)/tree/main" }) {
+            let entries = files(of: place).map { name, data in
+                let lfs = name.hasSuffix(".safetensors") ? #", "lfs": {"oid": "\#(Self.sha(data))"}"# : ""
+                return #"{"type": "file", "path": "\#(name)", "size": \#(data.count)\#(lfs)}"#
             }
             return Response(status: 200, body: Data("[\(entries.joined(separator: ","))]".utf8))
         }
-        for prefix in ["/scope/models/\(id)/resolve/master/", "/hub/\(id)/resolve/main/"] where path.hasPrefix(prefix) {
-            guard var data = files[String(path.dropFirst(prefix.count))] else { return Response(status: 404) }
+        let prefixes = places.flatMap { place in ["/scope/models/\(place.id)/resolve/master/", "/hub/\(place.id)/resolve/main/"].map { ($0, place) } }
+        for (prefix, place) in prefixes where path.hasPrefix(prefix) {
+            guard var data = files[place.path(String(path.dropFirst(prefix.count)))] else { return Response(status: 404) }
             if lock.withLock({ empties.contains(path) }) { return Response(status: 200, body: Data()) }
             let (cut, corrupt) = lock.withLock { (cuts.remove(path) != nil, corrupts.remove(path) != nil) }
             if corrupt { data[data.startIndex] ^= 0xFF }

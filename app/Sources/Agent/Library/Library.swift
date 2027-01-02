@@ -58,6 +58,10 @@ actor Library {
     let startedAt: Date
     /// 语义索引的队伍里有新排上的：按一下，算向量的那件活（SemanticWorker）醒过来
     nonisolated let semanticBell = Bell()
+    /// 有等着认图里的字的了
+    nonisolated let pictureBell = Bell()
+    /// 新存的最多等认图多久再归类（Library+Pictures）；nil 是新存的不自己认（检查用）
+    let pictureHold: TimeInterval?
     /// 有新排上等着判断该放哪个分类的、快速决策换了模型：按一下，自动放分类那件活（AutoFiler）醒过来
     nonisolated let filingBell = Bell()
     /// 有等着写介绍的 GitHub 项目了、换了写介绍的模型
@@ -112,7 +116,8 @@ actor Library {
     }
 
     /// 没有就建好；now、timeZone 给检查固定时间和时区用
-    init(root: URL, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, sources: [Source] = Source.all) throws {
+    init(root: URL, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, sources: [Source] = Source.all,
+         pictureHold: TimeInterval? = 600) throws {
         for area in Area.allCases where ![.prompts, .reports].contains(area) {
             var folder = root.appending(path: area.rawValue, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -128,6 +133,7 @@ actor Library {
         startedAt = now()
         self.timeZone = timeZone
         self.sources = sources
+        self.pictureHold = pictureHold
         database = try CoreDatabase(path: root.appending(path: Area.database.rawValue).appending(path: CoreDatabase.fileName).path)
         try Self.backfillPreviews(database, root: root, timeZone: timeZone, sources: sources)
         try Self.redoTranslatedSummaries(database, root: root, timeZone: timeZone, sources: sources)
@@ -238,6 +244,7 @@ actor Library {
         // 以前的收藏一大批进来，不自动判断该放哪个分类（规格「什么时候问」）
         if !old {
             queueIntro(id, source: capture.source)
+            queuePictures(id)
             queueFiling([id])
             queueTranslation(id)
             settleBell.ring()
@@ -347,7 +354,10 @@ actor Library {
         // 自带字幕的（YouTube）先把字幕写进视频文字，下面读出来一起写进 内容.md（Library+Captions）
         try storeCaptions(capture.source, rawData, in: folder)
         let annotations = Annotations.read(in: folder)
-        return try write(rawData, contents: { try capture.contents($0, saved, timeZone, annotations) }, to: folder) {
+        let render = { [timeZone] raw in
+            capture.source.adding(annotations.pictures, to: try capture.contents(raw, saved, timeZone, annotations), raw)
+        }
+        return try write(rawData, contents: render, to: folder) {
             capture.source.contentsLinks(try self.remoteAfterRecording(item: item, files: $0.files, rule: rule, untilStored: capture.source.remoteUntilStored))
         }
     }
@@ -356,7 +366,7 @@ actor Library {
     /// （只记地址的照旧只记地址，DownloadRecords.next；防：不下载时存的、后来开了下载再翻译，内容.md 指到一张没下的本地图）
     func write(_ source: Source, _ rawData: JSONValue, saved: Date, to folder: URL, item: Int64, rule: DownloadRecords.Rule) throws -> Contents {
         let annotations = Annotations.read(in: folder)
-        return try write(rawData, contents: { try source.adapter.contents($0, saved: saved, timeZone: timeZone, annotations: annotations) }, to: folder) {
+        return try write(rawData, contents: { try source.contents($0, saved: saved, timeZone: timeZone, annotations: annotations) }, to: folder) {
             source.contentsLinks(try self.remoteAfterRecording(item: item, files: $0.files, rule: rule, untilStored: source.remoteUntilStored))
         }
     }

@@ -277,7 +277,7 @@ export function DetailPane(props: DetailPaneProps) {
                   item={shown}
                   shell={props.shell}
                   onOpen={() => openOriginal(props.shell, shown)}
-                  below={(videoText) => videoText && <ItemInfo videoText={videoText} />}
+                  below={(texts) => (texts.pictureText || texts.videoText) && <ItemInfo {...texts} />}
                   onSettings={props.onPickModel}
                   marks={props.marks}
                   quoted={props.quoted}

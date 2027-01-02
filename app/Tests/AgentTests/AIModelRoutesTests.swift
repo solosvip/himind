@@ -74,11 +74,11 @@ import Testing
         defer { agent.stop() }
         let added = try await post(agent, AIModelAPI.models, ["url": .string("https://api.anthropic.com/v1"), "model": .string("claude-opus-5-5")])
         let id = try #require(added.body["models"].array?.first?["id"].string)
-        #expect(added.body["uses"] == .object([:]))
+        #expect(added.body["uses"] == .object(["readPictures": .string("mac")]))
 
         let used = try await post(agent, AIModelAPI.use, ["feature": .string("translate"), "model": .string(id)])
         #expect(used.status == 200)
-        #expect(used.body["uses"] == .object(["translate": .string(id)]))
+        #expect(used.body["uses"] == .object(["translate": .string(id), "readPictures": .string("mac")]))
         let picked = try #require(try await agent.agent.ai.asker(for: .translate) as? OnlineAsker)
         #expect(picked.model == "claude-opus-5-5" && picked.url == "https://api.anthropic.com/v1")
 
@@ -90,10 +90,10 @@ import Testing
 
         // 先不用
         let cleared = try await post(agent, AIModelAPI.use, ["feature": .string("translate"), "model": .null])
-        #expect(cleared.body["uses"] == .object([:]))
+        #expect(cleared.body["uses"] == .object(["readPictures": .string("mac")]))
         _ = try await post(agent, AIModelAPI.use, ["feature": .string("translate"), "model": .string(id)])
         let removed = try await post(agent, AIModelAPI.remove, ["id": .string(id)])
-        #expect(removed.body["uses"] == .object([:]))
+        #expect(removed.body["uses"] == .object(["readPictures": .string("mac")]))
         #expect(try await agent.agent.ai.asker(for: .translate) == nil)
     }
 

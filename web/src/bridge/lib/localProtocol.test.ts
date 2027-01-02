@@ -62,12 +62,13 @@ test('后台的几种样子读得懂（搜索第 04 张）：没下、在下、�
   expect(states[0]!.error).toBeNull();
   expect(states[4]).toMatchObject({ on: true, running: true, bytes: 5371000000 });
   expect(parseLocal(samples.localModels)).toEqual({
-    models: [expect.objectContaining({ key: 'semantic', state: 'ready' }), expect.objectContaining({ key: 'asr', state: 'downloading', progress: 40 })],
+    models: [expect.objectContaining({ key: 'semantic', state: 'ready' }), expect.objectContaining({ key: 'asr', state: 'downloading', progress: 40 }),
+      expect.objectContaining({ key: 'pictures', state: 'ready', running: true })],
     queue: { done: 18240, total: 52000, running: true, finishing: false, awake: true, mode: 'night', from: '23:00', to: '08:00', plug: true, slow: false, perItem: 1.5, waitingFor: '转写' },
     // 待定第 303 张：语义搜索用着本机那个
     meaning: {},
   });
-  expect(parseLocal(samples.localModels)!.models.map((one) => one.memory)).toEqual([6000000000, 4500000000]);
+  expect(parseLocal(samples.localModels)!.models.map((one) => one.memory)).toEqual([6000000000, 4500000000, 1200000000]);
   // 本地模型统一管理第 03 张：内存不够两个本地模型一起跑时写着在等谁（不用等的没有这一项）
   expect(parseProcessed(samples.processed)).toEqual({ queued: 2, waitingFor: '转写' });
   expect(parseProcessed({ queued: 2 })).toEqual({ queued: 2 });

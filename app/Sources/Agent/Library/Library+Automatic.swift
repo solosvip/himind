@@ -24,7 +24,7 @@ extension Library {
             changes.recordPrompts([])
             filingBell.ring()
         case .check: checkBell.ring()
-        case .intros, .drill, .web: break
+        case .pictures, .intros, .drill, .web: break
         }
     }
 }

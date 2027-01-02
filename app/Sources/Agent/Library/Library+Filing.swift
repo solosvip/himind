@@ -7,8 +7,8 @@ import Shared
 // - 排上：选好模型以后新存的；它们重新抓取了、补全了、视频转出文字了再问一次。没给「快速决策」选模型、一个分类都没有时不排；
 //   已经有分类的、在废纸篓里的不问。
 // - 为什么收（第 14 张）和分类一回问完：原因表上每个一道，用户亲手放进分类的也问，用户动过原因的不问；没同意过发原因的（Library+Reasons）一道都不问。
-// - 发出去的照选模型时用户同意的那句（web 的 settings/lib/decision.ts 的 agreement）：标题、正文、文字稿和分类的名字、说明、原因的名字，多一样都不行——
-//   作者、来源不发，以前的收藏不发。要多发一样，先改那句、让用户重新同意。评论不算这条的内容，图片、视频画面不看。一个字都没有的先放着，有了再问。
+// - 发出去的照选模型时用户同意的那句（web 的 settings/lib/decision.ts 的 agreement）：标题、正文、文字稿、图片中的文字和分类的名字、说明、原因的名字，多一样都不行——
+//   作者、来源不发，以前的收藏不发。要多发一样，先改那句、让用户重新同意。评论不算这条的内容，图片、视频画面不发；新存的先把图里的字认完再问（图片文字第 01 张，Library+Pictures）。一个字都没有的先放着，有了再问。
 // - 有没有能直接复制的提示词也一起问（提示词第 05 张，PromptSpotting）：已经放好分类、又不填原因的也为它问一回。
 // - 内容和上回问的时候一样、几个分类都问过了，不再问（重新抓取常常什么都没变）。
 extension Library {
@@ -152,10 +152,15 @@ extension Library {
         guard let item = try database.detailItem(id), !item.needsCompletion, let source = self.source(item.source) else { return nil }
         let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
         guard let raw = try existingRawData(in: folder) else { return nil }
-        let contents = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
-        let text = contents.passages.filter { !$0.comment && $0.media == nil }.map(\.text).joined(separator: "\n")
+        let contents = try source.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
+        let passages = contents.passages.filter { !$0.comment && $0.media == nil }
+        var text = passages.filter { $0.picture == nil }.map(\.text)
+        // 图里的字是后来加的一样：没再同意过的不发（Library+Reasons 的 wordsToAgree）
+        if try storedAIModels().wordsToAgree == nil, case let words = passages.filter({ $0.picture != nil }).map(\.text), !words.isEmpty {
+            text += ["图片中的文字："] + words
+        }
         guard !text.isEmpty else { return nil }
-        return Self.headAndTail(text, most: Self.filingLength)
+        return Self.headAndTail(text.joined(separator: "\n"), most: Self.filingLength)
     }
 
     /// 一条最多给它看多少字：说什么的多半开头就看得出来，太长了慢、也贵

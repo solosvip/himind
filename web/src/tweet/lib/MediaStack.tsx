@@ -64,6 +64,7 @@ export function MediaStack({ media, onOpen, view, videoActions }: { media: reado
             className="tw-media-cell"
             data-kind={one.kind}
             data-state={one.state}
+            data-picture={one.kind === 'image' ? (one.file ?? undefined) : undefined}
             data-video={one.video?.state}
             data-hit={hit || undefined}
             style={{ aspectRatio: String(ratioOf(one)) }}

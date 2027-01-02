@@ -35,7 +35,7 @@ actor PromptGatherer {
     /// 正在问的是哪一条
     private var working: Int64?
 
-    init(library: Library, models: AIModelBook, downloads: Downloads, matcher: PromptMatcher, reader: any PictureReading = PictureReader(),
+    init(library: Library, models: AIModelBook, downloads: Downloads, matcher: PromptMatcher, reader: any PictureReading = MacPictureReader(),
          pace: Pace = Pace()) {
         self.library = library
         self.models = models
@@ -211,7 +211,9 @@ actor PromptGatherer {
                 AgentLog.write("提示词：\(path) 里的字没认出来：\(error)")
             }
         }
-        return pictures.isEmpty ? source : try await library.promptSource(source.item)
+        guard !pictures.isEmpty else { return source }
+        try await library.picturesRead(source.item)
+        return try await library.promptSource(source.item)
     }
 
     /// 没圈成：等一等再来、整队停住，还是记在这一条上

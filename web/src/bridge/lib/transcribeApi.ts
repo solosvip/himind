@@ -18,6 +18,7 @@ import {
   transcribeTrialBody,
 } from './transcribeProtocol';
 import type { Result } from './shell';
+import { parsePictures, parsePicturesQueued, PICTURE_READ_PATH, pictureReadBody, PICTURES_PATH, type ItemPicture } from './pictureWords';
 import { BACKFILL_START_PATH } from './backfillProtocol';
 import { EXPORT_START_PATH } from './exportProtocol';
 import { MEDIA_DOWNLOAD_PATH } from './mediaFilesProtocol';
@@ -41,6 +42,10 @@ export interface TranscribeApi {
   tidy(item: number, file: string): Promise<Result<Transcript>>;
   /** 翻译这个视频的文字稿（待定第 29 张，卡片右上角点「翻译」）：用「外文翻译」那个模型，两页都翻，回翻好的样子；没选模型 reason 是 unset */
   translate(item: number, file: string): Promise<Result<Transcript>>;
+  /** 这一条里能认字的图，各认到哪了；一张都没有是空的 */
+  pictures(item: number): Promise<Result<ItemPicture[]>>;
+  /** 认这几张图里的字（files 是 图片/ 里的文件名，认过的再认一遍）：排进后台的队伍，回排上了几张；认好一张后台说一声这一条变了 */
+  readPictures(item: number, files: readonly string[]): Promise<Result<number>>;
   /** 设置存上了就告诉它（存好的样子）；回的是取消。详情去设置的这一路上一直开着、不重开，
    * 「先在设置里选用什么转」靠它跟着变（去设置存好、点「返回」回来就没了） */
   onSaved(listener: (saved: TranscribeSettings) => void): () => void;
@@ -79,6 +84,8 @@ export function transcribeApi({ get, send }: TranscribeWire): TranscribeApi {
     startMany: (items, tools) => send('POST', TRANSCRIBE_MANY_PATH, transcribeManyBody(items, tools), parseTranscribeQueued, '转写'),
     tidy: (item, file) => send('POST', TRANSCRIBE_TIDY_PATH, transcribeStartBody(item, file), parseTranscript, '校对视频文字'),
     translate: (item, file) => send('POST', TRANSCRIPT_TRANSLATE_PATH, transcribeStartBody(item, file), parseTranscript, '视频文字的译文'),
+    pictures: (item) => get(PICTURES_PATH, [`id=${item}`], parsePictures, '图片文字'),
+    readPictures: (item, files) => send('POST', PICTURE_READ_PATH, pictureReadBody(item, files), parsePicturesQueued, '图片文字'),
     onSaved: (listener) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);

@@ -22,10 +22,15 @@ export const AI_PATHS: readonly string[] = [
 
 /** 语义搜索分给本机下载的那个模型时写的编号（不在模型名单里；下没下好在 localProtocol） */
 export const LOCAL_VECTORS_ID = 'semantic';
+/** 识别图片文字不找模型时写的两个编号（都在本机，不在模型名单里）：Mac 自带的文字识别、本机下载的小模型 PP-OCRv6（下没下好在 localProtocol） */
+export const MAC_PICTURES_ID = 'mac';
+export const LOCAL_PICTURES_ID = 'pictures';
+/** 哪样功能认哪几个不在名单里的编号 */
+const OWN: Partial<Record<string, readonly string[]>> = { semanticSearch: [LOCAL_VECTORS_ID], readPictures: [MAC_PICTURES_ID, LOCAL_PICTURES_ID] };
 
 /** 用得到模型的功能 */
 export const AI_FEATURES = [
-  'assistant', 'semanticSearch', 'dailyCheck', 'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle',
+  'assistant', 'semanticSearch', 'dailyCheck', 'translate', 'readPictures', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle',
   'promptGather', 'projectIntro', 'projectCover',
 ] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
@@ -121,6 +126,10 @@ export interface AIModels {
   toAgreeChecks: string[];
   /** 选给语义搜索以前要同意的那几个向量模型：全部收藏和知识库的文字都会发过去（待定第 303 张） */
   toAgreeVectors: string[];
+  /** 选给识别图片文字以前要同意的：新收藏的图片会发过去 */
+  toAgreePictures: string[];
+  /** 快速决策选的那个：以前同意的那句里没有图片中的文字，归类时先不看，再同意一回才看；不用问的是 null */
+  toAgreeWords: string | null;
   /** 那一回大约发多少个字；没有要同意的是 null */
   letters: number | null;
 }
@@ -202,9 +211,10 @@ export function parseChoices(raw: unknown): AIModelChoice[] | null {
 export function parseAIModels(body: unknown): AIModels | null {
   if (!isFields(body) || !Array.isArray(body.models) || !isFields(body.uses)) return null;
   if (!Array.isArray(body.local) || typeof body.searching !== 'boolean' || !Array.isArray(body.looked) || !body.looked.every(isText)) return null;
-  const [toAgree, toAgreeChecks, toAgreeVectors] = [body.to_agree, body.to_agree_checks, body.to_agree_vectors]
+  const [toAgree, toAgreeChecks, toAgreeVectors, toAgreePictures] = [body.to_agree, body.to_agree_checks, body.to_agree_vectors, body.to_agree_pictures]
     .map((one) => (Array.isArray(one) && one.every(isText) ? one : null));
-  if (!toAgree || !toAgreeChecks || !toAgreeVectors || (body.letters !== undefined && !isCount(body.letters))) return null;
+  if (!toAgree || !toAgreeChecks || !toAgreeVectors || !toAgreePictures || (body.letters !== undefined && !isCount(body.letters))) return null;
+  if (!isOptionalText(body.to_agree_words)) return null;
   const local: AILocalTool[] = [];
   for (const raw of body.local) {
     const state = isFields(raw) ? AI_LOCAL_STATES.find((one) => one === raw.state) : undefined;
@@ -228,7 +238,7 @@ export function parseAIModels(body: unknown): AIModels | null {
   const uses: AIModels['uses'] = {};
   for (const [feature, id] of Object.entries(body.uses)) {
     if (!isText(id)) return null;
-    const own = feature === 'semanticSearch' && id === LOCAL_VECTORS_ID;
+    const own = OWN[feature]?.includes(id);
     if (!own && !models.some((one) => one.id === id) && !local.some((one) => one.id === id) && !AI_ACCOUNT_IDS.includes(id)) return null;
     // 后台以后多了功能（这一版的网页还不认）：先不管它
     const known = AI_FEATURES.find((one) => one === feature);
@@ -238,7 +248,7 @@ export function parseAIModels(body: unknown): AIModels | null {
   if (!toolModels) return null;
   const efforts = parseEfforts(body.efforts, uses);
   if (!efforts) return null;
-  const asks = { toAgree, toAgreeChecks, toAgreeVectors, letters: body.letters ?? null };
+  const asks = { toAgree, toAgreeChecks, toAgreeVectors, toAgreePictures, toAgreeWords: body.to_agree_words ?? null, letters: body.letters ?? null };
   return { models, uses, toolModels, efforts, local, searching: body.searching, looked: body.looked, ...asks };
 }
 

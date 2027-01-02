@@ -6,7 +6,7 @@ import type { Comment, DetailMedium, DetailVideo, Detail, Post } from '../../bri
 import { saveName } from '../../viewer';
 
 /** 一条推文里的媒体：配图、长文的封面和插图 */
-const mediaOf = (post: Post): DetailMedium[] => [
+export const mediaOf = (post: Post): DetailMedium[] => [
   ...post.media,
   ...(post.article?.cover ? [post.article.cover] : []),
   ...(post.article?.blocks.flatMap((block) => (block.kind === 'media' ? [block.medium] : [])) ?? []),

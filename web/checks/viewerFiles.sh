@@ -23,13 +23,13 @@ asked() { print -r -- "JSON.stringify(window.__fakeShell.mediaFiles.asked.filter
 
 # —— 图上右键：照这一张下没下写
 check "在下好的那张上点右键（检查自己的准备）" "$D.right($P.zooms()[0])"
-expect "下好的：看大图、导出图片、删除已下载的图片，再隔一条线（防：下好了还写「下载」）" \
-  "JSON.stringify($D.top().slice(0, 4)) === JSON.stringify(['查看大图', '导出图片', '删除已下载的图片', '—'])"
+expect "下好的：看大图、复制图内文字、导出图片、删除已下载的图片，再隔一条线（防：下好了还写「下载」）" \
+  "JSON.stringify($D.top().slice(0, 5)) === JSON.stringify(['查看大图', '复制图内文字', '导出图片', '删除已下载的图片', '—'])"
 ab eval "$D.esc(); true" >/dev/null
 expect "菜单关了（检查自己的准备）" "$D.menus().length === 0"
 check "在没下的那张上点右键（检查自己的准备）" "$D.right($P.zooms()[1])"
-expect "没下的：看大图、下载图片、导出图片（防：没下进资料库的图没法单独下）" \
-  "JSON.stringify($D.top().slice(0, 4)) === JSON.stringify(['查看大图', '下载图片', '导出图片', '—'])"
+expect "没下的：看大图、复制图内文字、下载图片、导出图片（防：没下进资料库的图没法单独下）" \
+  "JSON.stringify($D.top().slice(0, 5)) === JSON.stringify(['查看大图', '复制图内文字', '下载图片', '导出图片', '—'])"
 # 「正在下载」那一下：先停住、看到了再放开，不靠赶上那一下（CI 挤时检查看晚了，待定第 127 张）
 ab eval "$pace.hold('mediaFiles'); $D.pick('下载图片'); true" >/dev/null
 expect "点「下载图片」：叫后台下这一条里的这个文件，右下角「正在下载」（防：整条都下了，或者点了没动静）" \

@@ -121,9 +121,9 @@ expect "鼠标到了右边那一截：右边那颗圆钮浮出来，左边的不
 ab eval "$S.\$('.photo-nav[data-side=\"1\"]').click()" >/dev/null
 expect "点它：到下一张，图没有缩回去" "$P.open() && parseInt($P.said()) === parseInt($P.was) + 1 || $P.said()"
 ab eval "$P.big().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 700, clientY: 300 }))" >/dev/null
-expect "图上点右键：这一条的菜单，最前面是导出图片；已经是大图了，没有「查看大图」" \
+expect "图上点右键：这一条的菜单，最前面是复制图内文字、导出图片；已经是大图了，没有「查看大图」" \
   "(() => { const rows = $S.\$\$('[role=\"menuitem\"]').map((one) => one.textContent); \
-    return rows[0]?.startsWith('导出图片') && !rows.some((one) => one.startsWith('查看大图')) \
+    return rows[0] === '复制图内文字' && rows[1]?.startsWith('导出图片') && !rows.some((one) => one.startsWith('查看大图')) \
       && rows.some((one) => one.startsWith('移到废纸篓')) || rows.join('、'); })()"
 ab press Escape >/dev/null
 expect "Esc 先收起菜单，图还开着" "!$S.\$('[role=\"menuitem\"]') && $P.open()"

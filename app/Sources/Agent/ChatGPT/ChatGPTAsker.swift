@@ -127,13 +127,19 @@ struct ChatGPTAsker: AIAsker {
         let system = messages.filter { $0.role == "system" }.map(\.content).joined(separator: "\n\n")
         var fields: [String: JSONValue] = [
             "model": .string(model),
-            "input": .array(messages.filter { $0.role != "system" }.map { .object(["role": .string($0.role), "content": .string($0.content)]) }),
+            "input": .array(messages.filter { $0.role != "system" }.map { .object(["role": .string($0.role), "content": content($0)]) }),
             "store": .bool(false),
             "stream": .bool(true),
         ]
         if let effort { fields["reasoning"] = .object(["effort": .string(effort.rawValue)]) }
         if !system.isEmpty { fields["instructions"] = .string(system) }
         return .object(fields)
+    }
+
+    private static func content(_ message: AIClient.Message) -> JSONValue {
+        guard !message.pictures.isEmpty else { return .string(message.content) }
+        return .array([.object(["type": .string("input_text"), "text": .string(message.content)])]
+            + message.pictures.map { .object(["type": .string("input_image"), "image_url": .string($0.inline)]) })
     }
 
     /// 接口没收（不是 200）：照状态码和它说的话讲成人话

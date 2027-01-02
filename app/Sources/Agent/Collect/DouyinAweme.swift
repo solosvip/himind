@@ -154,6 +154,11 @@ struct DouyinAweme: Sendable {
         return image
     }
 
+    /// 这条评论是作者自己写的
+    static func isAuthor(_ comment: JSONValue, _ author: String) -> Bool {
+        comment["user"]["uid"].string == author || comment["label_text"].string == "作者"
+    }
+
     private static func comment(_ raw: JSONValue, author: String) -> Comment? {
         guard let id = raw["cid"].string, !id.isEmpty else { return nil }
         let text = trimmed(raw["text"].string)
@@ -162,7 +167,7 @@ struct DouyinAweme: Sendable {
         let user = raw["user"]
         return Comment(id: id, name: trimmed(user["nickname"].string), avatar: link(user["avatar_thumb"]["url_list"].array?.first?.string), text: text,
                        time: raw["create_time"].int.map { Date(timeIntervalSince1970: Double($0)) }, location: trimmed(raw["ip_label"].string),
-                       likes: raw["digg_count"].int.map(Int.init), byAuthor: user["uid"].string == author || raw["label_text"].string == "作者",
+                       likes: raw["digg_count"].int.map(Int.init), byAuthor: isAuthor(raw, author),
                        replies: replies)
     }
 

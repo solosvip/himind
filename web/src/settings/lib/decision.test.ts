@@ -15,7 +15,7 @@ const ai: AIModels = {
   local: [{ id: 'claude', name: 'Claude Code', state: 'ready', note: '', version: null, path: '/x', models: [] }],
   searching: false,
   looked: [],
-  toAgree: ['m1', 'm2', 'claude', 'chatgpt'], toAgreeChecks: [], toAgreeVectors: [], letters: null,
+  toAgree: ['m1', 'm2', 'claude', 'chatgpt'], toAgreeChecks: [], toAgreePictures: [], toAgreeVectors: [], letters: null, toAgreeWords: null,
 };
 const values = SERVICE_OPTIONS.flatMap((one) => ('value' in one ? [one.value] : []));
 

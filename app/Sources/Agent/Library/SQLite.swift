@@ -108,7 +108,13 @@ final class SQLite {
     private func take(_ sql: String) throws -> OpaquePointer? {
         if let kept = ready.removeValue(forKey: sql) { return kept }
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { throw failure(sql) }
+        let code = sqlite3_prepare_v2(handle, sql, -1, &statement, nil)
+        guard code == SQLITE_OK else {
+            let failure = failure(sql)
+            // 表名、列名写错的（SQLITE_ERROR）是代码错了：后台干活的那几队接住了只记一行日志，检查里照样全绿，所以检查时当场停下
+            assert(code != SQLITE_ERROR, "这句查询写错了：\(failure)")
+            throw failure
+        }
         prepared += 1
         return statement
     }

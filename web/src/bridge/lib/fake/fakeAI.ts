@@ -17,7 +17,9 @@ import {
   AI_TEST_PATH,
   AI_USE_PATH,
   DECISION_FORMATS,
+  LOCAL_PICTURES_ID,
   LOCAL_VECTORS_ID,
+  MAC_PICTURES_ID,
   type AIDrawing,
   type AIEffort,
   type AIFeature,
@@ -58,6 +60,9 @@ export interface FakeAIControls {
   agreedChecks: string[];
   /** 语义搜索又是一份：全部收藏和知识库的文字都发过去 */
   agreedVectors: string[];
+  agreedPictures: string[];
+  /** 归类选的那个是以前同意的，那句里还没有图片中的文字：再同意一回就没了 */
+  wordsHeld: boolean;
   /** 选给语义搜索时试了不行，后台回这句（null 是试通了） */
   vectorProblem: string | null;
   /** 加、改、删、分配时后台回这句错（null 是照常） */
@@ -91,6 +96,8 @@ const isLocal = (url: string) => /\/\/(127\.0\.0\.1|localhost)([:/]|$)/.test(url
 /** 语义搜索这会儿找谁算：接口的向量模型写名字，本机那个是空的，用不了是 null */
 type Meaning = { online?: string } | null;
 const OFF = 'off';
+/** 识别图片文字用的本机那两样 */
+const OWN_PICTURES: readonly string[] = [MAC_PICTURES_ID, LOCAL_PICTURES_ID];
 
 /** onUse：换了别的页上要写明的模型（整理提示词、自动归类、每日检查），和后台一样说一声；own 是本机那个语义搜索的模型 */
 export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<LocalModel, 'state' | 'on'>): {
@@ -115,12 +122,15 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
       { id: 'm00000003', name: 'Freetoken 免费', url: 'http://127.0.0.1:8317/v1', model: 'auto' },
     ],
     keys: { m00000001: 'sk-or-fake-1', m00000002: 'sk-ant-fake-2' },
-    uses: { translate: onChatGPT ? CHATGPT_ID : 'm00000001', ...(new URLSearchParams(location.search).has('check') && { dailyCheck: 'm00000002' }) },
+    uses: { readPictures: MAC_PICTURES_ID, translate: onChatGPT ? CHATGPT_ID : 'm00000001',
+      ...(new URLSearchParams(location.search).has('check') && { dailyCheck: 'm00000002' }) },
     toolModels: onChatGPT ? { translate: 'gpt-5.5-mini' } : {},
     efforts: {},
     agreed: [],
     agreedChecks: [],
     agreedVectors: [],
+    agreedPictures: [],
+    wordsHeld: false,
     vectorProblem: null,
     reject: null,
     asked: [],
@@ -156,12 +166,14 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
   const present = (): Reply => {
     const kind = (id: string) => controls.models.find((one) => one.id === id);
     const meaning = vectors.meaning(), asks = controls.models.filter((one) => one.embedding && needsAgreement(one.id, controls.agreedVectors));
-    const found = tools.present(Object.values(controls.uses).filter((id) => id !== CHATGPT_ID && !controls.models.some((one) => one.id === id)) as string[]);
+    const found = tools.present(Object.values(controls.uses)
+      .filter((id) => id !== CHATGPT_ID && !OWN_PICTURES.includes(id!) && !controls.models.some((one) => one.id === id)) as string[]);
     const everyone = [...controls.models.map((one) => one.id), ...found.local.map((one) => one.id), CHATGPT_ID];
     const body = {
       models: controls.models.map((one) => ({ ...one, has_key: controls.keys[one.id] !== undefined })),
       uses: {
-        ...Object.fromEntries(Object.entries(controls.uses).filter(([, id]) => known(id!))),
+        ...Object.fromEntries(Object.entries(controls.uses)
+          .filter(([feature, id]) => known(id!) || (feature === 'readPictures' && OWN_PICTURES.includes(id!)))),
         ...(meaning && !meaning.online && { semanticSearch: LOCAL_VECTORS_ID }),
       },
       // 选的模型只给分给本机 AI 工具的功能写
@@ -171,7 +183,9 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
       to_agree: everyone.filter((id) => !kind(id)?.image && !kind(id)?.embedding && needsAgreement(id)),
       to_agree_checks: everyone.filter((id) => !kind(id)?.image && !kind(id)?.embedding && needsAgreement(id, controls.agreedChecks)),
       to_agree_vectors: asks.map((one) => one.id),
+      to_agree_pictures: everyone.filter((id) => !kind(id)?.image && !kind(id)?.embedding && !kind(id)?.format && needsAgreement(id, controls.agreedPictures)),
       ...(asks.length && { letters: 862_000 }),
+      ...(controls.wordsHeld && controls.uses.quickDecide && { to_agree_words: controls.uses.quickDecide }),
     };
     return { status: 200, body };
   };
@@ -302,6 +316,10 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
       const { [feature]: ___, ...quiet } = controls.efforts;
       controls.efforts = quiet;
       if (feature === 'semanticSearch') return useVectors(typeof model === 'string' ? model : null, fields.agree === true);
+      if (feature === 'readPictures' && OWN_PICTURES.includes(String(model))) {
+        controls.uses = { ...controls.uses, readPictures: String(model) };
+        return present();
+      }
       if (model === null || model === undefined) {
         const { [feature]: __, ...rest } = controls.uses;
         controls.uses = rest;
@@ -312,14 +330,16 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
         const draws = !!controls.models.find((one) => one.id === id)?.image;
         if (draws !== (feature === 'projectCover')) return bad(draws ? '图片生成模型不能用于这项功能' : '重做封面只能使用图片生成模型');
         if (feature !== 'quickDecide' && controls.models.find((one) => one.id === id)?.format) return bad('决策模型只能用于自动归类');
-        const book = feature === 'quickDecide' ? 'agreed' : feature === 'dailyCheck' ? 'agreedChecks' : null;
+        const book = feature === 'quickDecide' ? 'agreed' : feature === 'dailyCheck' ? 'agreedChecks' : feature === 'readPictures' ? 'agreedPictures' : null;
         if (book && needsAgreement(id, controls[book])) {
-          const what = book === 'agreed' ? '自动归类和挑拆解方向会把收藏的文字发给它' : '每日检查会把新存的收藏、提示词和知识库新写的句子发给它';
+          const what = { agreed: '自动归类和挑拆解方向会把收藏的文字发给它', agreedChecks: '每日检查会把新存的收藏、提示词和知识库新写的句子发给它',
+            agreedPictures: '识别图片文字会把收藏的图片发给它' }[book];
           if (fields.agree !== true) return { status: 409, body: { error: `${what}，需要你先同意` } };
           const to = controls.models.find((one) => one.id === id);
           controls[book] = [...controls[book], to ? new URL(to.url).hostname : id];
         }
         controls.uses = { ...controls.uses, [feature]: id };
+        if (feature === 'quickDecide' && fields.agree === true) controls.wordsHeld = false;
         if (effort) controls.efforts = { ...controls.efforts, [feature]: effort };
         if (toolModel && onTool(feature)) controls.toolModels = { ...controls.toolModels, [feature]: toolModel };
       }

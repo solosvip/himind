@@ -28,7 +28,7 @@ enum PackageVersions {
         "pydantic": "2.14.4",
         "pydantic-core": "2.50.5",
         "pygments": "2.21.0",
-        "pyyaml": "6.0.4",
+        "pyyaml": "6.0.4",  // 直接要的
         "regex": "2026.11.25",
         "requests": "2.34.2",
         "rich": "15.0.0",
@@ -72,5 +72,10 @@ enum PackageVersions {
         "sentencepiece": "0.2.3",
         "sounddevice": "0.5.6",
         "truststore": "0.10.5",
+        // 只有识别图片文字要的（4 样；2027-01-02 在空环境里照直接要的那几样装一遍列出来的）
+        "flatbuffers": "26.12.11",
+        "onnxruntime": "1.32.0",  // 直接要的
+        "opencv-python-headless": "5.1.0.95",  // 直接要的
+        "protobuf": "7.37.1",
     ]
 }

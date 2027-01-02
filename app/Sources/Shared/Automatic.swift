@@ -4,6 +4,8 @@ extension SettingsAPI {
     public enum Automatic: String, Codable, Sendable, CaseIterable {
         /// 新收藏归类
         case filing
+        /// 认新收藏图里的字（图片文字第 01 张）
+        case pictures
         /// GitHub 项目写中文介绍
         case intros
         /// 新收藏里有没有提示词

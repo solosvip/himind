@@ -4,9 +4,9 @@ import Shared
 // 模型：接了哪几个、哪个功能用哪个、本地的开没开。密钥不经它：加模型、换密钥、换接口地址去窗口里填（换了地址，原来那把密钥就送到别处去了）。
 extension Deeds {
     private static let features: [Deed.Choice] = [
-        ("助手", "assistant"), ("语义搜索", "semanticSearch"), ("每日检查", "dailyCheck"), ("翻译", "translate"), ("校对", "tidyTranscript"),
-        ("自动归类", "quickDecide"), ("知识库拆解", "knowledgeSplit"), ("知识树沉淀", "knowledgeSettle"), ("整理提示词", "promptGather"),
-        ("GitHub 项目介绍", "projectIntro"), ("重做封面", "projectCover"),
+        ("助手", "assistant"), ("语义搜索", "semanticSearch"), ("每日检查", "dailyCheck"), ("翻译", "translate"),
+        ("识别图片文字", "readPictures"), ("校对", "tidyTranscript"), ("自动归类", "quickDecide"), ("知识库拆解", "knowledgeSplit"),
+        ("知识树沉淀", "knowledgeSettle"), ("整理提示词", "promptGather"), ("GitHub 项目介绍", "projectIntro"), ("重做封面", "projectCover"),
     ].map { .init($0.0, $0.1) }
     private static let efforts = AIModelAPI.Effort.allCases.map { Deed.Choice($0.name, $0.rawValue) }
     private static let mine = Deed.Need.listed("model", "接的哪个模型，写名字",
@@ -16,16 +16,18 @@ extension Deeds {
         .look("看模型", "接了哪几个模型、这台 Mac 上有哪几个 AI 工具、哪个功能用哪个（uses 里写的是 id）", AIModelAPI.models,
               keeps: ["id"], only: ["id", "name", "model", "state", "note", "has_key", "embedding", "format", "models"]),
         Deed(name: "选模型", about: "一个功能换用哪个模型", road: .post(AIModelAPI.use),
-             needs: [.one("feature", "哪个功能", features), .text("model", "哪个模型：看模型里的名字，「ChatGPT」「本地模型」也行；不用了写「不使用」"),
+             needs: [.one("feature", "哪个功能", features), .text("model", "哪个模型：看模型里的名字，「ChatGPT」「本地模型」也行，识别图片文字还能写「Mac 自带」；不用了写「不使用」"),
                      .text("tool_model", "本机的 AI 工具里再挑它的哪个模型，像 haiku").maybe, Deed.Need.one("effort", "思考深度", efforts).maybe],
              also: [.get(AIModelAPI.models), .get(ChatGPTAPI.state)],
              asks: { filled, door in
                  let models = try await door.get(AIModelAPI.models), use = try await use(filled, models, door), feature = filled.text("feature") ?? ""
-                 let list = ["quickDecide": "to_agree", "dailyCheck": "to_agree_checks", "semanticSearch": "to_agree_vectors"][feature]
+                 let list = ["quickDecide": "to_agree", "dailyCheck": "to_agree_checks", "semanticSearch": "to_agree_vectors",
+                             "readPictures": "to_agree_pictures"][feature]
                  guard let list, let id = use["model"]?.string, (models[list].array ?? []).contains(.string(id)) else { return nil }
                  return switch feature {
                  case "quickDecide": "以后新收藏的文字、全部分类的名字和说明会发给这一家"
                  case "dailyCheck": "以后新存的收藏、分类和知识库里的句子会发给这一家"
+                 case "readPictures": "以后新收藏的图片会发给这一家，按它的价钱收费或算进订阅的额度"
                  default: "全部收藏和知识库的文字" + (models["letters"].int.map { "（约 \($0 / 10000 + 1) 万字）" } ?? "") + "会发给这一家，按它的价钱收费"
                  }
              },
@@ -56,15 +58,16 @@ extension Deeds {
         Deed(name: "找本机的 AI 工具", about: "把这台 Mac 重新找一遍，看装了哪几个 AI 工具", road: .post(AIModelAPI.findLocal), fixed: ["deep": .bool(true)]),
         .look("ChatGPT 账号", "登录着没有、能用哪几个模型", ChatGPTAPI.state),
         Deed(name: "退出 ChatGPT", about: "退出登录，用着它的功能就停了", road: .post(ChatGPTAPI.signOut), weight: .ask("要再用得重新在浏览器里登录")),
-        .look("本地模型情况", "本地的语义搜索、语音识别下好没有、开没开，处理到第几条、什么时候处理", LocalModelAPI.state, keeps: ["key"]),
-        Deed(name: "本地模型", about: "本地的语义搜索、语音识别：打开、关闭、下载、暂停下载、接着下载、删除", road: .post(LocalModelAPI.model),
-             needs: [.one("key", "哪个", [.init("语义搜索", "semantic"), .init("语音识别", "asr")]),
+        .look("本地模型情况", "本地的语义搜索、语音识别、识别图片文字下好没有、开没开，处理到第几条、什么时候处理", LocalModelAPI.state, keeps: ["key"]),
+        Deed(name: "本地模型", about: "本地的语义搜索、语音识别、识别图片文字：打开、关闭、下载、暂停下载、接着下载、删除", road: .post(LocalModelAPI.model),
+             needs: [.one("key", "哪个", [.init("语义搜索", "semantic"), .init("语音识别", "asr"), .init("识别图片文字", "pictures")]),
                      .one("action", "做什么", [.init("打开", "on"), .init("关闭", "off"), .init("下载", "download"), .init("暂停下载", "pause"), .init("接着下载", "resume"),
                                              .init("删除", "delete")])],
              asks: { filled, _ in
-                 switch filled.text("action") {
-                 case "download": "要下好几 GB，也占这么多硬盘"
-                 case "delete": "再用要重新下载好几 GB"
+                 let size = filled.text("key") == "pictures" ? "约 300 MB" : "好几 GB"
+                 return switch filled.text("action") {
+                 case "download": "要下\(size)，也占这么多硬盘"
+                 case "delete": "再用要重新下载\(size)"
                  default: nil
                  }
              }),
@@ -101,6 +104,14 @@ extension Deeds {
         if ["不使用", "不用", "关闭", "无"].contains(asked) {
             body["model"] = .null
             return body
+        }
+        if filled.text("feature") == AIModelAPI.Feature.readPictures.rawValue {
+            let own = asked.contains("自带") || asked == AIModelAPI.macPictures ? AIModelAPI.macPictures
+                : asked.contains("本地") || asked.contains("ocr") || asked == AIModelAPI.localPictures ? AIModelAPI.localPictures : nil
+            if let own {
+                body["model"] = .string(own)
+                return body
+            }
         }
         if asked.contains("本地") || asked == AIModelAPI.localVectors, filled.text("feature") == AIModelAPI.Feature.semanticSearch.rawValue {
             body["model"] = .string(AIModelAPI.localVectors)
