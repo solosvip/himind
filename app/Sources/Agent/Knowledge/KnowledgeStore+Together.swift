@@ -7,16 +7,16 @@ extension KnowledgeStore {
     func together(_ topic: String) throws -> [Knowledge.Together]? {
         let rows = try database.rows("""
             WITH RECURSIVE was(id) AS (SELECT ?1 UNION SELECT n.id FROM kb_nodes n JOIN was ON n.gone_to = was.id)
-            SELECT k.id, k.at, k.item, k.told, p.makes, k.picked, k.said, k.passed, p.left
+            SELECT k.id, k.at, k.item, CASE WHEN k.picks = '{}' THEN NULL ELSE k.told END, p.makes, k.picked, k.said, k.passed, p.left
             FROM kb_keep_pages p JOIN kb_keeps k ON k.id = p.keep JOIN kb_turns t ON t.id = k.turn
             WHERE p.topic IN (SELECT id FROM was) AND t.undone_at IS NULL AND NOT \(Self.isForgotten) ORDER BY k.id DESC
             """, [.text(topic)])
         let items = try items(rows.compactMap { $0[2].integer })
         let found = rows.compactMap { row -> Knowledge.Together? in
             guard let id = row[0].integer, let item = row[2].integer.flatMap({ items[$0] }) else { return nil }
-            let passed = Self.read([String].self, row[7]) ?? [], left = Self.read([KeepTurn.Page.Left].self, row[8]) ?? []
+            let passed = Self.read([String].self, row[7]) ?? [], left = Self.read([KeepTurn.Left].self, row[8]) ?? []
             return .init(turn: "k\(id)", at: Self.date(row[1]), item: item.key, title: item.title, what: row[3].text?.orNil, makes: row[4].text?.orNil,
-                         picked: Self.read([AssistantFormAPI.Chosen].self, row[5]) ?? [], said: row[6].text?.orNil, passed: passed.isEmpty ? nil : passed,
+                         picked: Self.read([Knowledge.Chosen].self, row[5]) ?? [], said: row[6].text?.orNil, passed: passed.isEmpty ? nil : passed,
                          left: left.isEmpty ? nil : left.map { .init(title: $0.title, why: $0.why.orNil) })
         }
         return found.isEmpty ? nil : found

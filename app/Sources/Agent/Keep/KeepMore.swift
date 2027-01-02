@@ -7,6 +7,8 @@ import Shared
 actor KeepMore {
     /// 一页最多说几条；算过的多久以后再算（新存的收藏，它的向量过一会儿才有）
     private static let most = 12, fresh: Duration = .seconds(600)
+    /// 以前摆一屏给他点的时候，「以后做什么事用得上」那一块的名字
+    private static let uses = "以后用在"
 
     private struct Known {
         var about: String, items: Set<Int64>, at: ContinuousClock.Instant
@@ -24,7 +26,7 @@ actor KeepMore {
         guard let last = page.rest.together?.first?.at else { return page }
         let scope = ItemPages.Scope(source: nil, search: .init(from: Int64(last.timeIntervalSince1970 * 1_000) + 1), open: true)
         guard let items = try? await library.ids(in: scope), !items.isEmpty else { return page }
-        let uses = page.rest.together?.flatMap(\.picked).first { $0.title == KeepForm.usedFor }?.texts ?? []
+        let uses = page.rest.together?.flatMap(\.picked).first { $0.title == Self.uses }?.texts ?? []
         let about = ([page.name] + uses + [page.line ?? ""]).filter { !$0.isEmpty }.joined(separator: "\n")
         var page = page
         let ids = known[page.id]?.ids.filter(items.contains) ?? []

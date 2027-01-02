@@ -20,7 +20,6 @@
   "/v1/assistant/edit/redo",
   "/v1/assistant/edit/undo",
   "/v1/assistant/edits",
-  "/v1/assistant/form",
   "/v1/assistant/keep",
   "/v1/assistant/line",
   "/v1/assistant/new",

@@ -1,124 +1,91 @@
 import Foundation
 
-/// AI 写好的一页，还没进知识树（知识库第 42 张）：KeepWriting 读出来，KeepCheck 逐行核对，KnowledgeStore+Keep 写进去
+/// 一页写好、对过原文的（知识库第 42 张）：KeepProof 照它交来的 KeepPage 弄成这样，KnowledgeStore+Keep 写进知识树
 struct KeepDraft: Equatable, Sendable {
-    /// 一处出处：哪一条收藏、照抄的哪一句、外文的中文意思。kept 是在原文里核对到的那一句
+    /// 一处出处：哪条收藏里的哪一句
     struct Cite: Equatable, Sendable {
         var key: String
-        var quote: String
-        var sense: String
-        var kept: KeptQuote?
+        /// 在原文里核对到的那一句；没有的，是照抄旧的那一句原来的出处
+        var quote: KeptQuote?
+        /// 是作者转述别人说的：谁
+        var who = ""
+        /// 光凭这一句就撑得住整行
+        var isWhole = true
     }
 
-    /// 一行：一件事。相反的一边、表里的一行也是它
+    /// 页上原来的一句：换成这一行、又有人这么说、拿掉
+    enum Was: Equatable, Sendable { case changed(String), same(String), gone(String) }
+
     struct Row: Equatable, Sendable {
         var label = ""
         var text: String
         var kind = Knowledge.Kind.fact
+        /// 空着的是 AI 自己补的
         var cites: [Cite] = []
-        /// 没有人直接这么说，是对照几条推出来的
-        var derived = false
-        /// 相反的一边：谁这么说
-        var who = ""
-        /// 表里的一行：一格一格
         var cells: [String] = []
-        /// 页上原来的一句：和它什么关系
         var was: Was?
-    }
-
-    /// 补进旧页时，这几条和页上原来的一句：也这么说、说法相反、现在不这样了
-    struct Was: Equatable, Sendable {
-        enum Relation: Equatable, Sendable { case same, against, ended }
-        var claim: String
-        var relation: Relation
+        /// 为什么换掉、拿掉
+        var why = ""
     }
 
     struct Section: Equatable, Sendable {
         var name: String
-        var rows: [Row]
+        var rows: [Row] = []
+        var head: [String] = []
     }
 
-    /// 两边说法相反的一件事：各说各的，最后一句说怎么选
-    struct Clash: Equatable, Sendable {
-        var about: String
-        var sides: [Row]
-        var choose: String
-        /// 页上已经有这处争议了：并进哪一句，只写多出来的几边
-        var joins: String?
-    }
-
-    struct Table: Equatable, Sendable {
-        var section: String
-        var head: [String]
-        var rows: [Row]
-    }
-
-    /// 能直接拿去用的一份：交代单、清单、话术
+    /// 能原样拿来用的一份；id 是页上已经有的那一份，换成这样
     struct Handy: Equatable, Sendable {
-        var title: String
-        var note: String
-        var text: String
+        var id: String?
+        var handy: KeepPage.Handy
     }
 
-    struct Left: Equatable, Sendable {
-        var title: String
-        var why: String
-    }
-
+    /// 改的是哪一页；从头写的是 nil
+    var topic: String?
+    var name: String
     var line: String
+    /// 新的一页放在哪根主干下面
+    var trunk = ""
     var sections: [Section] = []
-    var clashes: [Clash] = []
-    var tables: [Table] = []
-    var handy: Handy?
-    /// 看图才明白的，带哪几条的原图（来源/平台编号）
+    var handy: [Handy] = []
     var shots: [String] = []
-    var olds: [Row] = []
-    var left: [Left] = []
+    /// 和原文对不上、没写进去的有几行
+    var dropped = 0
 
-    /// 一行在哪儿：核对没过的照它退回去重写
-    enum Spot: Hashable, Sendable { case section(Int, Int), side(Int, Int), table(Int, Int), old(Int) }
+    var isEmpty: Bool { sections.allSatisfy(\.rows.isEmpty) && handy.isEmpty }
+    /// 出处里用到了哪几条
+    var keys: [String] { sections.flatMap(\.rows).flatMap(\.cites).map(\.key) }
+}
 
-    var spots: [Spot] {
-        sections.indices.flatMap { one in sections[one].rows.indices.map { Spot.section(one, $0) } }
-            + clashes.indices.flatMap { one in clashes[one].sides.indices.map { Spot.side(one, $0) } }
-            + tables.indices.flatMap { one in tables[one].rows.indices.map { Spot.table(one, $0) } } + olds.indices.map(Spot.old)
+/// 写进知识树以后：哪一页，各动了几条
+struct KeepDone: Equatable, Sendable {
+    var topic: String
+    var name = "", trunk = ""
+    var isNew = false
+    var added = 0, changed = 0, gone = 0
+    /// 又有人这么说，只添了出处的
+    var same = 0
+    /// 他自己改过的，没有动
+    var held = 0
+    /// AI 自己补的
+    var own = 0
+    var dropped = 0
+
+    /// 更新记录里写的后半句
+    var did: String {
+        if isNew { return "写成这一页" }
+        let did = [added > 0 ? "多了 \(added) 条" : nil, changed > 0 ? "改了 \(changed) 条" : nil, gone > 0 ? "去掉 \(gone) 条" : nil,
+                   same > 0 ? "\(same) 条又有人这么说" : nil].compactMap(\.self)
+        return did.isEmpty ? "改了说明" : did.joined(separator: "，")
     }
 
-    subscript(spot: Spot) -> Row {
-        get {
-            switch spot {
-            case .section(let one, let row): sections[one].rows[row]
-            case .side(let one, let row): clashes[one].sides[row]
-            case .table(let one, let row): tables[one].rows[row]
-            case .old(let row): olds[row]
-            }
-        }
-        set {
-            switch spot {
-            case .section(let one, let row): sections[one].rows[row] = newValue
-            case .side(let one, let row): clashes[one].sides[row] = newValue
-            case .table(let one, let row): tables[one].rows[row] = newValue
-            case .old(let row): olds[row] = newValue
-            }
-        }
+    /// 写完在聊天里答的那一句
+    var told: String {
+        var parts = [isNew ? "写好了，放在知识树的「\(trunk)」下面。" : "改好了：\(did)，别的没动。"]
+        if changed > 0 { parts.append("点「改过」能看到原来怎么写的。") }
+        if own > 0 { parts.append("我自己补的 \(own) 条，行末都写明了。") }
+        if held > 0 { parts.append("有 \(held) 条是你自己改过的，没有动。") }
+        if dropped > 0 { parts.append("有 \(dropped) 行和原文对不上，没有写进去。") }
+        return parts.joined() + AssistantCites.Cite(key: topic).mark
     }
-
-    /// 去掉这几行。相反的只剩一边，就不算相反了，整件不写；一行都不剩的节、表也不写
-    func without(_ gone: Set<Spot>) -> KeepDraft {
-        var draft = self
-        func kept(_ rows: [Row], _ spot: (Int) -> Spot) -> [Row] { rows.enumerated().filter { !gone.contains(spot($0.offset)) }.map(\.element) }
-        for one in sections.indices { draft.sections[one].rows = kept(sections[one].rows) { .section(one, $0) } }
-        for one in clashes.indices { draft.clashes[one].sides = kept(clashes[one].sides) { .side(one, $0) } }
-        for one in tables.indices { draft.tables[one].rows = kept(tables[one].rows) { .table(one, $0) } }
-        draft.olds = kept(olds, Spot.old)
-        draft.sections.removeAll(where: \.rows.isEmpty)
-        draft.clashes.removeAll { $0.sides.count < ($0.joins == nil ? 2 : 1) }
-        draft.tables.removeAll(where: \.rows.isEmpty)
-        return draft
-    }
-
-    /// 一行都没有：不算写成
-    var isEmpty: Bool { sections.isEmpty && clashes.isEmpty && tables.isEmpty && olds.isEmpty }
-    /// 一共几件事
-    var count: Int { sections.reduce(0) { $0 + $1.rows.count } + tables.reduce(0) { $0 + $1.rows.count } + olds.count }
 }

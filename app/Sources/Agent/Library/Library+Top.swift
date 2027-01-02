@@ -23,7 +23,7 @@ extension Library {
     /// 该写最上面那几样的一页。三个参数：现在几点（先放着的不算）、一天以前、够几句
     static let topQueue = """
         SELECT t.id FROM kb_nodes t LEFT JOIN kb_tops k ON k.topic = t.id
-        WHERE t.kind = 'topic' AND t.gone_at IS NULL AND NOT \(SettleStuck.held("t.id", "t.updated_at", "?1")) AND (
+        WHERE t.kind = 'topic' AND t.gone_at IS NULL AND NOT \(KnowledgeStore.isTalked("t.id")) AND NOT \(SettleStuck.held("t.id", "t.updated_at", "?1")) AND (
           t.id IN (\(stale))
           OR (k.topic IS NULL OR (t.updated_at > k.at AND k.at <= ?2))
             AND \(count) >= CASE WHEN k.verdict = 1 OR \(wrong) THEN 1 WHEN k.topic IS NULL THEN ?3 ELSE k.claims * \(TopQuestion.grown) END
@@ -32,9 +32,10 @@ extension Library {
         """
     /// 老页：几节里有一段段的正文等着重写，或者有句子等着写进去。开着「存进来就读」不再写成正文，换成一行一件事
     static let layOutQueue = """
-        SELECT topic FROM (\(prose) AND g.stale = 1) UNION
+        SELECT x.topic FROM (\(prose) AND g.stale = 1) x WHERE NOT \(KnowledgeStore.isTalked("x.topic")) UNION
           SELECT f.parent FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL JOIN kb_nodes f ON f.id = p.facet AND f.gone_at IS NULL
             JOIN kb_nodes t ON t.id = f.parent AND t.gone_at IS NULL WHERE p.unused IS NULL AND p.gone_at IS NULL
+              AND NOT \(KnowledgeStore.isTalked("t.id"))
         LIMIT 1
         """
 

@@ -1,42 +1,32 @@
 import Foundation
 import Shared
 
-// 一起整理好的一回怎么存盘、怎么整回撤掉（知识库第 42 张）：写的几页、改的收藏原因和分类、记下的选择，要么都在，要么都没有。
+// 聊定了的一页怎么存盘、怎么整回撤掉（知识库第 42 张）：写的那一页、记下的他怎么选，要么都在，要么都没有。
 extension Library {
-    /// 写好的一页，和它用了哪几条、没写进来哪几条
-    struct KeepMade: Sendable {
-        var use: KeepPlan.Use
-        var draft: KeepDraft
-        var keys: [String]
-        var left: [KeepTurn.Page.Left]
-    }
-
-    /// 回写成的几页的编号（照给的先后，没有新东西、没写成的是 nil）和改没改原因、分类。idea 是他自己写的，放在头一页
-    func finishKeep(_ sheet: KeepSheet, _ made: [KeepMade], idea: String, _ turn: KeepTurn) throws -> (pages: [String?], relabeled: Bool) {
-        var touched = Touched(), turn = turn, written: [String?] = []
+    /// 写进知识树，记下这一回；page 是以后再说就改的那一页。一样都没动的回 nil
+    func finishKeep(_ draft: KeepDraft, _ talk: KeepTalk, by line: Int64, _ said: [KeepRecords.Said], model: String, seen: [String]) throws -> KeepDone? {
+        var talk = talk, done: KeepDone?
         do {
             try database.together {
                 try sweepKeeps()
-                guard let item = try sheet.plan.heads.first.flatMap(extractItem) else { throw KeepWords.gone }
-                turn.item = try knowledge.enroll(item)
-                if sheet.plan.topic == nil, sheet.plan.heads.count == 1 { turn.edits = try relabel(item, turn.picks, &touched) }
-                guard !made.isEmpty else { return try database.keeps.add(turn, at: now()) }
-                let pages = made.enumerated().map { index, one in
-                    KnowledgeStore.Keeping(use: one.use, draft: one.draft, idea: index == 0 ? idea : "", gaps: one.use.gaps, items: one.keys.count)
-                }
-                _ = try knowledge.keep(pages, from: try keepSources(Set(made.flatMap(\.keys))), model: turn.model, at: now()) { id, topics in
-                    written = topics
-                    turn.turn = topics.contains { $0 != nil } ? id : nil
-                    turn.pages = zip(made, topics).compactMap { one, topic in topic.map { .init(topic: $0, makes: one.use.makes, left: one.left) } }
-                    try database.keeps.add(turn, at: now())
+                guard let key = talk.items.first, let id = try extractItem(key), let title = try lookup([id]).first.map({ KnowledgeStore.title($0.lead) })
+                else { throw KeepWords.gone }
+                let item = try knowledge.enroll(id), sources = try keepSources(Set(draft.keys + draft.shots + talk.items))
+                done = try knowledge.keep(draft, head: key, title: KeepWords.brief(title), from: sources, model: model, at: now()) { turn, made in
+                    // 前面已经写过一页的，那以前说的记在那一回里
+                    let since = said.lastIndex(where: \.hasWritten).map { Array(said[($0 + 1)...]) } ?? said
+                    let heard = since.map(\.said).filter { !$0.isEmpty && !KeepWords.isClick($0) }
+                    try database.keeps.add(.init(line: line, item: item, told: said.first?.answer ?? "", offered: said.flatMap(\.replies), said: heard,
+                                                 model: model, turn: turn, topic: made.topic, seen: seen), at: now())
+                    talk.topic = made.topic
+                    try database.keeps.update(talk)
                 }
             }
         } catch {
             knowledge.shape.reset()
             throw error
         }
-        tell(touched)
-        return (written, !turn.edits.isEmpty)
+        return done
     }
 
     /// 删掉的「整理时的选择」，满三十天的真的删：开机时、写的时候各看一回
@@ -51,34 +41,7 @@ extension Library {
         return sources
     }
 
-    // MARK: - 收藏原因、分类
-
-    /// 改成他交出来的样子：他看过了，就算他定的。那一块没摆出来的不动
-    private func relabel(_ item: Int64, _ picks: KeepPicks, _ touched: inout Touched) throws -> [KeepTurn.Relabel] {
-        var edits: [Edit] = []
-        if let wanted = picks.picks[KeepForm.why]?.compactMap({ Int64($0) }) {
-            let names = Dictionary(uniqueKeysWithValues: try database.reasons.all().map { ($0.id, $0.name) })
-            let had = try database.reasons.of([item])[item] ?? []
-            let out = had.filter { !wanted.contains($0) }, into = wanted.filter { !had.contains($0) && names[$0] != nil }
-            for (reason, add) in out.map({ ($0, false) }) + into.map({ ($0, true) }) {
-                guard let step = try database.reasons.mark(.init(id: item, reason: reason, add: add), at: now()),
-                      let edit = Edit.reason(step, names[reason] ?? "") else { continue }
-                edits.append(edit)
-            }
-        }
-        if let wanted = picks.picks[KeepForm.kind]?.compactMap({ Int64($0) }) {
-            let known = Set(try database.categories.all().map(\.id)), had = try database.categories.of([item])[item] ?? []
-            let out = had.filter { !wanted.contains($0) }, into = wanted.filter { !had.contains($0) && known.contains($0) }
-            let done = try database.categories.refile(item, out: out, into: into, by: nil, at: now())
-            if !done.out.isEmpty || !done.into.isEmpty { edits.append(.filed(done)) }
-        }
-        if !edits.isEmpty { touched.items.insert(item) }
-        return edits.map { .init(item: item, edit: $0) }
-    }
-
-    // MARK: - 撤
-
-    /// 撤掉这一句写的那一回：那几页、收藏原因和分类一起退回。这一句没写过的回 false
+    /// 撤掉这一句写的那一回；以前摆一屏的时候一起改的收藏原因、分类也退回。这一句没写过的回 false
     func undoKeep(by line: Int64) throws -> Bool {
         guard let one = try database.keeps.turn(by: line) else { return false }
         guard !one.isUndone else { return true }

@@ -2,9 +2,13 @@ import Foundation
 
 // 写正文：哪几个主题、主题里哪几面等着写；退回一回时，照着它写的正文怎么跟着退。
 extension KnowledgeStore {
+    /// 这一页是和助手聊着写成的：只在聊的时候改，别的都不来重写它
+    static func isTalked(_ topic: String) -> String { "EXISTS (SELECT 1 FROM kb_keep_pages h WHERE h.topic = \(topic))" }
+
     /// 一面（f）等不等着写：AI 那一段记着要重写，或者有说法还没轮到写。用户把 AI 那一段删了的不再写（KnowledgeSettling.write 也不收）
     private static let waits = """
-        (EXISTS (SELECT 1 FROM kb_paragraphs WHERE facet = f.id AND +stale = 1 AND gone_at IS NULL AND json_extract(mine, '$.text') IS NULL)
+        NOT \(isTalked("f.parent"))
+        AND (EXISTS (SELECT 1 FROM kb_paragraphs WHERE facet = f.id AND +stale = 1 AND gone_at IS NULL AND json_extract(mine, '$.text') IS NULL)
           OR (EXISTS (SELECT 1 FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
                 WHERE p.facet = f.id AND p.unused IS NULL AND p.gone_at IS NULL)
             AND (NOT EXISTS (SELECT 1 FROM kb_paragraphs WHERE facet = f.id AND text != '' AND json_extract(mine, '$.place') IS NOT NULL)

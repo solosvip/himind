@@ -30,6 +30,8 @@ actor Assistant {
         var quick: Duration = .seconds(30)
         /// 每日检查一回看多少
         var daily = DailyCheck.Limits()
+        /// 存到知识库以前等图里的字、等视频转成文字，最多各等多久；隔多久看一眼
+        var pictures: Duration = .seconds(300), speech: Duration = .seconds(1_200), look: Duration = .seconds(1)
     }
 
     /// 正在答的那一句：写到哪了、在做哪一步。模型写一截加一截，窗口随时来看
@@ -41,6 +43,8 @@ actor Assistant {
         /// 已经写出给用户看的字了就不说在做哪一步
         var doing: AssistantAPI.Doing? { shown.isEmpty ? state.withLock(\.doing) : nil }
         func add(_ piece: String) { state.withLock { $0.text += piece } }
+        /// 到现在为止写成这样：整段换掉
+        func write(_ text: String) { state.withLock { $0.text = text } }
         func begin(_ doing: AssistantAPI.Doing) { state.withLock { $0 = ("", doing) } }
     }
 
@@ -54,6 +58,8 @@ actor Assistant {
     let limits: Limits
     private let models: AIModelBook
     nonisolated let hands: AssistantHands
+    /// 叫转文字那件活把这几条里还没转的视频排上
+    let transcribe: @Sendable ([Int64]) async throws -> Void
     /// 每天把新存的看一遍，和说话各干各的
     let daily: DailyCheck
     /// 有一句正要记、正在答：这时候再说一句回 409
@@ -72,8 +78,9 @@ actor Assistant {
     /// 没压成的那回原话有多长：再攒四分之一才又试，不每句都白问一回
     var unfolded = 0
 
-    init(library: Library, models: AIModelBook, tools: ReaderTools, door: DeedDoor = DeedDoor(), web: AssistantWeb, limits: Limits = Limits()) {
-        (self.library, self.models, self.limits) = (library, models, limits)
+    init(library: Library, models: AIModelBook, tools: ReaderTools, door: DeedDoor = DeedDoor(), web: AssistantWeb, limits: Limits = Limits(),
+         transcribe: @escaping @Sendable ([Int64]) async throws -> Void = { _ in }) {
+        (self.library, self.models, self.limits, self.transcribe) = (library, models, limits, transcribe)
         hands = AssistantHands(library: library, tools: tools, door: door, web: web)
         daily = DailyCheck(library: library, models: models, limits: limits.daily)
     }
@@ -97,7 +104,7 @@ actor Assistant {
     func say(_ saying: AssistantAPI.Saying) async throws -> AssistantAPI.Line {
         try await take { [library] in
             try await library.hearAssistant(saying.text, saying.place, notes: saying.notes ?? [])
-        } work: { [self] line, asker, chosen, draft in await reply(to: line, asker, chosen, draft) }
+        } work: { [self] line, asker, chosen, draft in await hear(line, asker, chosen, draft) }
     }
 
     typealias Work = @Sendable (AssistantRecords.Line, any AIAsker, [String?], Draft) async -> Result<String, AIClient.Failure>
@@ -167,7 +174,8 @@ actor Assistant {
 
     /// 正在答的带上写到哪了；记着「正在答」、其实没人在答的，是上回答到一半关了
     func shown(_ line: AssistantRecords.Line) async throws -> AssistantAPI.Line {
-        var shown = AssistantAPI.Line(id: line.id, said: line.said, askedAt: line.askedAt, state: line.state, answer: line.answer, problem: line.problem,
+        var shown = AssistantAPI.Line(id: line.id, said: line.said.orNil ?? KeepWords.chosen(in: line.place) ?? "", askedAt: line.askedAt, state: line.state,
+                                      answer: line.answer, problem: line.problem,
                                       quote: PickedWords.read(in: line.place) ?? KeepWords.title(in: line.place),
                                       notes: line.notes.isEmpty ? nil : line.notes.map { .init(row: $0.row, title: $0.title, text: $0.text) })
         if line.state == .running {
@@ -189,7 +197,7 @@ actor Assistant {
         }
         shown.deeds = try await deeds(of: line.id)
         let kept = try await library.keepShown(line)
-        (shown.form, shown.chosen, shown.keep) = (kept.form, kept.chosen, kept.again)
+        (shown.replies, shown.keep) = (kept.replies.isEmpty ? nil : kept.replies, kept.again)
         if line.state != .running, let undo = kept.undo { shown.undo = undo }
         let cited = AssistantCites.all(in: shown.answer).map(\.key)
         if !cited.isEmpty { shown.refs = try await library.assistantRefs(cited) }
@@ -218,7 +226,7 @@ actor Assistant {
     }
 
     /// 问一回；它回的是单子就照着做，把结果交回去再问，直到它答话
-    private func reply(to line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?], _ draft: Draft) async -> Result<String, AIClient.Failure> {
+    func reply(to line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?], _ draft: Draft) async -> Result<String, AIClient.Failure> {
         draft.begin(line.notes.isEmpty ? .init(kind: .search, what: String(line.said.prefix(80))) : .init(kind: .change))
         // 网址要在这段聊天里出现过才打得开
         await hands.web.begin(line.talk, ((try? await library.assistantLines(of: line.talk, all: true)) ?? []).flatMap { [$0.said, $0.answer] })

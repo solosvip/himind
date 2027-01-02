@@ -1,20 +1,8 @@
 import Foundation
 
-// 一起整理好的几页写进知识树（知识库第 42 张、docs/adr/0033）：点一回算一回，能整回撤。页上已经有的一句不动，只添新的、加出处；
-// 碰到用户定过的（改过字的、拿掉了的、标记过的），那一样不动，别的照写。
+// 聊定了的一页写进知识树（知识库第 42 张、docs/adr/0034）：点一回算一回，能整回撤。从头写的是新的一页；改旧的一页，只动写到的几行：
+// 换掉的添一句新的，旧的留着、写明换成了哪一句；用户自己改过字、标过的不动。
 extension KnowledgeStore {
-    /// 要写的一页
-    struct Keeping {
-        var use: KeepPlan.Use
-        var draft: KeepDraft
-        /// 他自己写的想法，放在页里最前面
-        var idea = ""
-        /// 收藏里还缺的
-        var gaps: [String] = []
-        /// 照几条收藏整理的
-        var items: Int
-    }
-
     /// 一条收藏：资料库里的号、作者、哪天发的（没写的空着）
     struct Kept {
         var item: Int64
@@ -28,59 +16,64 @@ extension KnowledgeStore {
     /// 叫这个名字的一页
     func topic(named name: String) throws -> String? { try database.rows(Self.topicNamed, [.text(name)]).first?[0].text }
 
-    /// 回知识库的哪一回、写成的几页（照给的先后；整页都没写成的是 nil）。done 和它一起存盘
-    func keep(_ pages: [Keeping], from sources: [String: Kept], model: String, at: Date,
-              done: (String, [String?]) throws -> Void) throws -> (turn: String, pages: [String?]) {
-        var written: [String?] = []
-        let turn = try turn(.ai, at: at, model: model) { turn in
-            let work = KnowledgeKeeping(turn, try sources.mapValues { ($0, try enroll($0.item)) })
-            written = try pages.map { try work.write($0) }
-            try done(turn.id, written)
-        }
-        return (turn.id, written)
+    /// head 是开头的那条（来源/平台编号），title 是更新记录里怎么叫它。一样都没动的回 nil，不记一回。done 和它一起存盘
+    func keep(_ draft: KeepDraft, head: String, title: String, from sources: [String: Kept], model: String, at: Date,
+              done: (String, KeepDone) throws -> Void) throws -> KeepDone? {
+        struct Nothing: Error {}
+        var made: KeepDone?
+        do {
+            _ = try turn(.ai, at: at, model: model) { turn in
+                let work = KnowledgeKeeping(turn, try sources.mapValues { ($0, try enroll($0.item)) }, head: head)
+                guard let one = try work.write(draft, title) else { throw Nothing() }
+                made = one
+                try done(turn.id, one)
+            }
+        } catch is Nothing { return nil }
+        return made
     }
 }
 
 private final class KnowledgeKeeping {
     private typealias Row = KnowledgeTable.Row
     private typealias Source = (kept: KnowledgeStore.Kept, id: Int64)
+    /// 页上的一句：在哪一节、哪个位置
+    private typealias Spot = (id: String, row: Row, place: KnowledgeTurn.Place)
 
     private let turn: KnowledgeTurn
     private let sources: [String: Source]
+    private let head: String
+    private var told = KeepDone(topic: "")
     private var database: SQLite { turn.database }
 
-    init(_ turn: KnowledgeTurn, _ sources: [String: (kept: KnowledgeStore.Kept, id: Int64)]) { (self.turn, self.sources) = (turn, sources) }
+    init(_ turn: KnowledgeTurn, _ sources: [String: (kept: KnowledgeStore.Kept, id: Int64)], head: String) {
+        (self.turn, self.sources, self.head) = (turn, sources, head)
+    }
 
-    /// 写一页，回它的编号
-    func write(_ one: KnowledgeStore.Keeping) throws -> String? {
-        let old = try page(one.use), id = try old ?? open(one.use), draft = one.draft
-        var added = 0, changed: [String] = []
-        // 他写的摆在头一节，所以先建头一节
-        if !draft.line.isEmpty { try step { try self.turn.update(.nodes, id, ["line": .text(draft.line)]) } }
+    func write(_ draft: KeepDraft, _ title: String) throws -> KeepDone? {
+        let old = try draft.topic.flatMap { try turn.home(of: $0) }.flatMap { $0.kind == .topic ? $0.id : nil }, page = try old ?? open(draft)
+        (told.topic, told.isNew, told.dropped) = (page, old == nil, draft.dropped)
         for section in draft.sections {
-            for row in section.rows { try step { added += try self.add(row, to: self.facet(section.name, on: id)) == nil ? 0 : 1 } }
+            let cells = section.rows.filter { !$0.cells.isEmpty }
+            if !cells.isEmpty { try step { try self.lay(cells, head: section.head, in: section.name, on: page) } }
+            for row in section.rows where row.cells.isEmpty { try step { try self.write(row, in: section.name, on: page) } }
         }
-        for table in draft.tables { try step { added += try self.lay(table, on: id) } }
-        for clash in draft.clashes { try step { added += try self.oppose(clash, on: id) } }
-        for row in draft.olds { try step { if let told = try self.revise(row) { changed.append(told) } } }
-        if let handy = draft.handy { try step { try self.hand(handy, on: id) } }
-        if !one.idea.isEmpty { try step { try self.put(one.idea, on: id) } }
-        try step { try self.need(one.gaps, on: id, refreshing: old != nil) }
-        try step { try self.show(draft.shots, on: id) }
-        if old == nil {
-            try turn.did(id, .newTopic, "按 \(one.items) 条收藏整理出这一页")
-        } else {
-            guard added + changed.count > 0 || !one.idea.isEmpty else { return nil }
-            try turn.bump(topic: id)
-            try turn.did(id, .add, "补进 \(one.items) 条收藏" + (added > 0 ? "，新增 \(added) 句" : ""))
-            for text in changed { try turn.did(id, .correct, text) }
+        var isMore = false
+        for one in draft.handy { try step { isMore = try self.hand(one, on: page) || isMore } }
+        if !draft.line.isEmpty {
+            try step { isMore = try self.turn.update(.nodes, page, ["line": .text(draft.line), "what": .text(draft.line)]) || isMore }
         }
-        return id
+        try step { try self.show(draft.shots, on: page) }
+        guard told.isNew || told.added + told.changed + told.gone + told.same > 0 || isMore else { return nil }
+        try turn.bump(topic: page)
+        told.name = try turn.name(of: page)
+        try turn.did(page, told.isNew ? .newTopic : told.changed + told.gone > 0 ? .correct : .add, "存入《\(title)》，" + told.did)
+        return told
     }
 
     /// 一样一样来：碰到用户定过的，那一样整个不做
     private func step(_ body: () throws -> Void) throws {
         try database.execute("SAVEPOINT keep")
+        let before = told
         do {
             try body()
             try database.execute("RELEASE keep")
@@ -88,195 +81,226 @@ private final class KnowledgeKeeping {
             try database.execute("ROLLBACK TO keep")
             try database.execute("RELEASE keep")
             turn.forget()
+            told = before
             guard error is KnowledgeTurn.UserOwned || error is KnowledgeTurn.Declined else { throw error }
+            told.held += 1
         }
     }
 
-    // MARK: - 哪一页
+    // MARK: - 页、节
 
-    /// 已经有的那一页：说了接到哪一页的是它，同名的也是它
-    private func page(_ use: KeepPlan.Use) throws -> String? {
-        if let topic = use.topic, let home = try turn.home(of: topic), home.kind == .topic { return home.id }
-        return try database.rows(KnowledgeStore.topicNamed, [.text(use.page)]).first?[0].text
+    private func open(_ draft: KeepDraft) throws -> String {
+        let trunk = try turn.child(of: nil, .trunk, named: draft.trunk) ?? turn.grow(.trunk, under: nil, name: draft.trunk)
+        told.trunk = draft.trunk
+        return try turn.grow(.topic, under: trunk, name: draft.name)
     }
 
-    private func open(_ use: KeepPlan.Use) throws -> String {
-        let trunk = try turn.child(of: nil, .trunk, named: use.trunk) ?? turn.grow(.trunk, under: nil, name: use.trunk)
-        let id = try turn.grow(.topic, under: trunk, name: use.page)
-        try turn.update(.nodes, id, ["what": .text(use.text)])
-        return id
-    }
-
+    /// 只差标点的算同一节
     private func facet(_ name: String, on page: String) throws -> String {
-        let id = try turn.child(of: page, .facet, named: name) ?? turn.grow(.facet, under: page, name: name)
+        let there = try turn.children(of: page, .facet).first { KeepOld.bare(KnowledgeTurn.name($0.row)) == KeepOld.bare(name) }?.id
+        let id = try there ?? turn.grow(.facet, under: page, name: name)
         try turn.update(.nodes, id, ["updated_at": .text(turn.stamp)])
         return id
     }
 
-    // MARK: - 一句一句
+    // MARK: - 一句
 
-    /// 添一句。没有一处出处认得出来的不添
-    @discardableResult
-    private func add(_ row: KeepDraft.Row, to facet: String, mark: Knowledge.Mark? = nil, why: String? = nil, label: Bool = true) throws -> String? {
-        let cited = cited(row.cites)
-        guard !cited.isEmpty else { return nil }
-        let id = KnowledgeID.new(.claim), kind = row.derived ? .opinion : row.kind, judged = judged(cited.map(\.source.kept.author), kind, derived: row.derived)
+    private func write(_ row: KeepDraft.Row, in section: String, on page: String) throws {
+        switch row.was {
+        case nil:
+            _ = try add(row, to: facet(section, on: page))
+            told.added += 1
+        case .same(let id): try back(id, row)
+        case .gone(let id):
+            let old = try spot(id, on: page)
+            try strike(old, row.why, became: nil)
+            told.gone += 1
+        case .changed(let id):
+            let old = try spot(id, on: page), new = try add(row, to: old.place.facet, at: old.place.row["position"], from: old)
+            try strike(old, row.why, became: new)
+            told.changed += 1
+        }
+    }
+
+    /// 页上的那一句。用户自己改过字、标过、改过短句的不动
+    private func spot(_ id: String, on page: String) throws -> Spot {
+        let old = try turn.claim(id)
+        guard let place = try turn.place(of: old.id, on: page) else { throw KnowledgeTurn.Declined(why: "这一句已经不在这一页上") }
+        let mine = KnowledgeTable.mine(old.row["mine"]?.text), here = KnowledgeTable.mine(place.row["mine"]?.text)
+        guard mine["text"] == nil, mine["mark"] == nil, here["short"] == nil, here["label"] == nil else { throw KnowledgeTurn.Declined(why: "这一句用户自己定过") }
+        return (old.id, old.row, place)
+    }
+
+    /// 添一句。old 是它换掉的那一句：标着旧的那几条的，原话照抄过来
+    private func add(_ row: KeepDraft.Row, to facet: String, at position: SQLite.Value? = nil, from old: Spot? = nil) throws -> String {
+        let id = KnowledgeID.new(.claim), isLabeled = !row.label.isEmpty && row.cells.isEmpty, cited = cited(row.cites)
+        let carried = try old.map { try self.carried(row, $0.id) } ?? []
+        var (mark, why) = judged(row, cited)
+        // 还是旧的那几条说的，只换了个说法：标记照旧
+        if cited.isEmpty, !carried.isEmpty, let old {
+            (mark, why) = (old.row["mark"]?.text.flatMap(Knowledge.Mark.init(rawValue:)) ?? .single, old.row["why"]?.text ?? "")
+        }
+        if cited.isEmpty, carried.isEmpty { told.own += 1 }
         try turn.insert(.claims, [
-            "id": .text(id), "text": .text(row.label.isEmpty || !label ? row.text : "\(row.label)：\(row.text)"), "kind": .text(kind.rawValue),
-            "mark": .text((mark ?? judged.mark).rawValue), "why": .text(why ?? judged.why), "checked": .text("[]"), "state": .text("current"),
-            "whole": .integer(0), "updated_at": .text(turn.stamp),
+            "id": .text(id), "text": .text(isLabeled ? "\(row.label)：\(row.text)" : row.text),
+            "kind": .text((cited.isEmpty && carried.isEmpty ? .opinion : row.kind).rawValue), "mark": .text(mark.rawValue), "why": .text(why),
+            "checked": .text("[]"), "state": .text("current"), "whole": .integer(0), "updated_at": .text(turn.stamp),
         ])
         // unused 写成空的：这一句自己就是一行，不归「写正文」那条老路管
-        let short: SQLite.Value = row.label.isEmpty || !label ? .null : .text(row.text)
-        try turn.put(id, in: facet, label: label ? row.label.orNil : nil, more: ["short": short, "unused": .text("")])
-        for one in cited { try cite(id, one, row.text, row.derived ? .adds : .same) }
+        var more: Row = ["short": isLabeled ? .text(row.text) : .null, "unused": .text("")]
+        if let position { more["position"] = position }
+        _ = try turn.put(id, in: facet, label: isLabeled ? row.label : nil, more: more)
+        for one in cited { try cite(id, one, row.text) }
+        for var source in carried {
+            (source["id"], source["claim"], source["saying"]) = (.text(KnowledgeID.new(.source)), .text(id), .null)
+            if !cited.isEmpty { source["relation"] = .text(Knowledge.Relation.adds.rawValue) }
+            (source["at"], source["position"]) = (.text(turn.stamp), try turn.next(.sources, "claim", id))
+            try turn.insert(.sources, source)
+        }
         return id
     }
 
-    private typealias Cited = (source: Source, quotes: [KeptQuote])
+    /// 又有人这么说：添上出处，标记照现在的几处重算
+    private func back(_ id: String, _ row: KeepDraft.Row) throws {
+        let old = try turn.claim(id), had = Set(try database.rows("SELECT item FROM kb_sources WHERE claim = ?", [.text(old.id)]).compactMap { $0[0].integer })
+        let fresh = cited(row.cites).filter { !had.contains($0.source.id) }
+        guard !fresh.isEmpty else { return }
+        for one in fresh { try cite(old.id, one, KnowledgeTurn.shown(old.row)) }
+        told.same += 1
+        guard let mark = old.row["mark"]?.text, [Knowledge.Mark.single.rawValue, Knowledge.Mark.opinion.rawValue].contains(mark),
+              KnowledgeTable.mine(old.row["mine"]?.text)["mark"] == nil, had.isEmpty || mark == Knowledge.Mark.single.rawValue else { return }
+        let names = Self.people(try database.rows(KnowledgeStore.voicesOfClaim, [.text(old.id)]).map { $0[1].text ?? "" })
+        try turn.update(.claims, old.id, names.count > 1 ? ["mark": .text(Knowledge.Mark.confirmed.rawValue), "why": .text(KnowledgeWording.agreed(names))]
+            : ["mark": .text(Knowledge.Mark.single.rawValue), "why": .text(KnowledgeWording.alone(names.first))])
+    }
 
-    /// 一条收藏算一处，抄了几句的放在一起
+    /// 旧的那一句不算数了：为什么、换成了哪一句
+    private func strike(_ old: Spot, _ why: String, became: String?) throws {
+        try turn.update(.claims, old.id, [
+            "state": .text(became == nil ? "ended" : "changed"), "because": .text(why.orNil ?? "照新存的一条改得更准"), "became": became.map(SQLite.Value.text) ?? .null,
+            "turned_by": sources[head].map { .integer($0.id) } ?? .null, "updated_at": .text(turn.stamp),
+        ])
+        try turn.stale(citing: old.id)
+    }
+
+    // MARK: - 出处、标记
+
+    private typealias Cited = (source: Source, who: String, isWhole: Bool, quotes: [KeptQuote])
+
+    /// 一条收藏算一处，抄了几句的放在一起；转述别人的另算
     private func cited(_ cites: [KeepDraft.Cite]) -> [Cited] {
         cites.reduce(into: []) { found, cite in
-            guard let source = sources[cite.key], var quote = cite.kept else { return }
-            quote.zh = cite.sense.orNil
-            if let at = found.firstIndex(where: { $0.source.id == source.id }) { found[at].quotes.append(quote) } else { found.append((source, [quote])) }
+            guard let source = sources[cite.key], let quote = cite.quote else { return }
+            let who = Speaker.isAuthor(cite.who, source.kept.author, byline: "") ? "" : cite.who
+            if let at = found.firstIndex(where: { $0.source.id == source.id && $0.who == who }) {
+                found[at].quotes.append(quote)
+                found[at].isWhole = found[at].isWhole || cite.isWhole
+            } else {
+                found.append((source, who, cite.isWhole, [quote]))
+            }
         }
     }
 
-    private func cite(_ claim: String, _ one: Cited, _ text: String, _ relation: Knowledge.Relation) throws {
+    private func carried(_ row: KeepDraft.Row, _ old: String) throws -> [Row] {
+        let items = Set(row.cites.filter { $0.quote == nil }.compactMap { sources[$0.key]?.id })
+        return try database.rows("SELECT id, item FROM kb_sources WHERE claim = ? ORDER BY position, id", [.text(old)]).compactMap { found in
+            guard let id = found[0].text, let item = found[1].integer, items.contains(item) else { return nil }
+            return try turn.row(.sources, id)
+        }
+    }
+
+    private func cite(_ claim: String, _ one: Cited, _ text: String) throws {
         try turn.insert(.sources, [
             "id": .text(KnowledgeID.new(.source)), "claim": .text(claim), "item": .integer(one.source.id), "position": try turn.next(.sources, "claim", claim),
-            "text": .text(text), "quotes": try KnowledgeStore.json(one.quotes), "origin": .text(Knowledge.Origin.author.rawValue),
-            "day": one.source.kept.day.map(SQLite.Value.text) ?? .null, "relation": .text(relation.rawValue), "at": .text(turn.stamp),
+            "text": .text(text), "quotes": try KnowledgeStore.json(one.quotes),
+            "origin": .text((one.who.isEmpty ? Knowledge.Origin.author : .relayed).rawValue), "who": one.who.orNil.map(SQLite.Value.text) ?? .null,
+            "day": one.source.kept.day.map(SQLite.Value.text) ?? .null,
+            "relation": .text((one.isWhole ? Knowledge.Relation.same : .adds).rawValue), "at": .text(turn.stamp),
         ])
     }
 
-    /// 看法是观点；两个不相干的人都直接这么说，已证实；别的单一来源
-    private func judged(_ authors: [String], _ kind: Knowledge.Kind, derived: Bool) -> (mark: Knowledge.Mark, why: String) {
-        if derived { return (.opinion, KnowledgeWording.derived("")) }
+    /// 没有出处的是 AI 补的；看法是观点；两个不相干的人各自都说全了的才算已证实；各说了一部分的还是单一来源
+    private func judged(_ row: KeepDraft.Row, _ cited: [Cited]) -> (mark: Knowledge.Mark, why: String) {
+        guard let first = cited.first else { return (.opinion, Self.added) }
+        func name(_ one: Cited) -> String { one.who.orNil ?? one.source.kept.author }
+        if row.kind == .opinion { return (.opinion, KnowledgeWording.opinion(of: first.source.kept.author, relayed: !first.who.isEmpty, who: first.who.orNil)) }
+        let whole = Self.people(cited.filter(\.isWhole).map(name)), all = Self.people(cited.map(name))
+        if whole.count > 1 { return (.confirmed, KnowledgeWording.agreed(whole)) }
+        return (.single, whole.isEmpty && all.count > 1 ? "\(all.prefix(2).joined(separator: "、"))各说了一部分" : KnowledgeWording.alone(whole.first ?? all.first))
+    }
+
+    /// 收藏里没有人这么说的一句，写明是补的
+    static let added = "收藏里没有人这么说，是 AI 写这一页时补的"
+
+    /// 认得出名字的几个人，不重复
+    private static func people(_ names: [String]) -> [String] {
         var had: Set<String> = []
-        let known = authors.map(Speaker.name).filter { !$0.isEmpty && !Speaker.isUnknown($0) && had.insert(Speaker.key($0)).inserted }
-        if kind == .opinion { return (.opinion, KnowledgeWording.opinion(of: known.first ?? "", relayed: false, who: nil)) }
-        return known.count > 1 ? (.confirmed, KnowledgeWording.agreed(known)) : (.single, KnowledgeWording.alone(known.first))
+        return names.map(Speaker.name).filter { !$0.isEmpty && !Speaker.isUnknown($0) && had.insert(Speaker.key($0)).inserted }
     }
 
-    /// 页上原来的一句：又有人这么说、说法相反、不算数了。回更新记录里怎么写
-    private func revise(_ row: KeepDraft.Row) throws -> String? {
-        guard let was = row.was else { return nil }
-        let cited = cited(row.cites), old = try turn.claim(was.claim), brief = KnowledgeTurn.brief(KnowledgeTurn.shown(old.row))
-        guard let first = cited.first else { return nil }
-        let had = Set(try database.rows("SELECT item FROM kb_sources WHERE claim = ?", [.text(old.id)]).compactMap { $0[0].integer })
-        let fresh = cited.filter { !had.contains($0.source.id) }
-        switch was.relation {
-        case .same:
-            guard !fresh.isEmpty else { return nil }
-            for one in fresh { try cite(old.id, one, row.text.orNil ?? KnowledgeTurn.shown(old.row), .same) }
-            if old.row["mark"]?.text == Knowledge.Mark.single.rawValue, KnowledgeTable.mine(old.row["mine"]?.text)["mark"] == nil {
-                let authors = try database.rows(KnowledgeStore.voicesOfClaim, [.text(old.id)]).map { $0[1].text ?? "" }
-                let judged = judged(authors, .fact, derived: false)
-                try turn.update(.claims, old.id, ["mark": .text(judged.mark.rawValue), "why": .text(judged.why)])
+    // MARK: - 表
+
+    /// 一行一句说法，页上画成一张表，行尾引着那一句。那一节已经有表的，换哪一行、添哪一行都在原来那张上；用户改过那张表的，照一行一件事写
+    private func lay(_ rows: [KeepDraft.Row], head: [String], in section: String, on page: String) throws {
+        let facet = try facet(section, on: page)
+        let there = try database.rows("SELECT id, text, mine FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL ORDER BY position, id", [.text(facet)])
+            .first { $0[1].text?.contains(/\|\s*-{3}/) == true }
+        if let there, KnowledgeTable.mine(there[2].text)["text"] != nil {
+            for var row in rows {
+                (row.text, row.cells) = (row.cells.dropFirst().filter { !$0.isEmpty }.joined(separator: "，"), [])
+                try write(row, in: section, on: page)
             }
-            return brief + "又有一处这么说"
-        case .against:
-            for one in fresh { try cite(old.id, one, row.text, .against) }
-            try turn.update(.claims, old.id, ["mark": .text(Knowledge.Mark.disputed.rawValue), "why": .text("有一条收藏说法相反：\(row.text)"),
-                                              "updated_at": .text(turn.stamp)])
-            return brief + "有人说法相反"
-        case .ended:
-            try turn.update(.claims, old.id, ["state": .text("ended"), "because": .text(row.text), "turned_by": .integer(first.source.id),
-                                              "updated_at": .text(turn.stamp)])
-            return "划掉\(brief)：\(row.text)"
+            return
         }
-    }
-
-    // MARK: - 表、相反、拿去用
-
-    /// 一行一句说法，页上画成一张表，行尾引着那一句
-    private func lay(_ table: KeepDraft.Table, on page: String) throws -> Int {
-        let facet = try facet(table.section, on: page)
-        func line(_ cells: [String]) -> String { "| " + cells.map { $0.replacing("|", with: "／") }.joined(separator: " | ") + " |" }
-        var lines = [line(table.head), line(table.head.map { _ in "---" })]
-        for row in table.rows {
-            guard let id = try add(row, to: facet, label: false) else { continue }
-            var cells = row.cells
+        let wide = rows.map(\.cells.count).max() ?? 0, top = head.isEmpty ? Array(repeating: "", count: wide) : head
+        var lines = there?[1].text?.components(separatedBy: "\n") ?? [Self.line(top), Self.line(top.map { _ in "---" })]
+        for row in rows {
+            var old: Spot?
+            switch row.was {
+            case nil: break
+            case .same(let id):
+                try back(id, row)
+                continue
+            case .changed(let id), .gone(let id): old = try spot(id, on: page)
+            }
+            let at = old.flatMap { old in lines.firstIndex { $0.contains("[^\(old.id)]") } }
+            if let old, case .gone = row.was {
+                if let at { lines.remove(at: at) }
+                try strike(old, row.why, became: nil)
+                told.gone += 1
+                continue
+            }
+            let id = try add(row, to: facet, from: old)
+            var cells = (0..<max(top.count, 1)).map { row.cells.indices.contains($0) ? row.cells[$0] : "" }
             if let last = cells.lastIndex(where: { !$0.isEmpty }) { cells[last] += "[^\(id)]" }
-            lines.append(line(cells))
+            let end = (lines.lastIndex { $0.hasPrefix("|") } ?? lines.count - 1) + 1
+            if let at { lines[at] = Self.line(cells) } else { lines.insert(Self.line(cells), at: end) }
+            if let old { try strike(old, row.why, became: id) }
+            if old == nil { told.added += 1 } else { told.changed += 1 }
         }
-        guard lines.count > 2 else { return 0 }
-        try write(lines.joined(separator: "\n"), in: facet, on: page)
-        return lines.count - 2
+        let text = lines.joined(separator: "\n")
+        if let id = there?[0].text { try turn.update(.paragraphs, id, ["text": .text(text), "stale": .integer(0), "updated_at": .text(turn.stamp)]) } else {
+            try put(text, in: facet, on: page)
+        }
     }
 
-    /// 两边各说各的，合成一句有争议的说法；正文里一边一行，最后是怎么选
-    private func oppose(_ clash: KeepDraft.Clash, on page: String) throws -> Int {
-        if let there = clash.joins { return try join(clash, into: there, on: page) }
-        let facet = try facet(KnowledgePage.clashes, on: page), cites = clash.sides.flatMap(\.cites)
-        let count = Set(cites.map(\.key)).count, why = count > 1 ? "\(count) 条收藏说法相反" : "同一条收藏里写着两种说法"
-        let whole = KeepDraft.Row(text: "\(clash.about)，几边说法相反", cites: clash.sides.first?.cites ?? [])
-        guard let id = try add(whole, to: facet, mark: .disputed, why: why) else { return 0 }
-        for one in cited(clash.sides.dropFirst().flatMap(\.cites)) { try cite(id, one, whole.text, .against) }
-        let mark = "[^\(id)]"
-        let sides = clash.sides.map { KeepClash.line($0, mark) }
-        var parts = ["**\(clash.about)**（说法相反）\(mark)", sides.joined(separator: "\n")]
-        if !clash.choose.isEmpty {
-            parts.append((clash.choose.last.map { "。！？".contains($0) } == true ? clash.choose : clash.choose + "。") + "这是对照两边推出来的，没有人这样说过。\(mark)")
-        }
-        try write(parts.joined(separator: "\n\n"), in: facet, on: page)
-        return 1
-    }
+    private static func line(_ cells: [String]) -> String { "| " + cells.map { $0.replacing("|", with: "／") }.joined(separator: " | ") + " |" }
 
-    /// 页上已经写着这处争议：多出来的几边接在原来几边后面，怎么选那一句不动。那一段是用户改过的，只添出处
-    private func join(_ clash: KeepDraft.Clash, into id: String, on page: String) throws -> Int {
-        let old = try turn.claim(id), cited = cited(clash.sides.flatMap(\.cites))
-        guard !cited.isEmpty else { return 0 }
-        for one in cited { try cite(old.id, one, clash.sides[0].text, .against) }
-        let count = try database.rows("SELECT COUNT(DISTINCT item) FROM kb_sources WHERE claim = ?", [.text(old.id)])[0][0].integer ?? 0
-        try turn.update(.claims, old.id, ["why": .text("\(count) 条收藏说法相反"), "updated_at": .text(turn.stamp)])
-        for row in try database.rows("SELECT id, text, mine FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL", [.text(page)]) {
-            guard let paragraph = row[0].text, let body = row[1].text, body.contains("[^\(old.id)]"), KnowledgeTable.mine(row[2].text)["text"] == nil,
-                  let whole = KeepClash.joined(body, clash.sides.map { KeepClash.line($0, "[^\(old.id)]") }) else { continue }
-            try turn.update(.paragraphs, paragraph, ["text": .text(whole), "updated_at": .text(turn.stamp)])
-        }
-        return 1
-    }
-
-    private func write(_ text: String, in facet: String, on page: String) throws {
+    private func put(_ text: String, in facet: String, on page: String) throws {
         try turn.insert(.paragraphs, ["id": .text(KnowledgeID.new(.paragraph)), "topic": .text(page), "facet": .text(facet),
                                       "position": try turn.next(.paragraphs, "topic", page), "text": .text(text), "updated_at": .text(turn.stamp)])
     }
 
-    private func hand(_ handy: KeepDraft.Handy, on page: String) throws {
-        let facet = try facet(KnowledgePage.handy, on: page), text = KnowledgePage.handed(handy.title, handy.note, handy.text)
-        // 同名的换成新的，别的留着
-        for row in try database.rows("SELECT id, text FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL", [.text(facet)])
-        where row[1].text.flatMap(KnowledgePage.handed)?.title == handy.title {
-            if let id = row[0].text { try turn.update(.paragraphs, id, ["gone_at": .text(turn.stamp)]) }
-        }
-        try write(text, in: facet, on: page)
-    }
+    // MARK: - 拿去用、原图
 
-    /// 他自己写的一段，在头一节的最前面
-    private func put(_ idea: String, on page: String) throws {
-        guard let first = try turn.children(of: page, .facet).first?.id else { return }
-        let top = try database.rows("SELECT COALESCE(MIN(position), 1) - 1 FROM kb_paragraphs WHERE topic = ?", [.text(page)])[0][0]
-        try turn.insert(.paragraphs, ["id": .text(KnowledgeID.new(.paragraph)), "topic": .text(page), "facet": .text(first), "position": top, "text": .text(""),
-                                      "mine": KnowledgeTable.json(["text": idea]).map(SQLite.Value.text) ?? .null,
-                                      "updated_at": .text(turn.stamp)], handed: true)
-    }
-
-    // MARK: - 还缺的、原图
-
-    /// 补旧页时，它看着页上还缺的几样重新说了一遍：不再缺的收掉
-    private func need(_ gaps: [String], on page: String, refreshing: Bool) throws {
-        let there = try database.rows("SELECT id, text FROM kb_gaps WHERE topic = ? AND filled_at IS NULL", [.text(page)])
-        for row in there where refreshing && !gaps.contains(row[1].text ?? "") {
-            if let id = row[0].text { try turn.update(.gaps, id, ["filled_at": .text(turn.stamp)]) }
+    /// 页上已经有的那一份换成新的，别的留着
+    private func hand(_ one: KeepDraft.Handy, on page: String) throws -> Bool {
+        let text = KnowledgePage.handed(one.handy.title, one.handy.note, one.handy.text)
+        if let id = one.id, try turn.row(.paragraphs, id) != nil {
+            return try turn.update(.paragraphs, id, ["text": .text(text), "updated_at": .text(turn.stamp)])
         }
-        for text in gaps where !there.contains(where: { $0[1].text == text }) {
-            try turn.insert(.gaps, ["id": .text(KnowledgeID.new(.gap)), "topic": .text(page), "position": try turn.next(.gaps, "topic", page),
-                                    "text": .text(text), "why": .text("")])
-        }
+        try put(text, in: facet(KnowledgePage.handy, on: page), on: page)
+        return true
     }
 
     private func show(_ keys: [String], on page: String) throws {

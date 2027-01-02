@@ -12,7 +12,15 @@ extension Knowledge {
         var height: Int
     }
 
-    /// 一起整理的一回：从哪条收藏开始、它是什么内容、为他点的那件事写成了哪一种、选了什么、自己写的一句、给了没选的、没写进来的和为什么
+    /// 点了哪几样。advised 是他没动过、照推荐的来
+    struct Chosen: Codable, Sendable, Equatable {
+        var title: String
+        var texts: [String]
+        var advised: Bool?
+    }
+
+    /// 一起整理的一回：从哪条收藏开始、点了哪几句回话、自己写的话。what、makes、passed、left 是以前摆一屏给他点的时候记的：
+    /// 它是什么内容、写成了哪一种、给了没选的、没写进来的和为什么
     struct Together: Codable, Sendable, Equatable {
         struct Left: Codable, Sendable, Equatable {
             var title: String
@@ -26,7 +34,7 @@ extension Knowledge {
         var title: String
         var what: String?
         var makes: String?
-        var picked: [AssistantFormAPI.Chosen]
+        var picked: [Chosen]
         var said: String?
         var passed: [String]?
         var left: [Left]?

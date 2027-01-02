@@ -13,8 +13,8 @@ extension AssistantOrder {
     /// 规矩里教它怎么写的那一段
     static let keepGuide = """
         他叫你把收藏存到知识库、整理成一页、补进知识库的哪一页，回：{"do":[{"keep":["x/123"]}]}
-        - keep 写收藏的编号：他正看着的、选中的就是那几条；几条讲同一件事的写在一起，最多 \(AssistantFormAPI.mostItems) 条。补进已经有的一页，加 "into" 写那一页的编号或者名字。
-        - himind 会读它、在收藏里找有关的，摆一屏给他点，点好了才写进去。不用先 read，也不用先问他要写什么；这一回别的都不用写。
+        - keep 写收藏的编号：他正看着的、选中的就是那几条；几条讲同一件事的写在一起，最多 \(AssistantKeepAPI.mostItems) 条。补进已经有的一页，加 "into" 写那一页的编号或者名字。
+        - himind 会读它、翻他有关的收藏和知识库里已经有的那一页，先跟他聊怎么写，聊定了才写进去。不用先 read，也不用先问他要写什么；这一回别的都不用写。
         """
 
     static func keeping(_ one: JSONValue) throws(Unfit) -> Keeping {
@@ -22,7 +22,7 @@ extension AssistantOrder {
         let all = (one["keep"].array ?? [one["keep"]]).compactMap { $0.string?.trimmingCharacters(in: .whitespaces) }
         let keys = all.filter { had.insert($0).inserted }
         guard !keys.isEmpty, keys.allSatisfy({ $0.contains("/") }) else { throw Unfit(why: "keep 要写收藏的编号，像 x/123；没有编号的先 search") }
-        guard keys.count <= AssistantFormAPI.mostItems else { throw Unfit(why: "一回最多整理 \(AssistantFormAPI.mostItems) 条") }
+        guard keys.count <= AssistantKeepAPI.mostItems else { throw Unfit(why: "一回最多整理 \(AssistantKeepAPI.mostItems) 条") }
         return .init(keys: keys, into: one["into"].string?.trimmingCharacters(in: .whitespaces).orNil)
     }
 

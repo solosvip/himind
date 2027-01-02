@@ -21,7 +21,7 @@ public enum AssistantAPI {
     public static let undo = "/v1/assistant/undo"
     /// POST Pick 点了它备好的一样：执行、取消、停下、撤销，回那一句 Line。撤不回去的、已经点过的 409
     public static let deed = "/v1/assistant/deed"
-    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo, deed]).union(AssistantFormAPI.paths)
+    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo, deed]).union(AssistantKeepAPI.paths)
         .union(ReportAPI.paths).union(EditAPI.paths).union(CheckAPI.paths)
 
     public static let noModelStatus = 428
@@ -130,19 +130,17 @@ public enum AssistantAPI {
         public var edit: EditAPI.Summary?
         /// 替他点的几样，照先后；没有的不写
         public var deeds: [Deed]?
-        /// 摆出来等他点的一屏；交出去了、作废了的不写
-        public var form: AssistantFormAPI.Form?
-        /// 这一句是把一屏点好了交出来：选了什么
-        public var chosen: [AssistantFormAPI.Chosen]?
+        /// 聊着整理一条收藏：他可能会回的几句，点一下就算说了；没有的不写
+        public var replies: [String]?
         /// 点了「存到知识库」没想成的：再来一回照这几条
-        public var keep: AssistantFormAPI.Keep?
+        public var keep: AssistantKeepAPI.Keep?
 
         public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, quote: String? = nil,
                     notes: [Note]? = nil, doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil, edit: EditAPI.Summary? = nil, deeds: [Deed]? = nil,
-                    form: AssistantFormAPI.Form? = nil, chosen: [AssistantFormAPI.Chosen]? = nil, keep: AssistantFormAPI.Keep? = nil) {
+                    replies: [String]? = nil, keep: AssistantKeepAPI.Keep? = nil) {
             (self.id, self.said, self.askedAt, self.state) = (id, said, askedAt, state)
             (self.answer, self.problem, self.quote, self.doing, self.refs, self.undo) = (answer, problem, quote, doing, refs, undo)
-            (self.notes, self.edit, self.deeds, self.form, self.chosen, self.keep) = (notes, edit, deeds, form, chosen, keep)
+            (self.notes, self.edit, self.deeds, self.replies, self.keep) = (notes, edit, deeds, replies, keep)
         }
     }
 
@@ -197,8 +195,11 @@ public enum AssistantAPI {
         /// think 等模型想；search 在找，what 是找什么；web 在上网搜，what 是搜什么；read 在读，what 是标题；tree 在看知识树；
         /// write 在写报告、check 在核对它、revise 在改它的一段，what 是报告的题目，report 是它的编号；
         /// change 在改收藏、分类；sort 在归一遍类，edit 是哪一批，一共 total 条看了 seen 条；act 在替他点，what 是哪一样；
-        /// 存到知识库：alike 在全部收藏里找讲同一件事的，weigh 在一条条看找到的，what 是几条；page 在写那一页，what 是题目；proof 在逐句对原文
-        public enum Kind: String, Codable, Sendable { case think, search, web, read, tree, write, check, revise, change, sort, act, alike, weigh, page, proof }
+        /// 存到知识库：picture 在等图里的字，what 是「3 / 8」；speech 在等视频转成文字；alike 在全部收藏里找讲同一件事的；
+        /// page 在写那一页，what 是题目；proof 在逐句对原文
+        public enum Kind: String, Codable, Sendable {
+            case think, search, web, read, tree, write, check, revise, change, sort, act, picture, speech, alike, page, proof
+        }
         public var kind: Kind
         public var what: String?
         public var report: Int64?

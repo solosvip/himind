@@ -14,7 +14,7 @@ extension CoreDatabase {
         );
         """,
         // 知识库第 42 张（docs/adr/0033）：点「存到知识库」，助手想好了摆出来的一屏，和每一回整理的记录。
-        // - assistant_forms：哪一句摆的、摆了什么（form）、想到了什么（plan，KeepPlan）；filled_by 是哪一句把它交出来的，filled 是点了哪几样、写了什么（KeepPicks）；
+        // - assistant_forms：哪一句摆的、摆了什么（form）、想到了什么（plan）；filled_by 是哪一句把它交出来的，filled 是点了哪几样、写了什么；
         //   closed_at 有的不再等他点：交出来了，或者后来又来了一屏
         // - kb_keeps：整理过的一回，以后定整理的规矩只照它看。told 是什么内容，offered、passed 是给了哪几件、没选哪几件，picked 是记下的选择，said 是他写的原话，
         //   guides 是照了他自己写的哪几份整理办法，turn 是知识库的哪一回（没写的空着），edits 是改了哪几条收藏的原因和分类（KeepTurn.Relabel），seen 是给他看过哪几条；
@@ -79,6 +79,24 @@ extension CoreDatabase {
           queued_at TEXT NOT NULL
         );
         CREATE INDEX picture_jobs_due ON picture_jobs(due) WHERE due IS NOT NULL;
+        """,
+        // 知识库第 42 张（docs/adr/0034）：点「存到知识库」改成聊，不再摆一屏（assistant_forms 里只剩以前的）。
+        // - keep_talks：一回聊的是哪几条收藏（items）、要补进或者已经写成的是哪一页（topic）；found 是头一回找到的沾边的几条、几页（KeepTalk.Found），后面不再找
+        // - keep_talk_lines：聊天里哪几句属于它，各给了他哪几句可能回的话（replies）
+        """
+        CREATE TABLE keep_talks (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          talk_id INTEGER NOT NULL REFERENCES assistant_talks(id) ON DELETE CASCADE,
+          items TEXT NOT NULL,
+          topic TEXT,
+          found TEXT
+        );
+        CREATE TABLE keep_talk_lines (
+          line_id INTEGER PRIMARY KEY REFERENCES assistant_lines(id) ON DELETE CASCADE,
+          keep INTEGER NOT NULL REFERENCES keep_talks(id) ON DELETE CASCADE,
+          replies TEXT NOT NULL
+        );
+        CREATE INDEX keep_talk_lines_by_keep ON keep_talk_lines(keep);
         """,
     ]
 }

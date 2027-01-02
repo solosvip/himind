@@ -1,53 +1,46 @@
 import Foundation
 
-// 整理一条收藏时替助手找的（知识库第 42 张）：照想到的几件事，在全部收藏里各找一遍；知识树上已经有哪几页。
+// 聊着整理时替助手先找好的（知识库第 42 张）：他别的收藏里讲同一件事的几条，知识库里最沾边的两页。标了「不给其他 AI 看」的找不到。
 extension AssistantHands {
-    /// 一句话找一遍，各句轮着取，要整理的那几条不算。标了「不给其他 AI 看」的找不到
-    func alike(_ asks: [String], besides heads: [Int64]) async -> [KeepRelating.Found] {
+    /// 最多找几条、几页；拿前几条去找，各带多少字
+    private static let mostAlike = 12, mostPages = 2, mostAsking = 6, asking = 600
+
+    func near(_ heads: [ReportMaterial], besides: [Int64]) async -> KeepTalk.Found {
         await tools.search.warm()
-        var lists: [[(id: Int64, ask: String, text: String?)]] = []
-        for ask in asks where !Task.isCancelled {
-            do {
-                let results = try await tools.search.search(ask, scope: .init(source: nil, open: true), comments: false, patience: .words)
-                let texts = Dictionary(results.hits.map { ($0.id, $0.text) }, uniquingKeysWith: { a, _ in a })
-                lists.append(results.items.filter { !heads.contains($0.id) }.prefix(10).map { ($0.id, ask, texts[$0.id] ?? nil) })
-            } catch { AgentLog.write("整理收藏：在收藏里找的时候出错：\(error)") }
+        var lists: [[Int64]] = [], isReady = true
+        for head in heads.prefix(Self.mostAsking) where !Task.isCancelled {
+            let about = head.source.title + "\n" + (head.full ?? head.page).prefix(Self.asking)
+            let found = await tools.search.like(about, in: .init(source: nil, open: true), limit: Self.mostAlike + besides.count)
+            isReady = isReady && found != nil
+            lists.append(found ?? [])
         }
-        var had: Set<Int64> = [], picked: [(id: Int64, ask: String, text: String?)] = []
+        // 各条轮着取
+        var had = Set(besides), alike: [Int64] = []
         for rank in 0..<(lists.map(\.count).max() ?? 0) {
-            for list in lists where list.indices.contains(rank) && had.insert(list[rank].id).inserted { picked.append(list[rank]) }
+            for list in lists where list.indices.contains(rank) && had.insert(list[rank]).inserted { alike.append(list[rank]) }
         }
-        var found: [KeepRelating.Found] = []
-        for one in picked.prefix(KeepRelating.mostFound) {
-            guard let item = try? await library.keepHeads([one.id]).first else { continue }
-            let text = ReportReading.trimmed(item.page, to: KeepRelating.excerpt, topic: one.ask, close: one.text.map { [$0] } ?? [])
-            found.append(.init(key: item.source.key, title: item.source.title, author: item.source.author, text: text))
-        }
-        return found
-    }
-
-    /// 已经有的页最多给它看几页；再多就照几件事各找几页
-    static let mostPages = 120
-
-    func pages(near asks: [String]) async -> [KeepRelating.Page] {
+        alike = Array(alike.prefix(Self.mostAlike))
         do {
-            let all = try await library.keepPages()
-            guard all.count > Self.mostPages else { return all }
-            var near: Set<String> = []
-            for ask in asks { near.formUnion(try await tools.finder.search(ask, wait: false).topics.prefix(8).map(\.id)) }
-            return all.filter { near.contains($0.id) }
+            // 讲同一件事的页，引着的就是这几条、或者讲同一件事的几条；没开语义搜索的才照题目找
+            var pages = try await library.keepPages(citing: besides, or: alike)
+            if pages.isEmpty, !isReady, let title = heads.first?.source.title { pages = try await tools.finder.search(title, wait: false).topics.map(\.id) }
+            return .init(near: try await library.keepKeys(alike), pages: Array(pages.prefix(isReady ? Self.mostPages : 1)))
         } catch {
-            AgentLog.write("整理收藏：没取到知识树上已经有的页：\(error)")
-            return []
+            AgentLog.write("整理收藏：找沾边的时候出错：\(error)")
+            return .init()
         }
     }
 }
 
 extension Library {
-    /// 知识树上的页，AI 看得到的
-    func keepPages() throws -> [KeepRelating.Page] {
-        let hidden = try knowledge.readerGate().hidden, spots = try knowledge.shape.all(.topic).filter { !hidden.contains($0.id) }.sorted { $0.id < $1.id }
-        return try knowledge.topicRows(spots).map { .init(id: $0.id, name: $0.name, line: $0.line ?? "") }
+    /// 知识库里引着这几条的页，引得多的在前；heads 是要整理的，引着它的排最前
+    func keepPages(citing heads: [Int64], or near: [Int64]) throws -> [String] {
+        let first = Set(try heads.compactMap(knowledge.enrolled)), rest = Set(try near.compactMap(knowledge.enrolled))
+        let found = try knowledge.shape.all(.topic).compactMap { spot -> (id: String, score: Int)? in
+            let score = spot.items.count(where: first.contains) * 100 + spot.items.count(where: rest.contains)
+            return score > 0 ? (spot.id, score) : nil
+        }
+        return found.sorted { ($1.score, $0.id) < ($0.score, $1.id) }.map(\.id)
     }
 
     /// 一页能放在哪几根主干下面：知识树上有的，和他自己的分类里最上面那一层。home 是 item 的分类，都没有就是「其他」

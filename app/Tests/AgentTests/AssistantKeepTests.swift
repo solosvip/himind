@@ -3,8 +3,8 @@ import Shared
 import Testing
 @testable import Agent
 
-/// 点「存到知识库」的整条路（知识库第 42 张、助手第 18 张）：读、在收藏里找、摆一屏、点好了写成几页、整回撤。模型是假的，收藏是编的（KeepModel）。
-/// 防：没点就写进去了、他不要的也写了、撤了和原来不一样、没写成的那一屏没了、不给看的拿去整理了。
+/// 点「存到知识库」的整条路（知识库第 42 张、助手第 18 张）：读、说看法、接着聊、聊定了写成一页、整回撤。模型是假的，收藏是编的（KeepModel）。
+/// 防：没说写就写进去了、说过的话接不上、改一句却整页重写、撤了和原来不一样、不给看的拿去整理了。
 @Suite struct AssistantKeepTests {
     typealias Desk = AssistantDesk
     typealias Keep = KeepModel
@@ -17,250 +17,254 @@ import Testing
     private static func asked(_ model: Desk.Listener, _ step: Keep.Step) -> [String] {
         model.asked.compactMap { $0.last?.content }.filter { Keep.step($0) == step }
     }
-    private static func ids(_ desk: Desk, _ query: String) throws -> [Int64] { try desk.agent.rows(query).compactMap { $0[0].integer } }
+    private static func undo(_ desk: Desk, _ line: AssistantAPI.Line) async throws -> Int {
+        try await desk.post(AssistantAPI.undo, ["id": .int(line.id)]).status
+    }
 
-    // MARK: - 摆一屏
+    // MARK: - 先聊，再写
 
-    @Test("摆一屏：先说是什么，原因、分类换好了写着换了哪个；事只写「推荐」不替他点；找到的说清什么关系；这时候什么都还没改") func asks() async throws {
+    @Test("先说看法、给几句回话，这时候什么都没动；点「写成一页」才写进知识树：出处是原话，外文的带中文意思，它补的写明；整回撤掉和原来一样，再说写还写得成")
+    func talksThenWrites() async throws {
         let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
         defer { desk.agent.stop() }
         let tree = try await Self.tree(desk), marks = try E.state(desk)
-        let line = try await desk.keep([1]), form = try #require(line.form), blocks = Dictionary(uniqueKeysWithValues: form.blocks.map { ($0.id, $0) })
-        #expect(line.state == .done && line.said == "存到知识库" && line.answer == "一份在阳台上种番茄的做法，讲花盆、打侧枝和浇水。", "\(line)")
-        #expect(form.blocks.map(\.id) == ["why", "kind", "use", "with", "gaps", "page"] && form.send == "写到知识树上" && form.rest == "按推荐写")
-        #expect(blocks["why"]?.labels?.filter(\.on).map(\.text) == ["照着做"] && blocks["why"]?.note == "「写作参考」去掉了，讲的是怎么种。", "\(form)")
-        #expect(blocks["kind"]?.labels == [.init(id: "1", text: "种菜", on: true), .init(id: "2", text: "吃的", on: false)], "\(form)")
-        #expect(blocks["kind"]?.note == "「吃的」去掉了，讲种，不讲吃。")
-        let choices = blocks["use"]?.choices ?? []
-        #expect(choices.map(\.text) == ["在阳台上种番茄", "教新手种菜", "不用写"] && choices.map(\.suggested) == [true, false, false], "\(choices)")
-        #expect(choices.map(\.makes) == ["做法", "例子", nil] && choices.last?.alone == "不写")
-        let items = blocks["with"]?.items ?? []
-        #expect(items.map(\.id) == ["x/9903", "x/9902"] && items.map(\.relation) == [.adds, .against] && items.allSatisfy(\.on), "\(items)")
-        #expect(items.map(\.when) == [["u1", "u2"], ["u1"]] && items.last?.note == "留两根主秆", "不相干的那条不该列出来：\(items)")
-        #expect(blocks["gaps"]?.gaps == [.init(text: "番茄要不要授粉", when: ["u1"])])
-        #expect(blocks["page"]?.pages?.map(\.note) == ["做法，新的一页，种菜", "例子，新的一页，吃的"], "表里没有的主干，照它的分类放：\(form)")
-        #expect(try await Self.tree(desk) == tree, "防：还没点就写进去了")
-        #expect(try E.state(desk) == marks, "防：还没点就改了")
-    }
+        let view = try await desk.keep([1, 3])
+        #expect(view.state == .done && view.said == "存到知识库" && view.answer == "讲阳台上怎么种番茄，要紧的是盆够大[[x/9901]]。", "\(view)")
+        #expect(view.replies == ["写成一页", "盆多大算大"] && view.undo == nil && view.refs.map(\.key) == ["x/9901"], "\(view)")
+        #expect(try await Self.tree(desk) == tree, "防：还没说写就写进去了")
+        let opening = try #require(Self.asked(model, .open).first)
+        for one in ["刚才他选了 2 条收藏", "[1]\n", "花盆口径三十厘米起", "Water tomatoes"] { #expect(opening.contains(one), "没有「\(one)」：\(opening)") }
 
-    @Test("他自己标的原因、自己放的分类不动：照现在的摆着，不写换了什么") func keepsHisOwn() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
-        defer { desk.agent.stop() }
-        try desk.agent.sql("DELETE FROM ai_filings")
-        try desk.agent.sql("INSERT INTO reason_touches (item_id, touched_at) VALUES (1, '2026-11-10T01:00:00.000Z')")
-        let blocks = try #require(try await desk.keep([1]).form).blocks
-        #expect(blocks[0].labels?.filter(\.on).map(\.text) == ["写作参考"] && blocks[0].note == nil, "\(blocks[0])")
-        #expect(blocks[1].labels?.filter(\.on).map(\.text) == ["吃的"] && blocks[1].note == nil, "\(blocks[1])")
-        #expect(Self.asked(model, .think).first?.contains("他自己标的，照抄，不换") == true)
-    }
+        let done = try await desk.say("写成一页"), page = try await Self.topic(desk, done)
+        #expect(done.answer == "写好了，放在知识树的「种菜」下面。我自己补的 1 条，行末都写明了。[[\(page.id)]]" && done.undo == .can && done.replies == nil, "\(done)")
+        #expect(page.name == "阳台种番茄" && page.line == "盆要大，侧枝早点打" && page.rest.path.map(\.name) == ["种菜"] && page.rest.facets.map(\.name) == ["怎么种"], "\(page)")
+        let rows = page.rest.claims
+        #expect(rows.map(\.label) == ["花盆", "什么时候浇", "朝哪边"] && rows.map(\.mark) == [.single, .single, .opinion], "\(rows)")
+        #expect(rows[0].short == "口径 30 厘米起" && rows[0].supports.map(\.item) == ["x/9901"], "\(rows[0])")
+        let quote = try #require(rows[1].supports.first?.quotes.first)
+        #expect(quote.text == "Water tomatoes in the morning, never at night" && quote.zh == "早上给番茄浇水，晚上绝不浇", "\(quote)")
+        #expect(rows[2].supports.isEmpty && rows[2].why == "收藏里没有人这么说，是 AI 写这一页时补的", "\(rows[2])")
+        #expect(page.rest.uses?.first?.rows.first?.take?.text == "〔今天〕土面干了没有")
+        #expect(try E.state(desk) == marks, "聊的时候不改收藏原因、分类")
 
-    @Test("几条一起存：不改原因、分类，头一条以外的都摆着、勾着，它漏说的也在") func several() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
-        defer { desk.agent.stop() }
-        let line = try await desk.keep([1, 2, 4]), form = try #require(line.form)
-        #expect(line.said == "存到知识库" && form.blocks.map(\.id) == ["use", "with", "gaps", "page"], "\(form)")
-        let items = form.blocks[1].items ?? []
-        #expect(Set(items.map(\.id)) == ["x/9902", "x/9903", "x/9904"] && items.first { $0.id == "x/9904" }?.on == true, "\(items)")
-        #expect(Self.asked(model, .relate).first?.contains("x/9902、x/9904也要列在「收藏」里") == true)
-    }
-
-    // MARK: - 写
-
-    @Test("一样没点照推荐写：一页带着名字、短句、外文的中文意思、说法相反的两边、拿去用的、还缺的、这回的选择；原因、分类跟着改；整回撤掉和原来一样")
-    func writesAdvised() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
-        defer { desk.agent.stop() }
-        let tree = try await Self.tree(desk), marks = try E.state(desk, times: false)
-        let form = try #require(try await desk.keep([1]).form), done = try await desk.fill(form)
-        #expect(done.state == .done && done.answer.hasPrefix("写好了：2 件事，1 处说法相反。") && done.undo == .can, "\(done)")
-        #expect(done.chosen?.map(\.title) == ["以后用在", "一起写的"] && done.chosen?.first?.advised == true, "没动过的原因、分类不列：\(String(describing: done.chosen))")
-        #expect(try await desk.lines().allSatisfy { $0.form == nil }, "交出去的那一屏收掉")
-
-        let page = try await Self.topic(desk, done)
-        #expect(page.name == "阳台种番茄" && page.line == "盆要大，侧枝早打，土干了再浇透" && page.rest.path.map(\.name) == ["种菜"], "\(page)")
-        let pot = try #require(page.rest.claims.first { $0.label == "花盆" }), water = try #require(page.rest.claims.first { $0.label == "什么时候浇" })
-        #expect(pot.short == "口径 30 厘米起" && pot.mark == .single && pot.supports.map(\.item) == ["x/9901"], "\(pot)")
-        #expect(water.supports.first?.quotes.first?.text == "Water tomatoes in the morning, never at night", "\(water)")
-        #expect(water.supports.first?.quotes.first?.zh == "早上给番茄浇水，晚上绝不浇")
-        let clash = try #require(page.rest.claims.first { $0.mark == .disputed }), told = page.rest.paragraphs.map(\.text).joined(separator: "\n")
-        #expect(Set(clash.supports.map(\.item)) == ["x/9901", "x/9902"] && clash.why == "2 条收藏说法相反", "\(clash)")
-        #expect(told.contains("**侧枝打不打**") && told.contains("**留两根**｜老周：") && told.contains("要果子多留两根"), "\(told)")
-        #expect(page.rest.uses?.first?.rows.first?.take?.text == "〔今天〕土面干了没有" && page.rest.gaps.map(\.text) == ["番茄要不要授粉"])
         let kept = try #require(page.rest.together?.first)
-        #expect(page.rest.together?.count == 1 && kept.item == "x/9901" && kept.makes == "做法" && kept.passed == nil && kept.said == nil, "\(kept)")
-        #expect(kept.picked.map(\.title) == ["为什么收", "分类", "以后用在", "一起写的"] && kept.picked.prefix(3).allSatisfy { $0.advised == true }, "\(kept)")
-        #expect(try Self.ids(desk, "SELECT category_id FROM item_categories WHERE item_id = 1") == [1])
-        #expect(try Self.ids(desk, "SELECT r.id FROM item_reasons i JOIN reasons r ON r.id = i.reason_id WHERE i.item_id = 1 AND r.name = '照着做'").count == 1)
+        #expect(kept.item == "x/9901" && kept.picked == [.init(title: "你回的", texts: ["写成一页"])] && kept.said == nil && kept.what == nil, "\(kept)")
+        let noted = try desk.agent.rows("SELECT told, offered, seen FROM kb_keeps")
+        #expect(noted.count == 1 && noted[0][0].text?.hasPrefix("讲阳台上怎么种番茄") == true && noted[0][1].text == #"["写成一页","盆多大算大"]"#, "\(noted)")
 
-        #expect(try await desk.post(AssistantAPI.undo, ["id": .int(done.id)]).status == 200)
+        #expect(try await Self.undo(desk, done) == 200)
         #expect(try await desk.line(done.id).undo == .done)
         #expect(try await Self.tree(desk) == tree, "防：撤了还留着几样")
-        #expect(try E.state(desk, times: false) == marks, "防：原因、分类没退回去")
-        #expect(try await desk.post(AssistantAPI.undo, ["id": .int(done.id)]).status < 500, "再撤一回不出错")
+        #expect(try await Self.undo(desk, done) < 500, "再撤一回不出错")
+        #expect(try await desk.say("还是写成一页吧").answer.hasPrefix("写好了"), "撤掉的那一页不在了，重新写一页")
     }
 
-    @Test("他点了别的那件、去掉了收藏、写了一句：只写点着的；想法原样放进页里标他写的，吩咐照办不进页；没点的记着他没要") func writesHis() async throws {
+    @Test("他自己说的话接得上：带着前面说过的，himind 重开过也一样；他写的话和点的那几句分开记") func goesOn() async throws {
         let model = Desk.Listener("甲")
-        let desk = try await Keep.desk(model, [.note: [#"{"想法":"种菜最怕贪多。","吩咐":"只写一行。"}"#]])
+        var desk = try await Keep.desk(model)
         defer { desk.agent.stop() }
-        let form = try #require(try await desk.keep([1]).form), said = "种菜最怕贪多。只写一行。"
-        let done = try await desk.fill(form, ["use": ["u2"], "with": []], text: said), page = try await Self.topic(desk, done)
-        #expect(done.said == said && page.name == "讲种菜" && page.rest.path.map(\.name) == ["吃的"], "\(done)")
-        let written = Self.asked(model, .write)
-        #expect(written.count == 1 && written[0].contains("他交代：「只写一行。」") && !written[0].contains("Water tomatoes"), "\(written)")
-        #expect(page.rest.paragraphs.first { $0.by == .user }?.text == "种菜最怕贪多。" && !page.rest.paragraphs.contains { $0.text.contains("只写一行") }, "\(page)")
+        _ = try await desk.keep([1])
+        let answer = try await desk.say("我家阳台朝北，行吗")
+        #expect(answer.answer == "三十厘米起[[x/9901]]，再小根伸不开。" && answer.replies == ["写成一页"], "\(answer)")
+        #expect(try await desk.lines().map { $0.replies == nil } == [false, false], "前面那几句还在，窗口只摆最后一句的")
+        let asked = try #require(Self.asked(model, .follow).first)
+        #expect(asked.contains("----- 你跟他说 -----\n讲阳台上怎么种番茄，要紧的是盆够大[1]。\n\n----- 他回 -----\n我家阳台朝北，行吗"), "\(asked)")
+        #expect(!asked.contains("存到知识库\n") && !asked.contains("把它改成更好的一页"), "还没有这一页，不提怎么改：\(asked)")
+
+        desk.agent.stop()
+        desk = try await Desk.start(model, library: desk.agent.library)
+        let done = try await desk.say("写成一页"), page = try await Self.topic(desk, done)
+        #expect(Self.asked(model, .follow).last?.contains("再小根伸不开") == true)
         let kept = try #require(page.rest.together?.first)
-        #expect(kept.said == said && kept.passed == ["在阳台上种番茄"] && kept.left?.map(\.why) == ["没讲怎么教人"], "\(kept)")
-        #expect(kept.picked.contains(.init(title: "以后用在", texts: ["教新手种菜"])), "他自己点的不写「照推荐」：\(kept.picked)")
+        #expect(kept.picked.map(\.texts) == [["写成一页"]] && kept.said == "我家阳台朝北，行吗", "\(kept)")
     }
 
-    @Test("点了「不用写」：知识库一样不动，改好的原因、分类照改，不再多问模型；也撤得掉") func writesNothing() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
+    @Test("要先查的去查，查完那几句回话还摆着、接着聊得下去；说的是别的事照平常答，后面的话不再当成在聊这一条") func steps() async throws {
+        let model = Desk.Listener("甲"), desk = try await Keep.desk(model, [.follow: ["去查", Keep.more, "别的", Keep.more]])
         defer { desk.agent.stop() }
-        let tree = try await Self.tree(desk), marks = try E.state(desk, times: false)
-        let form = try #require(try await desk.keep([1]).form), asked = model.asked.count
-        let done = try await desk.fill(form, ["use": ["none"], "kind": ["1", "2"]])
-        #expect(done.answer == "没有写进知识库，收藏原因和分类已改好。" && done.undo == .can && model.asked.count == asked, "\(done)")
-        #expect(try await Self.tree(desk) == tree)
-        #expect(try Self.ids(desk, "SELECT category_id FROM item_categories WHERE item_id = 1 ORDER BY 1") == [1, 2])
-        _ = try await desk.post(AssistantAPI.undo, ["id": .int(done.id)])
-        #expect(try E.state(desk, times: false) == marks)
+        _ = try await desk.keep([1])
+        let looked = try await desk.say("别人都用多大的盆")
+        #expect(looked.answer == "好。" && looked.replies == ["写成一页", "盆多大算大"], "\(looked)")
+        _ = try await desk.say("那就三十")
+        #expect(Self.asked(model, .follow).last?.contains("别人都用多大的盆\n\n----- 你跟他说 -----\n好。") == true)
+        let other = try await desk.say("搬家那条讲了什么")
+        #expect(other.answer == "好。" && other.replies == nil, "\(other)")
+        let count = Self.asked(model, .follow).count
+        #expect(try await desk.say("写在哪了").answer == "好。")
+        #expect(Self.asked(model, .follow).count == count, "防：聊完别的，又当成在聊那一条")
     }
 
-    @Test("他写的是另一件以后要做的事：在收藏里为它再找一回，另写一页；推荐的那件他没点，就不写") func writesOther() async throws {
-        let other = #"{"事":"决定番茄留几根主秆","写成":"判断的依据","写什么":"两边各凭什么","找":["主秆"]}"#
-        let model = Desk.Listener("甲")
-        let desk = try await Keep.desk(model, [.note: [#"{"想法":"","吩咐":"","就写":[],"另写":\#(other),"不写":false}"#], .write: [Keep.page(rows: [Keep.pot])]])
-        defer { desk.agent.stop() }
-        let form = try #require(try await desk.keep([1]).form), done = try await desk.fill(form, text: "我是想定下来番茄留几根主秆")
-        let pages = done.refs.filter { $0.kind == .topic }
-        #expect(pages.map(\.title) == ["番茄留几根主秆"] && done.answer.hasPrefix("写好了：1 件事。"), "\(done)")
-        #expect(done.chosen?.contains(.init(title: "以后用在", texts: ["决定番茄留几根主秆"])) == true, "\(String(describing: done.chosen))")
-        #expect(Self.asked(model, .write).first?.contains("留两根主秆，结的果子多一半") == true, "为它找到的那条要拿去写")
-        #expect(try await Self.topic(desk, done).rest.together?.first?.passed == ["在阳台上种番茄", "教新手种菜"])
-    }
+    // MARK: - 改已经有的一页
 
-    // MARK: - 没写成、停下、拦住
-
-    @Test("没写成：什么都没改，那一屏摆回来，再交一回能写成；写成了再交一回说交过了；又来一屏的，旧的那屏作废") func putsBack() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model, [.write: ["这一页我写不出来"]])
-        defer { desk.agent.stop() }
-        let tree = try await Self.tree(desk), marks = try E.state(desk)
-        let form = try #require(try await desk.keep([1]).form), failed = try await desk.fill(form, ["use": ["u1"]])
-        #expect(failed.state == .failed && failed.problem?.contains("模型的回复格式有误") == true && failed.form == form && failed.chosen != nil, "\(failed)")
-        #expect(try await Self.tree(desk) == tree, "防：写到一半的留在了里面")
-        #expect(try E.state(desk) == marks)
-
-        Keep.plays(model)
-        #expect(try await desk.fill(form).state == .done)
-        let again = try await desk.handed(form)
-        #expect(again.status == 409 && again.body["error"].string == "这一屏已经交过了", "\(again.body)")
-
-        let first = try #require(try await desk.keep([2]).form)
-        _ = try await desk.keep([3])
-        #expect(try await desk.handed(first).status == 409, "又来了一屏，旧的那屏还能交")
-        #expect(try await desk.lines().filter { $0.form != nil }.count == 1)
-    }
-
-    @Test("写到一半点停：一样没写进去，那一屏摆回来；正忙着不收第二屏；两件事里有一件没写成，写成的留着，说清是哪件") func stopsHalfway() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
-        defer { desk.agent.stop() }
-        let tree = try await Self.tree(desk), form = try #require(try await desk.keep([1]).form)
-        model.writes = { Keep.step($0) == .write ? "{" : nil }
-        let line: AssistantAPI.Line = try Desk.read(try await desk.handed(form))
-        _ = try await desk.until(line.id) { $0.doing?.kind == .page }
-        #expect(try await desk.post(AssistantFormAPI.keep, ["items": .array([.int(2)])]).status == 409)
-        _ = try await desk.post(AssistantAPI.stop)
-        let stopped = try await desk.line(line.id)
-        #expect(stopped.state == .stopped && stopped.form == form && stopped.undo == nil, "\(stopped)")
-        #expect(try await Self.tree(desk) == tree)
-
-        model.writes = { _ in nil }
-        model.answer = { asked in
-            if asked.contains("这一页叫「讲种菜」") { return .failure(.init(message: "所选模型的服务暂时出错")) }
-            return .success(Keep.usual(Keep.step(asked) ?? .talk, asked))
-        }
-        let half = try await desk.fill(form, ["use": ["u1", "u2"]])
-        #expect(half.state == .done && half.refs.filter { $0.kind == .topic }.map(\.title) == ["阳台种番茄"], "\(half)")
-        #expect(half.answer.contains("「讲种菜」没有写成：所选模型的服务暂时出错。"), "\(half.answer)")
-    }
-
-    @Test("整理不了的当场说：没有的、废纸篓里的、标了不给看的、知识库里没有这一页、没选模型、一回太多条；哪一样都不记下那一句") func refuses() async throws {
+    @Test("写成以后接着说就是改那一页：只动写到的几行，换掉的留着原来的、写明为什么，拿掉的说一声；没提到的一行不动；用户自己改过的不动；撤掉这一回只退这一回")
+    func improves() async throws {
         let model = Desk.Listener("甲"), desk = try await Keep.desk(model), library = desk.agent.agent.library
         defer { desk.agent.stop() }
+        _ = try await desk.keep([1, 3])
+        let first = try await Self.topic(desk, try await desk.say("写成一页")), tree = try await Self.tree(desk)
+        desk.clock.advance(hours: 1)
+        Keep.plays(model, [.follow: [Keep.page(["什么时候浇：早上浇[2]", "朝哪边：删", "打侧枝：长到 30 厘米就打掉[1]"])]])
+        let done = try await desk.say("浇水那行短一点"), page = try await Self.topic(desk, done)
+        #expect(done.answer == "改好了：多了 1 条，改了 1 条，去掉 1 条，别的没动。点「改过」能看到原来怎么写的。[[\(first.id)]]", "\(done)")
+        #expect(Self.asked(model, .follow).last?.contains("把它改成更好的一页") == true)
+        #expect(page.rest.claims.map(\.label) == ["花盆", "什么时候浇", "打侧枝"] && page.rest.claims.map(\.short) == ["口径 30 厘米起", "早上浇", "长到 30 厘米就打掉"],
+                "换了说法的那句还在原来的位置：\(page.rest.claims)")
+        #expect(page.rest.claims[0] == first.rest.claims[0], "防：没提到的也动了")
+        #expect(page.rest.claims[1].supports.first?.quotes == first.rest.claims[1].supports.first?.quotes, "还是那几条说的，原话照抄过来")
+        let past = try #require(page.rest.past?.first { $0.id == first.rest.claims[1].id })
+        #expect(past.why == "早上浇更稳" && past.became == page.rest.claims[1].id, "\(past)")
+        #expect(page.rest.together?.count == 2 && page.rest.uses == first.rest.uses && page.line == first.line, "\(page)")
+
+        #expect(try await Self.undo(desk, done) == 200)
+        #expect(try await Self.tree(desk) == tree)
+
+        _ = try await KnowledgeTreeTests.change(library, .init(op: .edit, id: first.rest.claims[0].id, field: "text", text: "花盆：至少要 40 厘米"))
+        Keep.plays(model, [.follow: [Keep.page(["花盆：口径 30 厘米就够[1]", "打侧枝：长到 30 厘米就打掉[1]"])]])
+        let held = try await desk.say("盆那行改一下"), now = try await Self.topic(desk, held)
+        #expect(held.answer.contains("有 1 条是你自己改过的，没有动。") && now.rest.claims[0].text.contains("40 厘米"), "\(held) \(now.rest.claims[0])")
+    }
+
+    @Test("补进已经有的一页：拿新来的和那一页对；说的一样的添上出处，两个人都这么说的算已证实；什么都不用改的说一声，不记一回") func adds() async throws {
+        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
+        defer { desk.agent.stop() }
+        _ = try await desk.keep([1])
+        let page = try await Self.topic(desk, try await desk.say("写成一页"))
+        desk.clock.advance(hours: 1)
+        Keep.plays(model, [.follow: [Keep.page(["花盆：口径 30 厘米起[1][2]"])], .prove: [Keep.proof([Keep.row(1, [(2, "三十厘米打底", "")])])]])
+        let view = try await desk.keep([2], into: page.id), opening = try #require(Self.asked(model, .open).last)
+        #expect(view.said == "补进知识库的这一页" && opening.contains("他想补进「阳台种番茄」这一页。"), "\(view)")
+        #expect(opening.contains("# 阳台种番茄") && opening.contains("- 花盆：口径 30 厘米起[1]") && opening.contains("- 朝哪边：朝南，晒得到太阳[补]"), "\(opening)")
+
+        let done = try await desk.say("写进去"), now = try await Self.topic(desk, done)
+        #expect(done.answer == "改好了：1 条又有人这么说，别的没动。[[\(page.id)]]", "\(done)")
+        let pot = try #require(now.rest.claims.first)
+        #expect(pot.id == page.rest.claims[0].id && pot.mark == .confirmed && now.rest.claims.count == 3, "\(pot)")
+        #expect(pot.supports.map(\.item) == ["x/9901", "x/9902"])
+        #expect(now.rest.history.contains { $0.text.contains("1 条又有人这么说") }, "\(now.rest.history)")
+
+        let same = try await desk.say("再写一遍")
+        #expect(same.answer == "这一页上已经都有了，没有要改的。[[\(page.id)]]" && same.undo == nil, "\(same)")
+        #expect(try await Self.topic(desk, same).rest.together?.count == 2)
+    }
+
+    // MARK: - 对原文
+
+    @Test("抄不出原话的再要一回；还是抄不出的算它自己补的，里面的数原文里没有的不写；一行都没剩的说没写成") func proves() async throws {
+        let wrong = Keep.proof([Keep.row(1, [(1, "花盆口径三十厘米起", "")]), Keep.row(2, [(1, "每天浇三遍", "")]), Keep.row(3, [(1, "侧枝要留着", "")])])
+        let model = Desk.Listener("甲")
+        let desk = try await Keep.desk(model, [.follow: [Keep.page([Keep.pot, "浇几回：一天浇 3 遍[1]", "侧枝：先留着[1]"])], .prove: [wrong], .again: [wrong]])
+        defer { desk.agent.stop() }
+        _ = try await desk.keep([1])
+        let done = try await desk.say("写成一页"), page = try await Self.topic(desk, done), again = Self.asked(model, .again)
+        #expect(again.count == 1 && again[0].contains("[1] 里没有「每天浇三遍」这一句") && !again[0].contains("花盆："), "只重要没对上的：\(again)")
+        #expect(page.rest.claims.map(\.label) == ["花盆", "侧枝"] && page.rest.claims.map(\.mark) == [.single, .opinion], "\(page.rest.claims)")
+        #expect(done.answer.contains("我自己补的 1 条") && done.answer.contains("有 1 行和原文对不上，没有写进去。"), "\(done.answer)")
+
+        let tree = try await Self.tree(desk)
+        Keep.plays(model, [.follow: [Keep.page(["浇几回：一天浇 3 遍[1]"], title: "浇水")], .prove: [Keep.proof([])]])
+        _ = try await desk.keep([4])
+        let none = try await desk.say("写成一页")
+        #expect(none.state == .failed && none.problem?.contains("都和原文对不上") == true, "\(none)")
+        #expect(try await Self.tree(desk) == tree)
+    }
+
+    // MARK: - 没成、停下、拦住
+
+    @Test("没想成的能照原来那几条再来；正写着的时候末尾给他的回话不露出来；写到一半点停一样没写进去，接着说还能写；正忙着不收第二回") func stops() async throws {
+        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
+        defer { desk.agent.stop() }
+        model.answer = { _ in .failure(.init(message: "所选模型的服务暂时出错")) }
+        let failed = try await desk.keep([1, 2])
+        #expect(failed.state == .failed && failed.problem == "所选模型的服务暂时出错" && failed.keep == .init(items: [1, 2]), "\(failed)")
+
+        Keep.plays(model)
+        model.writes = { Keep.step($0) == .open ? "讲怎么种番茄[1]，要紧的\n\n> 写成" : nil }
+        let began: AssistantAPI.Line = try Desk.read(try await desk.post(AssistantKeepAPI.keep, ["items": .array([.int(1)])]))
+        #expect(try await desk.written(began.id).answer == "讲怎么种番茄[[x/9901]]，要紧的")
+        _ = try await desk.post(AssistantAPI.stop)
+
+        let tree = try await Self.tree(desk)
+        model.writes = { Keep.step($0) == .follow ? "# 阳台种番茄\n\n盆要" : nil }
+        let line = try await desk.begin("写成一页"), writing = try await desk.until(line.id) { $0.doing?.kind == .page && $0.doing?.what != nil }
+        #expect(writing.doing?.what == "阳台种番茄" && writing.answer.isEmpty, "防：把正写着的那一页当成话露出来：\(writing)")
+        #expect(try await desk.post(AssistantKeepAPI.keep, ["items": .array([.int(2)])]).status == 409)
+        _ = try await desk.post(AssistantAPI.stop)
+        let stopped = try await desk.line(line.id)
+        #expect(stopped.state == .stopped && stopped.undo == nil, "\(stopped)")
+        #expect(try await Self.tree(desk) == tree)
+        model.writes = { _ in nil }
+        #expect(try await desk.say("接着写").answer.hasPrefix("写好了"))
+    }
+
+    @Test("整理不了的当场说：没有的、废纸篓里的、标了不给看的、知识库里没有这一页、没选模型、一回太多条；聊到一半标了不给看的，不再往外发") func refuses() async throws {
+        let model = Desk.Listener("甲"), desk = try await Keep.desk(model), library = desk.agent.agent.library
+        defer { desk.agent.stop() }
+        _ = try await desk.keep([4])
         _ = try await library.trash(.init(ids: [3], trashed: true))
-        _ = try await library.mark(.init(ids: [2], withheld: true))
+        _ = try await library.mark(.init(ids: [2, 4], withheld: true))
         func status(_ items: [Int64], _ topic: String? = nil) async throws -> Int {
-            try await desk.post(AssistantFormAPI.keep, ["items": .array(items.map { .int($0) }), "topic": topic.map(JSONValue.string) ?? .null]).status
+            try await desk.post(AssistantKeepAPI.keep, ["items": .array(items.map { .int($0) }), "topic": topic.map(JSONValue.string) ?? .null]).status
         }
         let gone = try await [status([99]), status([3]), status([1, 2]), status([1], "n0000000000"), status([]), status(Array(1...21))]
         #expect(gone == [404, 404, 409, 404, 400, 400])
-        let shown = try #require(try await desk.keep([1]).form).blocks.flatMap { $0.items ?? [] }
-        #expect(!shown.contains { $0.id == "x/9902" || $0.id == "x/9903" }, "防：不给看的、废纸篓里的摆了出来：\(shown)")
+        let count = model.asked.count, late = try await desk.say("写成一页")
+        #expect(late.state == .failed && late.problem == "这条收藏标了「不给其他 AI 看」，不拿去整理" && model.asked.count == count, "\(late)")
         _ = try await library.updateAIModels { $0.uses[AIModelAPI.Feature.assistant.rawValue] = nil }
         #expect(try await status([1]) == AssistantAPI.noModelStatus)
-        #expect(try await desk.lines().count == 1)
+        #expect(try await desk.lines().count == 2, "拦下的不在聊天里留一句")
     }
 
-    // MARK: - 补进旧页、叫助手存
+    // MARK: - 叫助手存
 
-    @Test("补进已经有的一页：不再问原因、分类和用在哪；页上原来那句又有人说相反的，标有争议；新的一句进原来那一节；撤了回到原来") func addsToPage() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model, [.write: [Keep.page(rows: [Keep.pot])]]), library = desk.agent.agent.library
-        defer { desk.agent.stop() }
-        let first = try await desk.fill(try #require(try await desk.keep([1]).form), ["with": []]), page = try await Self.topic(desk, first)
-        let pot = try #require(page.rest.claims.first), tree = try await Self.tree(desk)
-        desk.clock.advance(hours: 1)
-        let against = #"{"行":"\#(pot.id)","关系":"相反","说":"两根主秆的，盆要再大","出处":\#(Keep.cite("9902", "留两根主秆，结的果子多一半"))}"#
-        Keep.plays(model, [.write: [Keep.page("", rows: [Keep.water], olds: against)]])
-        let line = try await desk.keep([3, 2], into: page.id), form = try #require(line.form)
-        #expect(line.said == "补进知识库的这一页" && form.blocks.map(\.id) == ["with", "gaps", "page"] && form.send == "补进这一页", "\(form)")
-        #expect(form.blocks.last?.pages?.first?.note == "已有的一页，种菜" && form.blocks[0].items?.allSatisfy(\.on) == true, "\(form)")
-
-        let done = try await desk.fill(form), now = try await library.knowledgeTopic(page.id)
-        #expect(done.answer.hasPrefix("补好了：2 件事。") && done.refs.first?.key == page.id, "\(done)")
-        #expect(now.rest.claims.first { $0.id == pot.id }?.mark == .disputed && now.rest.claims.count == 2 && now.rest.facets.count == 1, "\(now)")
-        #expect(now.line == page.line && now.rest.together?.count == 2 && now.rest.history.contains { $0.text.contains("补进 2 条收藏") }, "\(now.rest.history)")
-        _ = try await desk.post(AssistantAPI.undo, ["id": .int(done.id)])
-        #expect(try await Self.tree(desk) == tree)
-        #expect(try await library.knowledgeTopic(page.id).rest.together?.count == 1)
-    }
-
-    @Test("页上已经写着的争议，又来一条讲同一件事的：并进原来那处，多出来的一边接在后面，不另写一份；两边页上都有了的不写；撤了回到原来") func joinsClash() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model), library = desk.agent.agent.library
-        defer { desk.agent.stop() }
-        let page = try await Self.topic(desk, try await desk.fill(try #require(try await desk.keep([1]).form))), tree = try await Self.tree(desk)
-        func disputed(_ page: Knowledge.Topic) throws -> (claims: [Knowledge.Claim], text: String) {
-            let facet = try #require(page.rest.facets.first { $0.name == KnowledgePage.clashes }).id
-            return (page.rest.claims.filter { $0.facet == facet }, page.rest.paragraphs.filter { $0.facet == facet }.map(\.text).joined(separator: "\n\n"))
-        }
-        let was = try disputed(page)
-        func side(_ name: String, _ who: String, _ text: String, _ cites: String) -> String { #"{"说":"\#(name)","谁":"\#(who)","句":"\#(text)","出处":\#(cites)}"# }
-        let early = side("早打", "阿禾", "苗长到 30 厘米就打掉", Keep.cite("9901", "苗长到三十厘米就打掉侧枝，只留一根主秆"))
-        let dry = side("先看天", "Mina", "叶子湿着过夜会生病", Keep.cite("9903", "Wet leaves overnight invite blight", "叶子湿着过夜会招病"))
-        let clash = #"{"哪件事":"侧枝该不该打","两边":[\#(early),\#(dry)],"怎么选":"看天"}"#
-        Keep.plays(model, [.write: [Keep.page("", rows: [], clash: clash)]])
-        desk.clock.advance(hours: 1)
-        let done = try await desk.fill(try #require(try await desk.keep([3, 1], into: page.id).form))
-        let now = try disputed(try await library.knowledgeTopic(page.id))
-        #expect(model.asked.contains { $0.last?.content.contains("早打｜阿禾：") == true }, "页上那处两边各说了什么，写的时候看得到")
-        #expect(now.claims.map(\.id) == was.claims.map(\.id) && now.claims.first?.why == "3 条收藏说法相反", "\(now.claims)")
-        let sides = now.text.split(separator: "\n").filter { $0.hasPrefix("- ") }
-        #expect(sides.count == 3 && sides.last?.hasPrefix("- **先看天**｜Mina：叶子湿着过夜会生病[^") == true && now.text.contains("要果子多留两根"), "\(now.text)")
-        _ = try await desk.post(AssistantAPI.undo, ["id": .int(done.id)])
-        #expect(try await Self.tree(desk) == tree)
-        #expect(try disputed(try await library.knowledgeTopic(page.id)).text == was.text)
-    }
-
-    @Test("叫助手「把这条存到知识库」：和点的一样摆一屏；说补进没有的那一页，告诉它没有；规矩里教过怎么写，他说了要存的再提一回") func asksAssistant() async throws {
-        let model = Desk.Listener("甲"), desk = try await Keep.desk(model, [.talk: [#"{"do":[{"keep":["x/9901"]}]}"#]])
+    @Test("叫助手「把这条存到知识库」：和点的一样先说看法、给回话，知道他说了什么；中间聊了别的再叫它存，接着原来那一回；说补进没有的那一页，告诉它没有")
+    func asksAssistant() async throws {
+        let order = #"{"do":[{"keep":["x/9901"]}]}"#
+        let model = Desk.Listener("甲"), desk = try await Keep.desk(model, [.talk: [order, "搬家的。", order], .follow: ["别的", Keep.more]])
         defer { desk.agent.stop() }
         let line = try await desk.say("把这条存到知识库", ["item": .int(1)])
-        #expect(line.form?.blocks.first?.id == "why" && line.answer.hasPrefix("一份在阳台上种番茄的做法"), "\(line)")
+        #expect(line.answer.hasPrefix("讲阳台上怎么种番茄") && line.replies?.first == "写成一页", "\(line)")
         #expect(model.asked[0].last?.content.contains("他叫你存到知识库的，写") == true)
-        Keep.plays(model, [.talk: [#"{"do":[{"keep":["x/9903"],"into":"没开过的页"}]}"#, "知识库里没有这一页。"]])
-        #expect(try await desk.say("把第三条补进没开过的页").form == nil)
+        #expect(Self.asked(model, .open).first?.contains("他说：「把这条存到知识库」。") == true)
+        #expect(try await desk.say("第四条讲什么").answer == "搬家的。")
+        let again = try await desk.say("番茄那条接着存到知识库")
+        #expect(again.answer.hasPrefix("三十厘米起") && Self.asked(model, .open).count == 1, "同一条接着聊，不从头再说一遍看法：\(again)")
+
+        Keep.plays(model, [.follow: ["别的"], .talk: [#"{"do":[{"keep":["x/9903"],"into":"没开过的页"}]}"#, "知识库里没有这一页。"]])
+        #expect(try await desk.say("把第三条补进没开过的页").replies == nil)
         #expect(model.asked.last?.last?.content.contains("知识库里没有这一页") == true, "\(String(describing: model.asked.last?.last))")
-        #expect(try await desk.lines().filter { $0.form != nil }.map(\.id) == [line.id], "说别的，那一屏还在")
+    }
+
+    // MARK: - 先认图、先转文字
+
+    @Test("没认过的图先认完、没转过的视频先转完才说看法；等得太久的照现有的说，告诉它哪几个视频没听到") func waits() async throws {
+        let (ai, images, clock, model) = (try FakeAIServer.start(), try FakeImageServer.start(), TestClock(), Desk.Listener("甲"))
+        defer { ai.stop(); images.stop() }
+        Keep.plays(model)
+        let limits = Assistant.Limits(pictures: .seconds(Patience.seconds), speech: .seconds(Patience.seconds), look: .milliseconds(10))
+        let agent = try await TestAgent.start(clock: clock, transcribeChunk: 1, localAskers: { id, _ in id == "甲" ? model : nil }, assistantLimits: limits)
+        defer { agent.stop() }
+        let desk = Desk(agent: agent, clock: clock), library = agent.agent.library
+        try await desk.choose("甲")
+        ai.reply = { _ in "7304 9186" }
+        let eyes: [String: JSONValue] = ["url": .string(ai.base), "model": .string(FakeAIServer.model), "key": .string(FakeAIServer.key)]
+        let id = try #require(try await desk.post(AIModelAPI.models, eyes).body["models"].array?.last?["id"].string)
+        #expect(try await desk.post(AIModelAPI.use, ["feature": .string("readPictures"), "model": .string(id)]).status == 200)
+        ai.reply = { _ in PictureFlowTests.words }
+        _ = try await agent.saveTranscribe(url: ai.base, key: FakeAIServer.key, when: .manual)
+        let photo = ListFixtures.tweet("100", media: [ListFixtures.photo(images.url(PictureFlowTests.one[0]), width: 600, height: 400)])
+        let (talking, mute) = (TranscribeTests.tweet(images, id: "200"), TranscribeTests.tweet(images, id: "300", kind: "mute"))
+        for (root, tweet) in [("100", photo), ("200", talking), ("300", mute)] {
+            _ = try await agent.post("/v1/collect", FakeTweets.collect(root: root, [tweet]))
+        }
+        await agent.downloaded()
+
+        #expect(try await desk.keep([1]).state == .done)
+        #expect(Self.asked(model, .open).last?.contains(PictureFlowTests.words) == true, "防：没等图里的字就说了看法")
+        #expect(try await desk.keep([2]).state == .done)
+        #expect(Self.asked(model, .open).last?.contains("第 3 段") == true && Self.asked(model, .open).last?.contains("你看不到") == false, "防：没等视频转完")
+        #expect(try await desk.keep([3]).state == .done)
+        #expect(Self.asked(model, .open).last?.contains("这一条里有 1 个视频还没有转成文字") == true)
+        #expect(try await library.unheard(3) == 1)
     }
 
     // MARK: - 整理时的选择
@@ -268,7 +272,8 @@ import Testing
     @Test("删掉「整理时的选择」：那一页上不见了，正文不动；撤得回来；删了满三十天真的删，没满、撤回了的都留着") func forgets() async throws {
         let model = Desk.Listener("甲"), desk = try await Keep.desk(model), library = desk.agent.agent.library
         defer { desk.agent.stop() }
-        let done = try await desk.fill(try #require(try await desk.keep([1]).form)), page = try await Self.topic(desk, done)
+        _ = try await desk.keep([1])
+        let page = try await Self.topic(desk, try await desk.say("写成一页"))
         func forget() async throws -> String {
             try await KnowledgeTreeTests.change(library, .init(op: .forget, turn: try #require(page.rest.together?.first).turn)).turn
         }

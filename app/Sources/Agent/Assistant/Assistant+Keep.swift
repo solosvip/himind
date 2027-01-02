@@ -2,215 +2,249 @@ import Foundation
 import Shared
 import Synchronization
 
-// 点「存到知识库」（知识库第 42 张、docs/adr/0033）：读开头那条，替他想是什么、为什么收、以后做什么事用得上；照想到的几件事在全部收藏里找，
-// 摆出一屏给他点。点好了交出来，一件事写一页，逐行回原文里核对，连同改的收藏原因、分类一起存盘。没写成的，那一屏摆回来。
-// 和 AI 说的这几句另开一段（KeepTalk），聊天里只记他点的、说的和最后一句答话。
+// 点「存到知识库」（知识库第 42 张、docs/adr/0034）：读这几条，翻他有关的收藏和已经有的那一页，先说怎么看，末尾给几句他可能会回的话；
+// 他回一句接一句，聊定了写成一页，标着出处的几行回原文里对过才存盘。每一问另开一段，把要带的带全（KeepAsk），himind 重开过也接得上。
 extension Assistant {
-    func keep(_ asked: AssistantFormAPI.Keep) async throws -> AssistantAPI.Line {
+    /// 一问下来：有答话了（写好了一页也是）；要先去查；说的是别的事
+    private enum Kept { case told(Result<String, AIClient.Failure>), look, other }
+
+    func keep(_ asked: AssistantKeepAPI.Keep) async throws -> AssistantAPI.Line {
         try await take { [library] in
             try await library.keepable(asked.items)
             return try await library.hearKeep(asked.items, topic: asked.topic)
         } work: { [self] line, asker, _, draft in
-            await consider(asked.items, topic: asked.topic, for: line, asker, draft)
+            do {
+                await ready(asked.items, draft)
+                guard case .told(let result) = await discuss(try await library.keepTalk(of: line.id), nil, for: line, asker, draft) else {
+                    return .failure(Self.unread)
+                }
+                return result
+            } catch { return .failure(Self.failure(error)) }
         }
     }
 
-    func fill(_ filled: AssistantFormAPI.Fill) async throws -> AssistantAPI.Line {
-        let sheet = try await library.keepSheet(filled.id)
-        var picks = KeepPicks(picks: filled.picks, touched: filled.touched ?? [], text: filled.text ?? "")
-        picks.chosen = KeepForm.chosen(sheet.form.blocks, picks)
-        return try await take { [library, picks] in try await library.hearFill(sheet, picks) } work: { [self, picks] line, asker, _, draft in
-            let result = await write(sheet, picks, for: line, asker, draft)
-            if case .failure = result {
-                do { try await library.reopenKeep(sheet, on: line.id) } catch { AgentLog.write("整理收藏：那一屏没摆回来：\(error)") }
+    /// 他说了一句：上一句在聊着整理的，先当接着聊；说的是别的事、要去查的，照平常那样答
+    func hear(_ line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?], _ draft: Draft) async -> Result<String, AIClient.Failure> {
+        do {
+            guard let talk = try await library.goOnKeeping(line) else { return await reply(to: line, asker, chosen, draft) }
+            switch await discuss(talk, line.said, for: line, asker, draft) {
+            case .told(let result): return result
+            case .other:
+                try await library.leaveKeep(line.id)
+                return await reply(to: line, asker, chosen, draft)
+            case .look:
+                let result = await reply(to: line, asker, chosen, draft)
+                if case .success = result { try await library.carryReplies(talk, to: line) }
+                return result
             }
-            return result
-        }
+        } catch { return .failure(Self.failure(error)) }
     }
 
-    /// 他叫助手存的：和点「存到知识库」一样，就在这一句里想、摆一屏
+    /// 他叫助手存的：和点「存到知识库」一样，就在这一句里聊
     func keep(_ one: AssistantOrder.Keeping, for line: AssistantRecords.Line, _ asker: any AIAsker, _ draft: Draft) async -> Revised {
         do {
             let items = try await library.keepItems(one.keys)
             try await library.keepable(items)
-            return .said(await consider(items, topic: try await library.keepTopic(one.into), for: line, asker, draft))
+            let (talk, goesOn) = try await library.joinKeep(line, one.keys, topic: try await library.keepTopic(one.into))
+            if !goesOn { await ready(items, draft) }
+            switch await discuss(talk, goesOn ? line.said : nil, for: line, asker, draft) {
+            case .told(let result): return .said(result)
+            case .look: return .unfit("这一句要先上网查、翻他的收藏才答得了：查好了直接答他")
+            case .other:
+                try await library.leaveKeep(line.id)
+                return .unfit("这一句不是叫你存到知识库：直接答他")
+            }
         } catch let why as Rejection {
             return .unfit(why.message)
         } catch { return .said(.failure(Self.failure(error))) }
     }
 
-    // MARK: - 想
+    // MARK: - 等图、等视频
 
-    /// 想好了摆出一屏，回聊天里答的那一句
-    func consider(_ items: [Int64], topic: String?, for line: AssistantRecords.Line, _ asker: any AIAsker,
-                  _ draft: Draft) async -> Result<String, AIClient.Failure> {
+    /// 图里的字、视频里说的话先弄出来：没认过的图现在认，没转过的视频现在转。等得太久的先照现有的聊
+    private func ready(_ items: [Int64], _ draft: Draft) async {
+        do {
+            try await readPictures(items, draft)
+            try await hearVideos(items, draft)
+        } catch is CancellationError {} catch { AgentLog.write("整理收藏：图、视频没等成，先照现有的聊：\(error)") }
+    }
+
+    private func readPictures(_ items: [Int64], _ draft: Draft) async throws {
+        var waiting: [Int64] = [], total = 0
+        for id in items {
+            let all = try await library.pictures(of: id).pictures, new = all.filter { $0.state == nil }.map(\.file)
+            if !new.isEmpty {
+                // 设置里选了不使用的、不让发出去的，跳过
+                do { _ = try await library.readPictures(.init(id: id, files: new)) } catch is Rejection { continue }
+            }
+            let count = new.count + all.count { $0.state == .reading }
+            if count > 0 { (waiting, total) = (waiting + [id], total + count) }
+        }
+        let end = ContinuousClock.now + limits.pictures
+        while !waiting.isEmpty, .now < end {
+            var left = 0
+            for id in waiting { left += try await library.pictures(of: id).pictures.count { $0.state == .reading } }
+            guard left > 0 else { return }
+            draft.begin(.init(kind: .picture, what: "\(max(total - left, 0)) / \(total)"))
+            try await Task.sleep(for: limits.look)
+        }
+    }
+
+    private func hearVideos(_ items: [Int64], _ draft: Draft) async throws {
+        var waiting = items, asked: Set<Int64> = []
+        let end = ContinuousClock.now + limits.speech
+        while .now < end {
+            var still: [Int64] = []
+            for id in waiting {
+                switch try await library.extractReady(id) {
+                case .transcribing, .downloading: still.append(id)
+                case .untranscribed where asked.insert(id).inserted:
+                    // 没选语音识别的、要先下工具的，跳过
+                    do { try await transcribe([id]) } catch let why as Rejection {
+                        AgentLog.write("整理收藏：视频没排上转文字，照现有的字聊：\(why.message)")
+                        continue
+                    }
+                    still.append(id)
+                case .gone, .ready, .untranscribed: break
+                }
+            }
+            guard !still.isEmpty else { return }
+            waiting = still
+            draft.begin(.init(kind: .speech))
+            try await Task.sleep(for: limits.look)
+        }
+    }
+
+    // MARK: - 聊
+
+    /// now 是他这一句，头一回是 nil
+    private func discuss(_ talk: KeepTalk, _ now: String?, for line: AssistantRecords.Line, _ asker: any AIAsker, _ draft: Draft) async -> Kept {
         await leave()
         do {
-            let desk = try await library.keepDesk(items, labels: topic == nil && items.count == 1)
-            guard let first = desk.heads.first else { throw KeepWords.gone }
-            draft.begin(.init(kind: .read, what: KeepWords.brief(first.source.title)))
-            var talk = KeepTalk(library: library, line: line, asker: asker, room: limits.material)
-            let plan: Result<KeepPlan, AIClient.Failure>
-            do { plan = try await topic == nil ? thought(items, desk, &talk, draft) : added(to: topic ?? "", desk, &talk, draft) } catch {
-                await talk.close()
-                throw error
+            var talk = talk, room = limits.material
+            let ask = try await gathered(&talk, now, for: line, draft)
+            while true {
+                var side = SideTalk(library: library, line: line, asker: asker)
+                let kept: Kept
+                do { kept = try await discuss(ask, talk, room, &side, for: line, asker.name, draft) } catch {
+                    await side.close()
+                    throw error
+                }
+                await side.close()
+                if Task.isCancelled { return .told(.failure(LocalTalk.cancelled)) }
+                // 说太长了：材料减半再来一回
+                guard case .told(.failure(let failure)) = kept, failure.reach == .shorter, room > limits.material / 4 else { return kept }
+                room /= 2
             }
-            await talk.close()
-            if Task.isCancelled { return .failure(LocalTalk.cancelled) }
-            guard case .success(let made) = plan else { return plan.map(\.told) }
-            try await library.openKeep(line.id, made)
-            return .success(made.told)
-        } catch { return .failure(Self.failure(error)) }
+        } catch { return .told(.failure(Self.failure(error))) }
     }
 
-    private func thought(_ items: [Int64], _ desk: KeepDesk, _ talk: inout KeepTalk, _ draft: Draft) async throws -> Result<KeepPlan, AIClient.Failure> {
-        let thinking = KeepThinking(desk: desk), read = AssistantHands.Did(kind: .read, what: desk.heads.first?.source.title, seen: Self.seen(desk.heads))
-        let first = await talk.want(read, { room, _ in thinking.ask(room) }, read: thinking.read)
-        guard case .success(var plan) = first, !plan.uses.isEmpty else { return first }
-        switch try await related(plan, plan.uses, items, desk, &talk, draft) {
-        case .failure(let failure): return .failure(failure)
-        case .success(let (uses, seen)): (plan.uses, plan.seen) = (uses, seen)
+    private func discuss(_ ask: KeepAsk, _ talk: KeepTalk, _ room: Int, _ side: inout SideTalk, for line: AssistantRecords.Line, _ model: String,
+                         _ draft: Draft) async throws -> Kept {
+        if let failure = await side.open(KeepScript.who) { return .told(.failure(failure)) }
+        draft.begin(.init(kind: .think))
+        let ear = Ear(ask.numbers, draft)
+        switch await side.ask(ask.text(in: room), did: .init(kind: .think, seen: ask.seen), { ear.hear($0) }) {
+        case .failure(let failure): return .told(.failure(failure))
+        case .success(let said):
+            switch KeepReply(said) {
+            case .look: return .look
+            case .other: return .other
+            case .said(let text, let replies):
+                try await library.giveReplies(replies, on: line.id)
+                return .told(.success(ask.numbers.shown(text)))
+            case .page(let page): return .told(try await write(page, ask, talk, &side, for: line, model, draft))
+            }
         }
-        return .success(plan)
     }
 
-    /// 照这几件事在全部收藏里找，再问它哪几条用得上、写成哪一页。isNew：前面没和它说过开头那条
-    private func related(_ plan: KeepPlan, _ uses: [KeepPlan.Use], _ items: [Int64], _ desk: KeepDesk, _ talk: inout KeepTalk, _ draft: Draft,
-                         isNew: Bool = false) async throws -> Result<(uses: [KeepPlan.Use], seen: [String]), AIClient.Failure> {
-        draft.begin(.init(kind: .alike))
-        let found = await hands.alike(uses.flatMap(\.asks), besides: items), pages = await hands.pages(near: uses.map(\.text))
-        if Task.isCancelled { return .failure(LocalTalk.cancelled) }
-        let (trunks, home) = try await library.keepTrunks(for: items[0]), count = "\(found.count) 条"
-        let relating = KeepRelating(desk: desk, found: found, pages: pages, trunks: trunks, home: home)
-        draft.begin(found.isEmpty ? .init(kind: .think) : .init(kind: .weigh, what: count))
-        let did = AssistantHands.Did(kind: .weigh, what: count, seen: found.map { .init(key: $0.key, title: $0.title) })
-        return await talk.want(did, { room, fresh in relating.ask(plan, uses, room, fresh: fresh || isNew) }, read: { try relating.read($0, uses) })
-            .map { ($0, found.map(\.key)) }
-    }
-
-    /// 补进已经有的一页：不搜，只看新来的几条各带来什么
-    private func added(to topic: String, _ desk: KeepDesk, _ talk: inout KeepTalk, _ draft: Draft) async throws -> Result<KeepPlan, AIClient.Failure> {
-        guard let old = try await library.keepOld(topic) else { throw KeepWords.noPage }
-        let relating = KeepRelating(desk: desk, found: [], pages: [], trunks: [], home: ""), page = KeepRelating.Page(id: old.id, name: old.name, line: "")
-        let count = "\(desk.heads.count) 条"
-        draft.begin(.init(kind: .weigh, what: count))
-        return await talk.want(.init(kind: .weigh, what: count, seen: Self.seen(desk.heads)), { room, _ in relating.ask(adding: page, old.body, room) },
-                               read: { try relating.read($0, adding: page) })
+    /// 这一问要带的：那几条的全文，头一回找好的沾边的几条、几页，说着说着提到的，和说过的话
+    private func gathered(_ talk: inout KeepTalk, _ now: String?, for line: AssistantRecords.Line, _ draft: Draft) async throws -> KeepAsk {
+        let items = try await library.keepItems(talk.items)
+        try await library.keepable(items)
+        var ask = KeepAsk(heads: try await library.keepHeads(items))
+        let past = try await library.keepSaid(talk, before: line.id)
+        if talk.found == nil {
+            // 他点名补进哪一页的不找：只看新来的几条各带来什么
+            if talk.topic == nil { draft.begin(.init(kind: .alike)) }
+            talk.found = talk.topic == nil ? await hands.near(ask.heads, besides: items) : .init()
+            try await library.saveKeep(talk)
+        }
+        let found = talk.found ?? .init()
+        if let topic = talk.topic { ask.into = try await library.keepOld(topic) }
+        for page in found.pages where page != ask.into?.id { if let old = try await library.keepOld(page) { ask.pages.append(old) } }
+        let cited = ask.olds.flatMap(\.keys), told = past.flatMap { AssistantCites.all(in: $0.answer) }.map(\.key).filter { $0.contains("/") }
+        var had = Set(talk.items)
+        ask.near = try await library.keepNear(Array((found.near + told + cited).filter { had.insert($0).inserted }.prefix(KeepAsk.mostNear)))
+        for key in cited + talk.items + ask.near.map(\.source.key) { ask.numbers.add(key) }
+        for (key, id) in zip(talk.items, items) { ask.unheard[key] = try await library.unheard(id) }
+        let first = past.first?.said ?? line.said
+        ask.wish = KeepWords.isClick(first) ? nil : first
+        ask.talk = past.enumerated().compactMap { at, one in
+            at == 0 ? .init(said: "", answer: one.answer) : one.answer.isEmpty ? nil : .init(said: one.said, answer: one.answer)
+        }
+        ask.now = now.map { $0 + (KeepWords.beside(line.place, talk.items).map { "\n〔他\($0)〕" } ?? "") }
+        return ask
     }
 
     // MARK: - 写
 
-    private func write(_ sheet: KeepSheet, _ picks: KeepPicks, for line: AssistantRecords.Line, _ asker: any AIAsker,
-                       _ draft: Draft) async -> Result<String, AIClient.Failure> {
-        await leave()
-        do {
-            let plan = sheet.plan, items = try await library.keepItems(plan.heads)
-            try await library.keepable(items)
-            let desk = try await library.keepDesk(items, labels: plan.topic == nil && items.count == 1)
-            var job = KeepJob(plan: plan, picks: picks)
-            if !picks.text.isEmpty {
-                let note = KeepNote(desk: desk, plan: plan, picked: picks.picks[KeepForm.use] ?? [], text: picks.text)
-                var talk = KeepTalk(library: library, line: line, asker: asker, room: limits.material)
-                let read = await talk.want(.init(kind: .think), { _, _ in note.ask() }, read: note.read)
-                guard case .success(var told) = read else {
-                    await talk.close()
-                    return read.map { _ in "" }
-                }
-                if let other = told.other {
-                    let more = try await related(plan, [other], items, desk, &talk, draft, isNew: true)
-                    guard case .success(let (uses, seen)) = more else {
-                        await talk.close()
-                        return more.map { _ in "" }
-                    }
-                    (told.other, job.seen) = (uses.first, seen)
-                }
-                await talk.close()
-                job.hear(told, sheet.form.blocks)
-                try await library.settleKeep(line.id, job.picks)
-            }
-            return try await write(job, sheet, desk, for: line, asker, draft)
-        } catch { return .failure(Self.failure(error)) }
-    }
-
-    private func write(_ job: KeepJob, _ sheet: KeepSheet, _ desk: KeepDesk, for line: AssistantRecords.Line, _ asker: any AIAsker,
+    /// 标着出处的几行回原文里对：抄不出原话的再要一回，还是抄不出的算它自己补的
+    private func write(_ page: KeepPage, _ ask: KeepAsk, _ talk: KeepTalk, _ side: inout SideTalk, for line: AssistantRecords.Line, _ model: String,
                        _ draft: Draft) async throws -> Result<String, AIClient.Failure> {
-        var writings: [KeepWriting] = []
-        for (index, use) in job.uses.enumerated() {
-            var materials: [ReportMaterial] = []
-            for key in job.keys(of: use) { if let one = await hands.material(key) { materials.append(one) } }
-            guard !materials.isEmpty else { throw KeepWords.gone }
-            writings.append(.init(use: use, told: job.plan.told, order: job.order, idea: index == 0 ? job.idea : "",
-                                  guide: desk.guides.first { $0.id == use.guide }, materials: materials, old: try await library.keepOld(use)))
-        }
-        let written = await write(writings, for: line, asker, draft)
-        if Task.isCancelled { return .failure(LocalTalk.cancelled) }
-        var made: [Library.KeepMade] = [], old: [Bool] = [], said = KeepSaid(), failure: AIClient.Failure?
-        for (writing, result) in zip(writings, written) {
-            switch result {
-            case .success(let page):
-                said.dropped += page.dropped
-                old.append(writing.old != nil)
-                made.append(.init(use: writing.use, draft: page.draft, keys: writing.materials.map(\.source.key), left: try await left(writing, page.draft)))
-            case .failure(let why):
-                failure = failure ?? why
-                said.failed.append((writing.use.page, why.plain))
-            }
-        }
-        // 一页都没写成：什么都不改，那一屏摆回来
-        if made.isEmpty, let failure { return .failure(failure) }
-        let turn = KeepTurn(form: sheet.id, line: line.id, told: job.plan.told, offered: job.plan.uses.map(\.text), passed: job.passed, picks: job.picks,
-                            guides: writings.compactMap(\.guide?.name), model: asker.name, seen: job.plan.seen + job.seen)
-        let done = try await library.finishKeep(sheet, made, idea: job.idea, turn)
-        said.relabeled = done.relabeled
-        said.pages = zip(made, old).enumerated().map { at, one in
-            .init(name: one.0.use.page, draft: one.0.draft, isOld: one.1, topic: done.pages.indices.contains(at) ? done.pages[at] : nil)
-        }
-        return .success(said.text)
-    }
-
-    /// 几页各写各的，同时最多写两页
-    private func write(_ writings: [KeepWriting], for line: AssistantRecords.Line, _ asker: any AIAsker,
-                       _ draft: Draft) async -> [Result<KeepPen.Written, AIClient.Failure>] {
-        guard !writings.isEmpty else { return [] }
-        let pen = KeepPen(library: library, line: line, asker: asker, room: limits.material) { [hands] in await hands.tools.search.closest(in: $0, to: $1) }
-        let left = Countdown(writings.count)
-        draft.begin(.init(kind: .page, what: writings.map(\.use.page).joined(separator: "、")))
-        return await withTaskGroup(of: (Int, Result<KeepPen.Written, AIClient.Failure>).self) { group in
-            var written: [Int: Result<KeepPen.Written, AIClient.Failure>] = [:]
-            for (at, writing) in writings.enumerated() {
-                if at >= 2, let (done, result) = await group.next() { written[done] = result }
-                group.addTask {
-                    // 都写到核对这一步了才说在核对
-                    (at, await pen.write(writing) { if left.isLast() { draft.begin(.init(kind: .proof)) } })
+        draft.begin(.init(kind: .proof))
+        let head = try await library.keepItems(talk.items)[0], (trunks, home) = try await library.keepTrunks(for: head)
+        var proof = KeepProof(page, olds: ask.olds, numbers: ask.numbers, materials: ask.heads + ask.near,
+                              talk: (ask.talk.flatMap { [$0.said, $0.answer] } + [ask.now ?? ""]).joined(separator: "\n"), trunks: trunks, home: home)
+        var next = proof.isNeeded ? proof.ask() : nil, asks = 0, isHeard = next == nil
+        while let text = next, asks < 3 {
+            asks += 1
+            switch await side.ask(text, did: .init(kind: .proof, what: page.title), { _ in }) {
+            case .failure(let failure): return .failure(failure)
+            case .success(let said):
+                if let fields = KeepFields(reply: said) {
+                    proof.hear(fields)
+                    next = isHeard || proof.left.isEmpty ? nil : proof.again()
+                    isHeard = true
+                } else {
+                    next = isHeard ? nil : "刚才交的读不出来：没有读到 JSON，或者里面的引号、括号没有配上。整个重新交一遍，前后不写别的字。"
                 }
             }
-            for await (done, result) in group { written[done] = result }
-            return writings.indices.map { written[$0] ?? .failure(LocalTalk.cancelled) }
         }
+        guard isHeard else { return .failure(Self.unread) }
+        let made = proof.done()
+        if Task.isCancelled { return .failure(LocalTalk.cancelled) }
+        guard made.topic != nil || !made.isEmpty else { return .failure(.init(message: "写好的几行都和原文对不上，没有写进知识库。请再试一次，或换一个模型")) }
+        let said = try await library.keepSaid(talk, before: line.id) + [.init(said: line.said, answer: "")]
+        let done = try await library.finishKeep(made, talk, by: line.id, said, model: model, seen: ask.seen.map(\.key).filter { $0.contains("/") })
+        return .success(done?.told ?? "这一页上已经都有了，没有要改的。" + (made.topic.map { AssistantCites.Cite(key: $0).mark } ?? ""))
     }
 
-    /// 几件同时做的事，做到最后一件时知道
-    private final class Countdown: Sendable {
-        private let left: Mutex<Int>
-
-        init(_ count: Int) { left = Mutex(count) }
-
-        func isLast() -> Bool { left.withLock { $0 -= 1; return $0 == 0 } }
-    }
-
-    /// 没写进这一页的：它说没收的几样，和他没勾的几条
-    private func left(_ writing: KeepWriting, _ draft: KeepDraft) async throws -> [KeepTurn.Page.Left] {
-        let used = Set(writing.materials.map(\.source.key)), ties = writing.use.ties.filter { !used.contains($0.key) }
-        let titles = Dictionary(uniqueKeysWithValues: try await library.assistantRefs(ties.map(\.key)).map { ($0.key, $0.title) })
-        return draft.left.map { .init(title: $0.title, why: $0.why) } + ties.compactMap { tie in titles[tie.key]
-            .map { .init(title: KeepWords.brief($0), why: tie.note) } }
-    }
-
-    private static func seen(_ materials: [ReportMaterial]) -> [AssistantHands.Seen] { materials.map { .init(key: $0.source.key, title: $0.source.title) } }
+    private static let unread = AIClient.Failure(message: "模型的回复格式有误，已停止。请再试一次，或换一个模型")
 
     private static func failure(_ error: any Error) -> AIClient.Failure {
         if let why = error as? Rejection { return .init(message: why.message) }
         AgentLog.write("整理收藏：出错：\(error)")
         return .init(message: "himind 出错了，没有写成。详细信息已记录在后台日志中")
+    }
+
+    /// 边写边露：末尾给他的几句回话先不露，写的是一页就只说在写哪一页
+    private final class Ear: Sendable {
+        private let numbers: KeepNumbers, draft: Draft
+        private let state = Mutex<(text: String, isPage: Bool)>(("", false))
+
+        init(_ numbers: KeepNumbers, _ draft: Draft) { (self.numbers, self.draft) = (numbers, draft) }
+
+        func hear(_ piece: String) {
+            guard let text = state.withLock({ $0.text += piece; return $0.isPage ? nil : $0.text }) else { return }
+            switch KeepReply.live(text) {
+            case .nothing: break
+            case .page(let title):
+                draft.begin(.init(kind: .page, what: title.orNil))
+                if !title.isEmpty { state.withLock { $0.isPage = true } }
+            // 写到一半的 [1 先不露
+            case .said(let said): draft.write(numbers.shown(said.replacing(/\[[^\]\n]{0,12}$/, with: "")))
+            }
+        }
     }
 }
