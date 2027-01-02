@@ -35,6 +35,8 @@ import Testing
 
     @Test("以前只记着勾了哪几个来源的资料库：图片、视频都算勾着，不用重设；改过以后存的那一行旧版本也读得懂") func oldSetting() async throws {
         let first = try await TestAgent.start(downloadMedia: false)
+        // 先看一眼：后台刚起来会自己记一份默认的，等它记完再换成旧的样子，不然两边抢着写
+        _ = try await first.get(SettingsAPI.settings)
         try first.sql("INSERT OR REPLACE INTO settings (key, value) VALUES ('media_download', '{\"enabled\":true,\"sources\":[\"x\"]}')")
         first.stop(keepLibrary: true)
         let agent = try await TestAgent.start(library: first.library)
