@@ -53,7 +53,8 @@ export type {
   TranscribeTrial,
   TranscribeWhen,
 } from './lib/transcribeProtocol';
-export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME, AI_MAX_PARALLEL, AI_MAX_PRICE, AI_PARALLEL, LOCAL_VECTORS_ID } from './lib/aiProtocol';
+export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME, AI_MAX_PARALLEL, AI_MAX_PRICE, AI_PARALLEL,
+  LOCAL_PICTURES_ID, LOCAL_VECTORS_ID, MAC_PICTURES_ID } from './lib/aiProtocol';
 export type { AIDraft, AIDrawn, AIEffort, AIFeature, AILocalState, AILocalTool, AIModel } from './lib/aiProtocol';
 export type { AIModelChoice, AIModels, AITested, AITrial, AIUseOptions, DecisionFormat } from './lib/aiProtocol';
 export { CHATGPT_ID } from './lib/chatgptProtocol';
@@ -71,6 +72,7 @@ export { isPaperName, STORAGE_MEDIA } from './lib/settingsProtocol';
 export type {
   Downloads, MediaChoice, MediaDownload, MediaSource, PluginStatus, Settings, SettingsChange, Storage, StorageMedia, StoragePart, WechatLook,
 } from './lib/settingsProtocol';
+export type { ItemPicture } from './lib/pictureWords';
 export type { Article, Block, Comment, Detail, DetailMedium, DetailVideo, Post, Translation, VideoQuality } from './lib/detailProtocol';
 export { isWechatVideoId } from './lib/wechatVideoProtocol';
 export type { WechatVideo } from './lib/wechatVideoProtocol';

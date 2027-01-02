@@ -130,6 +130,8 @@
   "/v1/items/media",
   "/v1/items/note",
   "/v1/items/paths",
+  "/v1/items/pictures",
+  "/v1/items/pictures/read",
   "/v1/items/purge",
   "/v1/items/semantic",
   "/v1/items/semantic/media",

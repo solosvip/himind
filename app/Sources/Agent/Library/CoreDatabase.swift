@@ -80,6 +80,7 @@ final class CoreDatabase {
     /// 从收藏里圈出来的提示词，和等着整理的收藏（提示词第 01 张）
     var prompts: PromptRecords { PromptRecords(database: database) }
     var promptJobs: PromptJobs { PromptJobs(database: database) }
+    var pictureJobs: PictureJobs { PictureJobs(database: database) }
     /// 等着后台自己翻的收藏和提示词（待定第 274 张）
     var translateJobs: TranslateJobs { TranslateJobs(database: database) }
     /// 和助手说过的话（docs/adr/0029）

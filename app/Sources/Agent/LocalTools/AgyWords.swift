@@ -15,10 +15,11 @@ extension AgyAcp {
         ["cwd": work.path, "mcpServers": [Any](), "_meta": ["antigravity": ["systemPrompt": ["append": system]]]]
     }
 
-    /// 问：一行固定的话，要处理的内容是附带的文本
-    static func prompt(_ lead: String, _ content: String, _ work: URL) -> [[String: Any]] {
+    /// 问：一行固定的话，要处理的内容是附带的文本，图跟在后面（2027-01-02 用 1.6.6 握手，它说收得了图）
+    static func prompt(_ lead: String, _ content: String, _ work: URL, _ pictures: [AIClient.Picture] = []) -> [[String: Any]] {
         let resource = ["uri": work.appending(path: "himind-content.txt").absoluteString, "mimeType": "text/plain", "text": content]
         return [["type": "text", "text": lead], ["type": "resource", "resource": resource]]
+            + pictures.map { ["type": "image", "mimeType": $0.type, "data": $0.data.base64EncodedString()] }
     }
 
     /// 一行一个 JSON

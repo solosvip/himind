@@ -12,7 +12,7 @@ export const LOCAL_MODEL_PATH = '/v1/local/model';
 export const LOCAL_QUEUE_PATH = '/v1/local/queue';
 export const LOCAL_PROCESS_PATH = '/v1/local/process';
 
-export const MODEL_KEYS = ['semantic', 'asr'] as const;
+export const MODEL_KEYS = ['semantic', 'asr', 'pictures'] as const;
 export type ModelKey = (typeof MODEL_KEYS)[number];
 
 /** 一个模型：none 没下、downloading 正在下（或正在装、正在试）、paused 停在半路、failed 没下成停着（error 说为什么）、ready 下完了（on 是开没开）；

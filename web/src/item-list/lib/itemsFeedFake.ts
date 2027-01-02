@@ -48,6 +48,8 @@ export function fakeShell() {
       startMany: () => new Promise(() => {}),
       translate: () => new Promise(() => {}),
       tidy: () => new Promise(() => {}),
+      pictures: () => new Promise(() => {}),
+      readPictures: () => new Promise(() => {}),
       onSaved: () => () => {},
       tools: () => new Promise(() => {}),
       toolsAct: () => new Promise(() => {}),

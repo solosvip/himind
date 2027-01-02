@@ -331,7 +331,8 @@ actor ModelSetup {
         let files = try await listing(from: source)
         bytes.reset()
         for file in files {
-            try await paths.runtime.download.file(from: source.file(recipe.downloads.modelID, file.path), to: paths.model.appending(path: file.path),
+            let place = recipe.downloads.place(of: file.path)
+            try await paths.runtime.download.file(from: source.file(place.id, place.file), to: paths.model.appending(path: file.path),
                                                   sha256: file.sha256, size: file.size, progress: bytes.add)
         }
     }
@@ -339,12 +340,16 @@ actor ModelSetup {
     /// 照哪份清单下：存着的优先（上回从哪个下载源拿的都照它），没有才问这个下载源要，要到了先存下来
     private func listing(from source: ModelSource) async throws -> [ModelSource.File] {
         if let data = try? Data(contentsOf: listingFile), let saved = try? JSONDecoder().decode([ModelSource.File].self, from: data) { return saved }
-        let request = URLRequest(url: source.listing(recipe.downloads.modelID), timeoutInterval: 30)
-        let (data, response) = try await URLSession(configuration: paths.runtime.download.network).data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw Failure(description: "获取模型清单时，下载源返回错误（\(status)）") }
-        let files = try source.files(data)
-        guard !files.isEmpty else { throw Failure(description: "模型清单为空") }
+        var files: [ModelSource.File] = []
+        for part in recipe.downloads.places {
+            let request = URLRequest(url: source.listing(part.id), timeoutInterval: 30)
+            let (data, response) = try await URLSession(configuration: paths.runtime.download.network).data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw Failure(description: "获取模型清单时，下载源返回错误（\(status)）") }
+            let some = try source.files(data)
+            guard !some.isEmpty else { throw Failure(description: "模型清单为空") }
+            files += some.map { .init(path: part.path($0.path), size: $0.size, sha256: $0.sha256) }
+        }
         try FileManager.default.createDirectory(at: paths.model, withIntermediateDirectories: true)
         try JSONEncoder().encode(files).write(to: listingFile, options: .atomic)
         return files

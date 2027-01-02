@@ -5,9 +5,10 @@ import Foundation
 // 不写 内容.md 在电脑上哪里：照它找得到整个资料库，用户挡住的几条也在里面。
 extension Library {
     /// key 是「来源/平台编号」。在废纸篓里、彻底删了、用户标了不给其他 AI 看的，一律当没有
-    func itemForReader(_ key: String) throws -> String {
+    /// studied：拿去整理进知识库的，评论区里别人说的去掉
+    func itemForReader(_ key: String, studied: Bool = false) throws -> String {
         try checkReadable(key)
-        let text = try knowledgeText(of: key).text, parts = key.split(separator: "/", maxSplits: 1).map(String.init)
+        let text = try knowledgeText(of: key, studied: studied).text, parts = key.split(separator: "/", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return text }
         let page = try knowledge.readerGate().original(knowledgeOriginal(source: parts[0], sourceId: parts[1]))
         return ReaderPages.judged(page).map { $0 + "\n\n## 原文\n\n" + text } ?? text

@@ -48,9 +48,9 @@ import Testing
         _ = try await agent.post("/v1/collect", T.collect(root: "100", [T.tweet("100", handle: "alice", text: "Hello world", lang: "en")]))
 
         let used = try await window(agent, AIModelAPI.use, ["feature": .string("translate"), "model": .string("fake")])
-        #expect(used.status == 200 && used.body["uses"] == .object(["translate": .string("fake")]), "防：分给本机工具的功能被拒收")
+        #expect(used.status == 200 && used.body["uses"] == .object(["translate": .string("fake"), "readPictures": .string("mac")]), "防：分给本机工具的功能被拒收")
         #expect(used.body["local"] == .array([]), "防：不找本机工具的（检查、检查版）把分给了的说成找不到了")
-        #expect(try await agent.agent.ai.list().uses == ["translate": "fake"], "防：重读名单时分配不见了")
+        #expect(try await agent.agent.ai.list().uses == ["translate": "fake", "readPictures": "mac"], "防：重读名单时分配不见了")
         #expect(try await window(agent, AIModelAPI.use, ["feature": .string("translate"), "model": .string("nope")]).status == 404)
 
         let translated = try await agent.send("POST", TranslateAPI.path, body: Data(#"{"id": 1, "part": "main"}"#.utf8), origin: nil)

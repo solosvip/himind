@@ -91,7 +91,7 @@ actor Settler {
     private var line: [Int] = []
 
     init(library: Library, models: AIModelBook, web: WebQuotes, near: @escaping @Sendable (String) async -> [SemanticSearch.Near],
-         finder: KnowledgeFinder, pictures: any PictureReading = PictureReader(), online: Bool, pace: Pace = Pace()) {
+         finder: KnowledgeFinder, pictures: any PictureReading = MacPictureReader(), online: Bool, pace: Pace = Pace()) {
         self.library = library
         self.models = models
         self.web = web

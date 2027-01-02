@@ -6,6 +6,16 @@ import Shared
 extension ClaudePrint {
     static let talking = ["--input-format", "stream-json"]
 
+    /// 说给它的一句，带图的图跟在字后面
+    static func line(_ text: String, _ pictures: [AIClient.Picture] = []) throws -> Data {
+        let shown = pictures.map {
+            ["type": "image", "source": ["type": "base64", "media_type": $0.type, "data": $0.data.base64EncodedString()]] as [String: Any]
+        }
+        let content: Any = pictures.isEmpty ? text : [["type": "text", "text": text] as [String: Any]] + shown
+        let line: [String: Any] = ["type": "user", "message": ["role": "user", "content": content] as [String: Any]]
+        return try JSONSerialization.data(withJSONObject: line, options: [.withoutEscapingSlashes]) + Data("\n".utf8)
+    }
+
     final class Wire: LocalTalkWire, @unchecked Sendable {
         let arguments: [String]
         let environment = ClaudePrint.environment
@@ -26,9 +36,8 @@ extension ClaudePrint {
 
         func ask(_ text: String, heard: @escaping AIClient.Heard) {
             lock.withLock { answering = Stream(maxText: maxText, said: heard) }
-            let line: [String: Any] = ["type": "user", "message": ["role": "user", "content": text]]
-            guard let data = try? JSONSerialization.data(withJSONObject: line, options: [.withoutEscapingSlashes]) else { return }
-            feed.send(data + Data("\n".utf8))
+            guard let line = try? ClaudePrint.line(text) else { return }
+            feed.send(line)
         }
 
         func hear(_ line: String) -> LocalTalkHeard {

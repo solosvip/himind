@@ -16,7 +16,7 @@ extension Library {
             do {
                 let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
                 let raw = try JSONValue.parse(Data(contentsOf: folder.appending(path: rawDataFile)))
-                let contents = try source.adapter.contents(raw, saved: item.saved, timeZone: timeZone, annotations: Annotations.read(in: folder))
+                let contents = try source.contents(raw, saved: item.saved, timeZone: timeZone, annotations: Annotations.read(in: folder))
                 try database.search.backfill(item: item.id, text: contents.search)
             } catch {
                 failed.write("第 \(item.id) 条收藏要搜的字没补成，下次开后台再试：\(error)")

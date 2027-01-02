@@ -14,6 +14,7 @@ import { useRef } from 'react';
 import type { Item, SemanticMedia, Shell } from '../../bridge';
 import { ItemInfo } from '../../item-info';
 import { Avatar, Button } from '../../parts';
+import { showPicture, usePictureTexts } from '../../picture-text';
 import { PENDING_NOTE, pendingTitle } from '../../shared';
 import { PostBody } from './PostBody';
 import { postFromItem } from './postFromItem';
@@ -42,6 +43,7 @@ export function TweetDetail({ item, shell, onAuthor, onPickModel, hit, marks }: 
   const detail = state.phase === 'ready' ? state.detail : null;
   const article = useRef<HTMLElement>(null);
   const videoText = useTranscribe(shell, item.id, frame.shown, article, onPickModel, marks);
+  const pictureText = usePictureTexts(shell, item.id, (one) => void showPicture(article.current, one));
   if (item.needsCompletion) return <Pending item={item} onOpen={open} />;
   const root = detail?.root ?? postFromItem(item, state.phase !== 'loading');
   return frame.wrap(
@@ -66,7 +68,7 @@ export function TweetDetail({ item, shell, onAuthor, onPickModel, hit, marks }: 
       <PostBody post={root} main onOpen={open} />
       <TimeRow post={root} />
       {detail && detail.thread.length > 0 && <Thread posts={detail.thread} onOpen={open} />}
-      <ItemInfo videoText={videoText} />
+      <ItemInfo videoText={videoText} pictureText={pictureText} />
       {detail && <Replies key={detail.id} comments={detail.comments} onOpen={open} onDelete={frame.removeComments} />}
       {state.phase === 'failed' && <p className="td-note">无法读取推文串和评论：{state.message}</p>}
     </article>,

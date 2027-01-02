@@ -38,7 +38,7 @@ describe('后台回的设置页那几条网页都读得懂', () => {
       webDot: false,
       webDotHidden: ['juejin.cn', 'sspai.com'],
       photoFiling: false,
-      automatic: { filing: false, intros: true, prompts: true, check: true, drill: true, web: true },
+      automatic: { filing: false, pictures: true, intros: true, prompts: true, check: true, drill: true, web: true },
     });
     // 旧后台没写改过的快捷键：算没改过；写的不是字：读不懂（待定第 40 张）
     expect(parseSettings({ ...samples.settings, shortcuts: undefined })?.shortcuts).toEqual({});
@@ -85,7 +85,7 @@ describe('后台回的设置页那几条网页都读得懂', () => {
     // 自动做的几样（待定第 302 张）：旧后台没写的算开着，多出来不认识的不管，写的不是真假读不懂
     expect(parseSettings({ ...samples.settings, automatic: undefined })?.automatic.check).toBe(true);
     const checkOff = parseSettings({ ...samples.settings, automatic: { check: false, later: true } })?.automatic;
-    expect(checkOff).toEqual({ filing: true, intros: true, prompts: true, check: false, drill: true, web: true });
+    expect(checkOff).toEqual({ filing: true, intros: true, prompts: true, check: false, drill: true, web: true, pictures: true });
     expect(parseSettings({ ...samples.settings, automatic: { check: 'no' } })).toBeNull();
     expect(parseSettings({ ...samples.settings, web_dot_hidden: [1] })).toBeNull();
   });

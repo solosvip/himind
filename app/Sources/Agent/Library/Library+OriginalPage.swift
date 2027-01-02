@@ -35,9 +35,10 @@ extension Library {
             return SavedArticle.Reply(original: original, trial: false, text: nil, backup: backup, links: linked, videos: videos, page: page)
         }
         let (lines, body) = FrontMatter.split(contents)
+        let shown = try page == nil ? Source.withoutPictureWords(body) : originalBody(folder: folder) ?? body
         return SavedArticle.Reply(original: original, trial: lines.contains(WechatContents.trialLine),
                                   // 网页的原版和正文能来回切换，有原版也带着正文
-                                  text: original && page == nil ? nil : try readable(page == nil ? body : originalBody(folder: folder) ?? body, item: item),
+                                  text: original && page == nil ? nil : try readable(shown, item: item),
                                   backup: backup, links: linked, videos: videos, page: page)
     }
 

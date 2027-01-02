@@ -54,6 +54,15 @@ extension Deeds {
              fixed: ["part": .string("main")], asks: over(many, paid)),
         Deed(name: "翻译提示词", about: "把外文的提示词翻成中文", road: .post(PromptAPI.translate),
              needs: [Deed.Need(word: "ids", kind: .prompts(), note: "哪几条提示词").named("id").each], asks: over(many, paid)),
+        .look("看图片文字", "这一条的图里写着什么、认过没有", PictureAPI.pictures, [.item("哪一条")]),
+        Deed(name: "识别图片文字", about: "把这几条收藏里图上的字认出来，写进收藏；认过的跳过", road: .post(PictureAPI.read),
+             needs: [.items("哪几条"), Deed.Need.flag("again", "认过的也重新认写 true", on: "重新识别", off: "").maybe],
+             also: [.get(PictureAPI.pictures), .get(AIModelAPI.models)],
+             asks: { filled, door in
+                 guard filled.count > many, try await ![AIModelAPI.macPictures, AIModelAPI.localPictures]
+                     .contains(door.get(AIModelAPI.models)["uses"][AIModelAPI.Feature.readPictures.rawValue].string ?? "") else { return nil }
+                 return "一共 \(filled.count) 条，\(paid)"
+             }, calls: reading),
         .look("自动翻译情况", "开没开、还有几条在排、停在哪、以前存的有几条没翻", TranslateAPI.auto),
         Deed(name: "自动翻译", about: "新存的外文要不要自动翻", road: .post(TranslateAPI.auto), needs: [.flag("on", "开写 true，关写 false")], also: [.get(TranslateAPI.auto)],
              calls: { filled, _ in [turned(filled.on("on"))] }, back: { _, door in [turned(try await door.get(TranslateAPI.auto)["on"] == .bool(true))] }),
@@ -74,6 +83,19 @@ extension Deeds {
                  return [.init(.post(TranscribeAPI.test), ["url": now["url"], "model": now["model"]])]
              }),
     ])
+
+    /// 一条一回：先看它有哪些图、认过哪几张
+    private static let reading: Deed.Calls = { filled, door in
+        var calls: [DeedCall] = []
+        for id in filled.ids() {
+            let pictures = try await door.get(PictureAPI.pictures, ["id": "\(id)"])["pictures"].array ?? []
+            let files = pictures.filter { filled.on("again") || ![PictureAPI.Picture.State.done.rawValue, "reading"].contains($0["state"].string ?? "") }
+                .map { $0["file"] }
+            if !files.isEmpty { calls.append(.init(.post(PictureAPI.read), ["id": .int(id), "files": .array(files)])) }
+        }
+        guard !calls.isEmpty else { throw Rejection.badRequest("这几条里没有还没识别的图片") }
+        return calls
+    }
 
     private static func turned(_ on: Bool) -> DeedCall { .init(.post(TranslateAPI.auto), ["action": .string(on ? "on" : "off")]) }
 

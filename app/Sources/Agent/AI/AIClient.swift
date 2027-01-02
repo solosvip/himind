@@ -112,6 +112,17 @@ struct AIClient: Sendable {
     struct Message: Sendable {
         var role: String
         var content: String
+        /// 跟着这一句的图，照先后（认图里的字用，图片文字第 01 张）
+        var pictures: [Picture] = []
+    }
+
+    /// 一张图：什么格式（image/jpeg）、原样的内容
+    struct Picture: Sendable {
+        var type: String
+        var data: Data
+
+        /// 接口里直接写在地址那一格的样子
+        var inline: String { "data:\(type);base64,\(data.base64EncodedString())" }
     }
 
     /// 接口地址写到 /v1 为止（各家文档里给的就是这个），也认写到 ending（问话是 /chat/completions，语音转文字的 OnlineSpeech 另给）的；
@@ -177,11 +188,18 @@ struct AIClient: Sendable {
     static func body(model: String, messages: [Message], effort: AIModelAPI.Effort?, host: String?, stream: Bool) -> JSONValue {
         var fields: [String: JSONValue] = [
             "model": .string(model),
-            "messages": .array(messages.map { .object(["role": .string($0.role), "content": .string($0.content)]) }),
+            "messages": .array(messages.map { .object(["role": .string($0.role), "content": content($0)]) }),
             "stream": .bool(stream),
         ]
         if let effort { fields.merge(thinking(effort, host: host)) { $1 } }
         return .object(fields)
+    }
+
+    /// 带图的一句：字一段、图一张张跟在后面
+    private static func content(_ message: Message) -> JSONValue {
+        guard !message.pictures.isEmpty else { return .string(message.content) }
+        return .array([.object(["type": .string("text"), "text": .string(message.content)])]
+            + message.pictures.map { .object(["type": .string("image_url"), "image_url": .object(["url": .string($0.inline)])]) })
     }
 
     /// 想得深的，开口前一个字都不回，要照长活等

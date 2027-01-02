@@ -28,6 +28,11 @@ import Testing
         let heard = Mutex<[String]>([])
         #expect(await rig.account.asker(model: nil).ask(hi, heard: { piece in heard.withLock { $0.append(piece) } }) == .success("你好呀"))
         #expect(heard.withLock { $0 } == ["你", "好呀"])
+        // 带图的一问：字一段，图跟在后面
+        #expect(await rig.account.asker(model: nil).ask(PicturesTests.shown) == .success("你好呀"))
+        #expect(rig.fake.asked.last?["input"].array?.first?["content"] == .array([
+            .object(["type": .string("input_text"), "text": .string("抄这张")]),
+            .object(["type": .string("input_image"), "image_url": .string("data:image/jpeg;base64," + PicturesTests.packed)])]))
     }
 
     @Test("凭证剩不到 2 分钟先续期；几处同时问只续一次；续回来的新续期凭证存进钥匙串")
@@ -126,7 +131,7 @@ import Testing
 
         let use = #"{"feature":"translate","model":"chatgpt","tool_model":"gpt-fake-mini"}"#
         let used = try await agent.send("POST", AIModelAPI.use, body: Data(use.utf8), origin: nil)
-        #expect(used.status == 200 && used.body["uses"] == .object(["translate": .string("chatgpt")]))
+        #expect(used.status == 200 && used.body["uses"] == .object(["translate": .string("chatgpt"), "readPictures": .string("mac")]))
         #expect(used.body["tool_models"] == .object(["translate": .string("gpt-fake-mini")]))
         fake.reply = { body in
             let asked = (try? JSONValue.parse(Data((body["input"].array?.last?["content"].string ?? "").utf8)))?.array ?? []

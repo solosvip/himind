@@ -10,10 +10,11 @@
 // 夹着视频的（Instagram这条线第 03 张）：那一格是播放器（SlideVideo），翻走就停；看大图只翻图，跳过视频。
 // 视频放起来以后焦点在它上面，← → 归它退进 5 秒（和别处的视频一样）；翻页用箭头、两指轻扫，或者先点一下别处。
 // 点文字稿里的时间要翻到那段视频（第 07 张）：外面拿着 flip，叫它翻到第几张。
-import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import type { NoteImage, Shell } from '../../bridge';
 import { Icon } from '../../icons';
 import { addContextEntries, isComposing, layerOpen, Picture, reducedMotion, tokenMs, tokenText } from '../../parts';
+import { useShownPicture } from '../../picture-text';
 import { flipSwipe } from '../../shared';
 import { imageEntries, viewImages, viewerOpen } from '../../viewer';
 import { LivePhoto } from './LivePhoto';
@@ -69,6 +70,9 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
   const go = useRef(goTo);
   go.current = goTo;
   useImperativeHandle(flip, () => (index: number) => go.current(index), []);
+  // 「图片文字」里点了一张的小图：翻到它
+  const box = useRef<HTMLDivElement>(null);
+  useShownPicture(box, useCallback((picture) => go.current([...track.current!.children].findIndex((slide) => slide.contains(picture))), []));
 
   // 两指轻扫：一次只换一张；指针在图上时横着划一律吞掉
   useEffect(() => {
@@ -105,7 +109,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
   const view = (k: number, from: HTMLElement) => viewImages(list(), place(k), from);
 
   return (
-    <div className="note-media" data-tone={tone} data-video={images[at]?.video ? '' : undefined}>
+    <div ref={box} className="note-media" data-flips="" data-tone={tone} data-video={images[at]?.video ? '' : undefined}>
       <div ref={frame} className="note-frame" data-swipe="own" data-first={at === 0 || undefined} data-last={at === n - 1 || undefined}>
         <div ref={track} className="note-track" style={{ transform: `translateX(${-at * 100}%)` }}>
           {images.map((one, k) => {
@@ -126,6 +130,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
                   edge={false}
                   lostLabel={lostLabel('image', one, action !== null, restore)}
                   action={action}
+                  data-picture={one.file ?? undefined}
                   data-fit={!follow && Math.abs(own - ratio) / ratio > 0.08 ? 'contain' : undefined}
                 />
                 <button

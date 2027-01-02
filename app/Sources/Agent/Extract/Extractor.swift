@@ -43,7 +43,7 @@ actor Extractor {
     private var unsure = 0
     private var comeback: Comeback<Never>
 
-    init(library: Library, models: AIModelBook, reader: any PictureReading = PictureReader(),
+    init(library: Library, models: AIModelBook, reader: any PictureReading = MacPictureReader(),
          transcribe: @escaping @Sendable ([Int64]) async throws -> Void, pace: Pace = Pace()) {
         self.library = library
         self.models = models

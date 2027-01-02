@@ -238,7 +238,7 @@ window.__shell = (() => {
   const sentPaths = () => window.__fakeShell.sent.filter((m) => m.type === 'request').map((m) => m.path);
   // 各来源几条（侧栏的数）、标已读标星的也另算（tallies、marks）
   // 列表要的（侧栏的作者名单不算：有条目变了它隔 0.3 秒再要一次，useAuthors；检查慢一点就会数进来，2026-11-18 第 34 张的 PR 上撞到过）
-  const requests = () => sentPaths().filter((path) => !/^\/v1\/(items\/(counts|detail|tallies|mark)|authors|phone\/waiting|filing\/stuck)/.test(path));
+  const requests = () => sentPaths().filter((path) => !/^\/v1\/(items\/(counts|detail|tallies|mark|pictures)|authors|phone\/waiting|filing\/stuck)/.test(path));
   // 只算要列表的一段（不算按编号再要的：打开一条 0.7 秒后标成读过，后台说它变了，会按编号再要它一回）
   const pages = () => requests().filter((path) => path.startsWith('/v1/items?'));
   const countRequests = () => sentPaths().filter((path) => path.startsWith('/v1/items/counts'));

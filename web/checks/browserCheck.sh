@@ -51,7 +51,7 @@
 #   exportVideo.sh 接着：导出一个视频的一档（视频上右键、播放器「⋯」的「导出视频 ▸」各档、任务条写「正在导出视频」能取消、
 #     导完说导到哪、在访达中显示、没导成说原因）（下载与导出第 04 张）
 #   viewerFiles.sh 接着：一张图、一个视频的单独下载和删除（图上右键照下没下写、看大图右上角下载和导出两颗、勾点了删、撤销、翻图不闪、没下成重试、视频的删除已下载的视频）（下载与导出第 03 张）
-#   transcribe.sh 接着：详情里视频的「转写」（没设好去设置、排着在转几成、转好的原文收起展开、几个视频各一份、没转成重试）（视频转文字第 01 张）；
+#   transcribe.sh 接着：详情里视频的「转写」（没设好去设置、排着在转几成、转好的原文收起展开、几个视频各一份、没转成重试）（视频转文字第 01 张）；pictureWords.sh 图片文字那一行和右键复制
 #                 列表多选「更多 → 转写」（几条一起排上、说跳过几个转过的、没设好去设置、没视频的没有这一项）（第 04 张）
 #   searchPanel.sh 再打开一遍：关键词搜索（放大镜和 ⌘F 在这一页里搜、⇧⌘F 搜全部、条件胶囊、挑作者分类时间、结果页标题和条数、标黄、「‹」一步步退）（第 1 段第 18 张工单）
 #   askBar.sh   底下的框：停在哪、边打边列、↑↓ 和回车、拖走再拖回来、提示条碰到和图片铺开时怎么让（助手第 04 张）；说一句、选模型、答完怎么动、展开说过的话（第 05 张）；assistantReport.sh 写的报告（06），assistantEdits.sh 改过的收藏和分类（07）
@@ -92,7 +92,7 @@
 #   transcribeSettings.sh 设置「AI 功能」里的「视频转写」一组（用什么转、填服务的窗口、测试不通标红哪一项、密钥留空不动、本机模型没下好说差什么、后台没开）
 #     （视频转文字第 01、03 张），视频下载工具那一行（YouTube这条线第 08 张）
 #   sharing.sh  设置「给其他 AI 用」：默认关、打开后接口地址和添加程序、添好了列出要填的几样（每个模型写干什么的）、复制密钥问后台要、删除先问、端口被占、后台没开（本地模型共享第 03 张）
-#   localModels.sh 接着：设置「模型」里的本地模型（平时也露出来、语义搜索和本地语音识别两行；下载前先问、暂停接着、没下成写为什么和重试、下好了写模型在不在内存里、关掉时问删不删、删掉下到一半的）（搜索第 04 张）
+#   localModels.sh 接着：设置「模型」里的本地模型（平时也露出来、语义搜索、本地语音识别、识别图片文字三行；下载前先问、暂停接着、没下成写为什么和重试、下好了写模型在不在内存里、关掉时问删不删、删掉下到一半的）（搜索第 04 张）
 #   localQueue.sh 接着：设置「AI 功能」里的处理进度、处理方式（平时也露出来、写处理了几条和还剩多久、现在开始和暂停）、列表右键「现在处理」（语义搜索开着才有、几条一起排）（搜索第 06 张）
 #   inbox.sh    再打开一遍：收件箱（侧栏齿轮右边的图标和条数、自己一页、在 Chrome 中打开、移出和撤销、存好了自己移走）（公众号这条线第 09 张）
 #   phone.sh    设置「收集」里 iPhone、Telegram 两页的开关、几种情况怎么说、二维码（第 1 段第 25 张工单）；githubStars.sh 是 GitHub 星标那一页（GitHub这条线第 07 张），higithubImport.sh 是从 HiGitHub 导入（第 06 张）
@@ -327,7 +327,7 @@ chains=("knowledgeSheet"
   "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote" "promptGather" "promptWall"
   "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar" "knowledgeStudy" "assistantReport" "knowledgeOriginal"
   "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows" "knowledgeUnder" "assistantEdits"
-  "assistantKnowledge" "assistantCheck" "vectorModels" "assistantDeeds" "assistantWeb" "assistantKeep"
+  "assistantKnowledge" "assistantCheck" "vectorModels" "assistantDeeds" "assistantWeb" "assistantKeep" "pictureWords"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

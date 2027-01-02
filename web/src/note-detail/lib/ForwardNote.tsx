@@ -2,9 +2,11 @@
 // 下面一张细边圆角的卡片框着原动态——顶上小头像、名字、日期（点了在浏览器里打开它），下面是它的标题、字、图；
 // 原动态是专栏的照原来的先后排（ColumnBody）；是视频、番剧、直播的，放它的封面和标题，点了在浏览器里打开；已经删了的写「原动态已不可访问」。
 // 卡片的样子和推文详情里引用的那条一样（tweet-detail 的 QuoteCard）。下面照旧是收藏于哪天、存下的评论。
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import type { Item, Note, NoteCard, NoteImage, NoteOriginal, Shell } from '../../bridge';
 import { Avatar, Picture } from '../../parts';
+import { ItemInfo } from '../../item-info';
+import { showPicture, usePictureTexts } from '../../picture-text';
 import { dateText } from '../../shared';
 import { saveName } from '../../viewer';
 import { Carousel } from './Carousel';
@@ -24,13 +26,16 @@ export interface ForwardNoteProps {
 }
 
 export function ForwardNote({ item, note, original, shell, onAuthor, restore }: ForwardNoteProps) {
+  const box = useRef<HTMLElement>(null);
+  const pictureText = usePictureTexts(shell, item.id, (one) => void showPicture(box.current, one));
   return (
-    <article className="note-detail note-forward" data-phase="ready">
+    <article ref={box} className="note-detail note-forward" data-phase="ready">
       <NoteAuthor item={item} onAuthor={onAuthor} />
       {note.text && <NoteText text={note.text} />}
       <Pictures images={note.images} by={item.authorHandle} at={item.publishedAt} shell={shell} restore={restore} />
       <Origin original={original} shell={shell} restore={restore} />
       <NoteMeta item={item} />
+      <ItemInfo pictureText={pictureText} />
       <NoteComments
         comments={note.comments}
         total={note.total}

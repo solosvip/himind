@@ -87,3 +87,6 @@
 .note-origin-go.part-focus:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
 
 .note-origin-gone { padding: var(--sp-16); font: var(--type-body); color: var(--c-text-2); }
+
+/* 收藏于哪天下面「图片文字」那一行（item-info 模块） */
+.note-forward > .item-info { margin-top: var(--sp-16); }

@@ -44,7 +44,7 @@ extension Library {
 
     func keepHeads(_ items: [Int64]) throws -> [ReportMaterial] {
         let rows = Dictionary(uniqueKeysWithValues: try lookup(items).map { ($0.id, $0) })
-        return try items.compactMap { id in try rows[id].flatMap(reference).flatMap(reportItem) }
+        return try items.compactMap { id in try rows[id].flatMap(reference).flatMap { try reportItem($0, studied: true) } }
     }
 
     private func reference(_ item: WindowAPI.Item) -> ReportRecords.Source? {

@@ -31,7 +31,8 @@ public enum WindowAPI {
     public static let paths: Set<String> = Set([items, lookup, counts, events, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
                                                 MediaDetail.path, RelatedAPI.path])
         .union(SemanticAPI.paths)
-    /// 网页经外框能要的：列表那几条（连同 内容.md 在哪，ContentPaths）、标记（MarkAPI）、分类（CategoryAPI）、作者（AuthorAPI）、废纸篓和撤销（TrashAPI）、删评论（CommentAPI）、自动放分类没问通的（FilingAPI），
+    /// 网页经外框能要的：列表那几条（连同 内容.md 在哪，ContentPaths）、标记（MarkAPI）、分类（CategoryAPI）、作者（AuthorAPI）、
+    /// 废纸篓和撤销（TrashAPI）、删评论（CommentAPI）、自动放分类没问通的（FilingAPI）、图里的字（PictureAPI），
     /// 和设置页的（SettingsAPI、AIModelAPI、PhoneAPI、TelegramAPI、BackupAPI、RestoreAPI、导入旧推文 ImportAPI、从 HiGitHub 导入 HiGitHubAPI、
     /// GitHub 项目介绍 ProjectIntroAPI、重新整理 ProjectReworkAPI、GitHub 首页 ProjectHomeAPI、补下载 BackfillAPI），
     /// 还有翻译（TranslateAPI）、视频另下一档（VideoAPI）、单独下载和删除（MediaAPI）、导出（ExportAPI）、视频转文字（TranscribeAPI）、本地模型（LocalModelAPI）
@@ -40,7 +41,7 @@ public enum WindowAPI {
                                                     MediaDetail.path, RelatedAPI.path])
         .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths).union(KnowledgeAPI.extracts)
         .union(AuthorAPI.paths).union(TrashAPI.paths).union(CommentAPI.paths).union(FilingAPI.paths).union(ReasonAPI.paths)
-        .union(FindAPI.paths)
+        .union(FindAPI.paths).union(PictureAPI.paths)
         .union(SettingsAPI.paths).union(AIModelAPI.paths).union(ChatGPTAPI.paths)
         .union(TranslateAPI.paths).union(PhoneAPI.paths).union(TelegramAPI.paths).union(GitHubStarsAPI.paths)
         .union(BackupAPI.paths).union(TidyAPI.paths).union(RestoreAPI.paths)

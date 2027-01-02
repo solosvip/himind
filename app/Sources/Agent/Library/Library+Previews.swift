@@ -99,6 +99,6 @@ extension Library {
     private static func preview(_ folder: String, saved: Date, _ source: Source, root: URL, timeZone: TimeZone) throws -> ListPreview? {
         let folder = root.appending(path: folder)
         let raw = try JSONValue.parse(Data(contentsOf: folder.appending(path: rawDataFile)))
-        return try source.adapter.contents(raw, saved: saved, timeZone: timeZone, annotations: Annotations.read(in: folder)).preview
+        return try source.contents(raw, saved: saved, timeZone: timeZone, annotations: Annotations.read(in: folder)).preview
     }
 }

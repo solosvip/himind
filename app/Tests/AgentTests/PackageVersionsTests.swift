@@ -6,9 +6,9 @@ import Testing
 // 本地模型统一管理第 01 张（docs/adr/0012）：所有本地模型的库照同一张版本单装，下库的缓存共用、装完不删，删掉一个模型时清掉缓存。
 // 下载对着本机的假下载源（FakeModelServer），假 uv 不真装库，只假装缓存：要装的每样缓存里没有就记「下」，有了记「缓存里有」。
 @Suite struct PackageVersionsTests {
-    @Test("版本单：两个本地模型要的每样库都在版本单上，两边用的是同一张（防：写错一个名字，到用户点下载才装不上；两个模型各写各的版本）")
+    @Test("版本单：几个本地模型要的每样库都在版本单上，用的是同一张（防：写错一个名字，到用户点下载才装不上；几个模型各写各的版本）")
     func livePins() throws {
-        let recipes = [SemanticSources.live.downloads, SpeechSources.live]
+        let recipes = [SemanticSources.live.downloads, SpeechSources.live, PictureSources.live]
         for recipe in recipes {
             let missing = recipe.packages.filter { recipe.runtime.versions[$0] == nil }
             #expect(missing.isEmpty, "版本单上没有：\(missing)")

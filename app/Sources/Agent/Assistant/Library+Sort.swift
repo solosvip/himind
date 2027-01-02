@@ -82,7 +82,7 @@ extension Library {
         guard let item = try database.detailItem(id), let source = self.source(item.source) else { return "" }
         let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
         guard let raw = try existingRawData(in: folder) else { return "" }
-        let contents = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
+        let contents = try source.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
         let passages = contents.passages.filter { !$0.comment }, words = passages.filter { $0.media == nil }.map(\.text).joined(separator: "\n")
         guard words.count < Self.sortLength / 4 else { return Self.headAndTail(words, most: Self.sortLength) }
         return Self.headAndTail(passages.map(\.text).joined(separator: "\n"), most: Self.sortLength).trimmingCharacters(in: .whitespacesAndNewlines)

@@ -8,12 +8,16 @@ struct ExtractPictures {
     /// 回几张图没看到（不在这台电脑上、读不开的）；going 说不做了就停，回 nil
     func read(_ item: Int64, going: @Sendable () async throws -> Bool) async throws -> Int? {
         let pictures = try await library.extractPictures(item)
-        var unseen = pictures.unseen
+        var unseen = pictures.unseen, read = 0
         for picture in pictures.todo {
-            guard try await going() else { return nil }
+            guard try await going() else {
+                if read > 0 { try await library.picturesRead(item) }
+                return nil
+            }
             do {
                 let words = try await reader.read(pictures.folder.appending(path: picture.path))
                 try await library.keepPictureText(picture.url, words, in: pictures.folder)
+                read += 1
             } catch is CancellationError {
                 return nil
             } catch {
@@ -21,6 +25,7 @@ struct ExtractPictures {
                 unseen += 1
             }
         }
+        if read > 0 { try await library.picturesRead(item) }
         return unseen
     }
 }

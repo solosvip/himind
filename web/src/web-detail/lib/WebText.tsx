@@ -2,7 +2,7 @@
 // 网站的页，后面作者、发布于哪天、收藏于哪天、约几分钟读完；网页没写的作者、时间不写），下面是存下来的正文（内容.md 排出来）。
 // 没存下原版的上面说一句为什么；没认出正文的（看板、应用这类）说一句当前是整页看得见的字。
 // 外文的开头下面有一行「翻译」（第 06 张，和 Reddit 详情那一行一样；只在「正文」里，「原版」不动）：翻好了标题和正文换成中文。
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Item, Result, SavedArticle, Shell } from '../../bridge';
 import type { IconName } from '../../icons';
 import { MarkdownBody, parseMarkdown } from '../../markdown';
@@ -24,6 +24,8 @@ export interface WebTextProps {
   onOpen(): void;
   /** 没选翻译模型时提示条上的「打开设置」 */
   onPickModel?: () => void;
+  /** 正文下面那一行「图片文字」 */
+  below?: ReactNode;
 }
 
 /** 等翻译那一份最多这么久，过了先画原文 */
@@ -35,7 +37,7 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   unreadable: '无法读取 Chrome 打包的网页，未保存原版',
 };
 
-export function WebText({ item, shell, answer, siteIcon, onAuthor, onOpen, onPickModel }: WebTextProps) {
+export function WebText({ item, shell, answer, siteIcon, onAuthor, onOpen, onPickModel, below }: WebTextProps) {
   const saved = answer?.ok ? answer.value : null;
   const text = saved?.text ?? null;
   const translation = useRootTranslation(shell, item, onPickModel);
@@ -92,6 +94,7 @@ export function WebText({ item, shell, answer, siteIcon, onAuthor, onOpen, onPic
         </div>
       )}
       {doc && <MarkdownBody doc={doc} links={links} />}
+      {below}
     </article>
   );
 }

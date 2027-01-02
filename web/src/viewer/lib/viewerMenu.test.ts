@@ -4,7 +4,7 @@ import type { MenuEntry } from '../../parts';
 import { articleImageEntries, imageEntries, postImageEntries } from './viewerMenu';
 import { viewerStore } from './viewerStore';
 
-const shell = {} as Shell;
+const shell = { subscribe: () => () => {} } as unknown as Shell;
 const medium = (over: Partial<DetailMedium>): DetailMedium => ({
   kind: 'image', width: 1200, height: 800, src: 'himind://files/item/7/1.webp?v=1', state: 'done', error: null, link: null, video: null, file: null, ...over,
 });
@@ -31,13 +31,13 @@ describe('详情里图上右键多的几项', () => {
     expect(sub(entries, 1)).toEqual(['原文件', 'PNG']);
   });
 
-  it('下好了的图（下载与导出第 03 张）：看大图、导出图片、删除已下载的图片（防：下好了还写「下载」，或删不掉）', () => {
-    expect(labels(postImageEntries(shell, post([medium({ file: '1.webp' })]), 0, null, 7))).toEqual(['查看大图', '导出图片', '删除已下载的图片']);
+  it('下好了的图（下载与导出第 03 张）：看大图、复制图内文字、导出图片、删除已下载的图片（防：下好了还写「下载」，或删不掉）', () => {
+    expect(labels(postImageEntries(shell, post([medium({ file: '1.webp' })]), 0, null, 7))).toEqual(['查看大图', '复制图内文字', '导出图片', '删除已下载的图片']);
   });
 
-  it('没下的图：看大图、下载图片、导出图片（防：没下进资料库的图没法单独下）', () => {
+  it('没下的图：看大图、复制图内文字、下载图片、导出图片（防：没下进资料库的图没法单独下）', () => {
     const remote = medium({ file: '1.jpg', state: 'remote', src: 'https://pbs.twimg.com/media/1.jpg' });
-    expect(labels(postImageEntries(shell, post([remote]), 0, null, 7))).toEqual(['查看大图', '下载图片', '导出图片']);
+    expect(labels(postImageEntries(shell, post([remote]), 0, null, 7))).toEqual(['查看大图', '复制图内文字', '下载图片', '导出图片']);
   });
 
   it('动图：导出动图（导成 MP4，不出两种格式），下好的删除写「动图」', () => {

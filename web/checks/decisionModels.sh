@@ -78,6 +78,18 @@ ab eval "$D.pick('自动归类').click()" >/dev/null
 expect "菜单再开" "!!$D.menuItem('百炼')"
 ab eval "$D.menuItem('百炼').click()" >/dev/null
 expect "换回同意过的：不再问，直接选上" "$D.value('自动归类') === '百炼' && !$D.confirm()"
+# 以前同意的那句里没有「图片中的文字」（图片文字第 01 张）：归类时先不看，多一行说明，点「允许」再同意一回
+check "同意的时候就写着图片中的文字：没有这一行" "!$A.\$('.settings [data-row=\"参考图片文字\"]')"
+ab eval "$A.fake().wordsHeld = true" >/dev/null
+to_tab 模型
+to_tab 'AI 功能'
+expect "以前同意的：自动归类下面多一行，说清没允许发给谁、归类时不参考（防：图里的字没经同意就发出去，或者一直不看也不说）" \
+  "$D.desc('参考图片文字') === '尚未允许将图片中的文字发送给「阿里云百炼」，归类时不参考'"
+ab eval "$A.\$('.settings [data-row=\"参考图片文字\"] .button').click()" >/dev/null
+expect "点「允许」：先问一句，写清多发哪一样" "!!$D.confirm() && $D.confirm().textContent.includes('图片中的文字')"
+ab eval "$D.answer('yes')" >/dev/null
+expect "允许了：带着同意再选一回原来的，这一行收走" \
+  "!$A.\$('.settings [data-row=\"参考图片文字\"]') && $D.uses().at(-1).agree === true && $D.value('自动归类') === '百炼'"
 
 # —— 别的功能里没有决策模型
 ab eval "$D.pick('翻译').click()" >/dev/null

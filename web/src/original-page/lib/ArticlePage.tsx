@@ -14,10 +14,11 @@ import type { PageSeek } from './FrameVideo';
 import { ArticleText } from './ArticleText';
 import { useSavedArticle } from './useSavedArticle';
 import { OriginalPage, type OriginalPageProps } from './OriginalPage';
+import { usePageTexts } from './usePageTexts';
 
 export type ArticlePageProps = Omit<OriginalPageProps, 'above' | 'below' | 'backup' | 'links' | 'seek'> & {
-  /** 原版下面那块（详情下面那一块 himind 信息），交进去「视频文字」那一行（没有能转的视频是 null） */
-  below?(videoText: ReactNode): ReactNode;
+  /** 原版下面那块（详情下面那一块 himind 信息），交进去「图片文字」「视频文字」两行（没有能认的图、能转的视频是 null） */
+  below?(texts: { pictureText: ReactNode; videoText: ReactNode }): ReactNode;
   /** 视频文字没设好服务时点「打开设置」 */
   onSettings?(): void;
 };
@@ -45,6 +46,7 @@ export function ArticlePage({ item, shell, onOpen, below, onSettings, marks, quo
   }, [videos]);
   // 文字稿里有要标的字的那张卡片自己展开
   const videoText = useVideoTexts(shell, item.id, videos, { onSettings, onSeek, marks, clockOf });
+  const pictureText = usePageTexts(shell, item);
   // 只在备份里的图（待定第 154 张）：「从备份恢复」照这份定（和推文详情一样交给 media-files）
   const backup = saved?.backup ?? null;
   useEffect(() => holdBackup(item.id, backup), [item.id, backup]);
@@ -58,7 +60,7 @@ export function ArticlePage({ item, shell, onOpen, below, onSettings, marks, quo
   if (missing) notes.push(<Note key="missing" text={saved.text === null ? '未保存原版和正文' : '未保存原版，当前显示正文'} action={open} />);
   if (saved?.trial) notes.push(<Note key="trial" text="付费文章，仅保存了试读部分" action={missing ? null : open} />);
   const above = notes.length > 0 ? notes : undefined;
-  const info = below?.(videoText);
+  const info = below?.({ pictureText, videoText });
   if (!missing) {
     return (
       <OriginalPage

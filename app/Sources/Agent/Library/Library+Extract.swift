@@ -54,9 +54,9 @@ extension Library {
     /// 全文：开头几行和接着的正文分开给（长的分几回问，开头每一回都带）
     func extractSource(_ item: Int64) throws -> ExtractSource {
         guard let row = try database.extracts.item(item) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
-        var material = try knowledgeMaterial(item)
+        var material = try knowledgeMaterial(item, studied: true)
         material.head.usual = try knowledge.usual(source: material.source)
-        return .init(key: row.key, head: material.head.text, body: material.text.body, version: material.text.version)
+        return .init(key: row.key, head: material.head.text, body: material.text.reading, version: material.text.version)
     }
 
     /// 要认的图：在本机、还没认过的；unseen 是不在这台电脑上的几张
@@ -64,7 +64,7 @@ extension Library {
         guard let row = try database.extracts.item(item) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
         let folder = root.appending(path: row.folder, directoryHint: .isDirectory)
         let seen = KnowledgeText.seen(in: folder)
-        let new = try knowledgeMaterial(item).text.pictures.filter { seen[$0.url] == nil }
+        let new = try knowledgeMaterial(item, studied: true).text.pictures.filter { seen[$0.url] == nil }
         let here = new.filter { !$0.path.contains("://") && FileManager.default.fileExists(atPath: folder.appending(path: $0.path).path) }
         return (folder, here, new.count - here.count)
     }

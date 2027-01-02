@@ -5,8 +5,8 @@ import Shared
 extension Deeds {
     private static let autoSaves: [Deed.Choice] = [("公众号", "wechat"), ("收件箱里的推文", "inbox_tweet"), ("小红书", "xhs"), ("抖音", "douyin"), ("Reddit", "reddit"),
                                                    ("YouTube", "youtube"), ("哔哩哔哩", "bili"), ("Instagram", "ins")].map { .init($0.0, "\($0.1)_auto_save") }
-    private static let automatic: [Deed.Choice] = [.init("自动归类", "filing"), .init("自动写项目介绍", "intros"), .init("自动找提示词", "prompts"),
-                                                   .init("每日检查", "check"), .init("每月恢复演练", "drill"), .init("助手上网查找", "web")]
+    private static let automatic: [Deed.Choice] = [.init("自动归类", "filing"), .init("自动识别图片文字", "pictures"), .init("自动写项目介绍", "intros"), 
+                                                   .init("自动找提示词", "prompts"), .init("每日检查", "check"), .init("每月恢复演练", "drill"), .init("助手上网查找", "web")]
 
     static let settings = Group(name: "设置", deeds: [
         .look("看设置", "现在的设置：纸、图片质量、自动保存、自动做的几样、导出放哪", SettingsAPI.settings, keeps: ["export_folder"]),

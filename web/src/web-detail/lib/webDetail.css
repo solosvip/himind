@@ -16,3 +16,6 @@
 .win[data-detail='split'] .detail-pane[data-kind='web']:has(.web-original) { margin-left: calc(var(--block-inset) / -2); }
 .win[data-detail='split'] .detail-pane[data-kind='web']:has(.web-original) .detail-inner { width: calc(var(--detail-w, 100%) + var(--block-inset) / 2); }
 .win[data-detail='split'] .detail-pane[data-kind='web']:has(.web-original) .tb { --tb-min-l: calc(var(--col-l) + var(--block-inset) / 2); }
+
+/* 正文下面「图片文字」那一行（item-info 模块） */
+.web-detail > .item-info { margin-top: var(--sp-32); }

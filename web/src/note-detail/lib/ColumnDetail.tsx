@@ -1,11 +1,13 @@
 // 哔哩哔哩专栏的详情（哔哩哔哩这条线第 07 张，2026-12-24 用户选「照原来的位置，夹在段落中间」）：像网页的正文那样往下读——
 // 作者那一行、大标题（ReadingHead），正文照后台写好的 MD 排（MarkdownBody），图占着它自己的比例、窄图不拉大，点开看大图、一篇的图一起翻，
 // 右键一样能存、能单独下载、能从备份恢复；下面是存下的评论（NoteComments）。
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { Item, Note, NoteImage, Shell } from '../../bridge';
+import { ItemInfo } from '../../item-info';
 import { MarkdownBody, parseMarkdown } from '../../markdown';
 import { articleLinks } from '../../original-page';
 import { addContextEntries, Picture } from '../../parts';
+import { showPicture, usePictureTexts } from '../../picture-text';
 import { ReadingHead, readingMinutes } from '../../reading';
 import { dateText } from '../../shared';
 import { imageEntries, saveName, viewImages } from '../../viewer';
@@ -23,8 +25,10 @@ export interface ColumnDetailProps {
 }
 
 export function ColumnDetail({ item, note, body, shell, onAuthor, restore }: ColumnDetailProps) {
+  const box = useRef<HTMLElement>(null);
+  const pictureText = usePictureTexts(shell, item.id, (one) => void showPicture(box.current, one));
   return (
-    <article className="reading note-column" data-phase="ready">
+    <article ref={box} className="reading note-column" data-phase="ready">
       <ReadingHead
         author={{ avatar: item.avatar, name: item.authorName, seed: item.authorHandle }}
         onAuthor={onAuthor}
@@ -32,6 +36,7 @@ export function ColumnDetail({ item, note, body, shell, onAuthor, restore }: Col
         title={item.note?.title ?? item.lead}
       />
       <ColumnBody body={body} images={note.images} by={item.authorHandle} at={item.publishedAt} shell={shell} restore={restore} />
+      <ItemInfo pictureText={pictureText} />
       <NoteComments
         comments={note.comments}
         total={note.total}
@@ -88,7 +93,7 @@ function Figure({ one, label, restore, onView, onMenu }: FigureProps) {
   const action = restoreAction(restore, { image: one.file });
   return (
     <span className="column-fig" style={{ width: `min(100%, ${one.width}px)`, aspectRatio: `${one.width} / ${one.height}` }}>
-      <Picture src={one.src} lostLabel={lostLabel('image', one, action !== null, restore)} action={action} />
+      <Picture src={one.src} lostLabel={lostLabel('image', one, action !== null, restore)} action={action} data-picture={one.file ?? undefined} />
       <button type="button" className="note-zoom part-focus" aria-label={label} onClick={(event) => onView(event.currentTarget)} onContextMenu={onMenu} />
     </span>
   );
