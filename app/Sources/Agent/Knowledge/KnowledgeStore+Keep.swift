@@ -140,11 +140,13 @@ private final class KnowledgeKeeping {
         if cited.isEmpty, !carried.isEmpty, let old {
             (mark, why) = (old.row["mark"]?.text.flatMap(Knowledge.Mark.init(rawValue:)) ?? .single, old.row["why"]?.text ?? "")
         }
-        if cited.isEmpty, carried.isEmpty { told.own += 1 }
+        let isOwn = cited.isEmpty && carried.isEmpty
+        if isOwn { told.own += 1 }
         try turn.insert(.claims, [
             "id": .text(id), "text": .text(isLabeled ? "\(row.label)：\(row.text)" : row.text),
-            "kind": .text((cited.isEmpty && carried.isEmpty ? .opinion : row.kind).rawValue), "mark": .text(mark.rawValue), "why": .text(why),
+            "kind": .text((isOwn ? .opinion : row.kind).rawValue), "mark": .text(mark.rawValue), "why": .text(why),
             "checked": .text("[]"), "state": .text("current"), "whole": .integer(0), "updated_at": .text(turn.stamp),
+            "own": isOwn ? .integer(1) : .null,
         ])
         // unused 写成空的：这一句自己就是一行，不归「写正文」那条老路管
         var more: Row = ["short": isLabeled ? .text(row.text) : .null, "unused": .text("")]

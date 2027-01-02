@@ -13,7 +13,7 @@ extension KnowledgeUndo {
         }
         try rehouse()
         for row in try database.rows("""
-            SELECT id FROM kb_claims c WHERE gone_at IS NULL AND ((checked = '[]' AND NOT EXISTS (SELECT 1 FROM kb_sources WHERE claim = c.id))
+            SELECT id FROM kb_claims c WHERE gone_at IS NULL AND (\(KnowledgeCheck.baseless)
               OR NOT EXISTS (SELECT 1 FROM kb_places WHERE claim = c.id AND gone_at IS NULL))
             """) {
             guard let id = row[0].text else { continue }

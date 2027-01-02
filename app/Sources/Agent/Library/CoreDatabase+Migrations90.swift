@@ -83,6 +83,7 @@ extension CoreDatabase {
         // 知识库第 42 张（docs/adr/0034）：点「存到知识库」改成聊，不再摆一屏（assistant_forms 里只剩以前的）。
         // - keep_talks：一回聊的是哪几条收藏（items）、要补进或者已经写成的是哪一页（topic）；found 是头一回找到的沾边的几条、几页（KeepTalk.Found），后面不再找
         // - keep_talk_lines：聊天里哪几句属于它，各给了他哪几句可能回的话（replies）
+        // - kb_claims.own：收藏里没有人这么说、AI 写这一页时自己补的一句是 1。它没有出处，收拾落单的说法时不算
         """
         CREATE TABLE keep_talks (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,6 +98,7 @@ extension CoreDatabase {
           replies TEXT NOT NULL
         );
         CREATE INDEX keep_talk_lines_by_keep ON keep_talk_lines(keep);
+        ALTER TABLE kb_claims ADD COLUMN own INTEGER;
         """,
     ]
 }

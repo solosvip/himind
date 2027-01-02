@@ -144,7 +144,12 @@ extension Assistant {
         if let failure = await side.open(KeepScript.who) { return .told(.failure(failure)) }
         draft.begin(.init(kind: .think))
         let ear = Ear(ask.numbers, draft)
-        switch await side.ask(ask.text(in: room), did: .init(kind: .think, seen: ask.seen), { ear.hear($0) }) {
+        var reply = await side.ask(ask.text(in: room), did: .init(kind: .think, seen: ask.seen), { ear.hear($0) })
+        if case .success(let said) = reply, KeepReply.isUntitled(said, ask.olds) {
+            draft.begin(.init(kind: .page))
+            reply = await side.ask(KeepScript.untitled, did: .init(kind: .page), { _ in })
+        }
+        switch reply {
         case .failure(let failure): return .told(.failure(failure))
         case .success(let said):
             switch KeepReply(said) {

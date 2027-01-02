@@ -2,6 +2,9 @@ import Foundation
 
 /// 树有没有断：不管怎么改、怎么退，这几条都得成立。退回以后查一遍，断了就整回不退；检查里每乱改一下也查一遍。
 enum KnowledgeCheck {
+    /// 一句说法（c）没有依据：没有出处、没上网查过，又不是写明了 AI 自己补的
+    static let baseless = "(c.own IS NULL AND c.checked = '[]' AND NOT EXISTS (SELECT 1 FROM kb_sources WHERE claim = c.id))"
+
     private static let rules: [(what: String, sql: String)] = [
         ("上一层不在树上", """
             SELECT n.id FROM kb_nodes n LEFT JOIN kb_nodes u ON u.id = n.parent WHERE n.gone_at IS NULL
@@ -30,7 +33,7 @@ enum KnowledgeCheck {
             SELECT p.claim FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL JOIN kb_nodes f ON f.id = p.facet
               WHERE p.gone_at IS NULL GROUP BY p.claim, f.parent HAVING COUNT(*) > 1
             """),
-        ("说法没有依据", "SELECT id FROM kb_claims c WHERE gone_at IS NULL AND checked = '[]' AND NOT EXISTS (SELECT 1 FROM kb_sources WHERE claim = c.id)"),
+        ("说法没有依据", "SELECT id FROM kb_claims c WHERE gone_at IS NULL AND \(baseless)"),
         ("出处和条目里写的对不上", """
             SELECT o.id FROM kb_sources o JOIN kb_sayings s ON s.id = o.saying JOIN kb_entries e ON e.id = s.entry
               WHERE o.item != e.item OR o.text != s.text OR o.quotes != s.quotes OR o.origin IS NOT s.origin OR o.who IS NOT s.who

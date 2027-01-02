@@ -94,15 +94,15 @@ import Testing
     @Test("数要在那几条、旧的一页、说过的话里找得到，找不到的那一行不写；题目写成一整句的另起一个短的，原来那句当一句话") func figures() throws {
         var proof = Self.proof(["花盆：口径 40 厘米[1]", "条数：一共 7 条[1]"])
         proof.hear(try Self.fields([Keep.row(1, [(1, "花盆口径三十厘米起", "")]), Keep.row(2, [(1, "一次浇透", "")])]))
-        #expect(proof.left == [1] && proof.again().contains("40在原话那几条里找不到"), "\(proof.again())")
+        #expect(proof.left == [1] && proof.again().contains("40 厘米在原话那几条里找不到"), "\(proof.again())")
         let draft = proof.done()
         #expect(draft.dropped == 1 && draft.sections[0].rows.map(\.label) == ["条数"], "\(draft)")
 
-        let whole = KeepPage(reading: "# 阳台上种番茄最要紧的是盆要够大\n\n## 怎么种\n- 朝南")
+        let whole = KeepPage(reading: "# 阳台上种番茄，最要紧的是盆要够大、够深\n\n## 怎么种\n- 朝南")
         var long = KeepProof(whole, olds: [], numbers: .init(), materials: [], talk: "", trunks: ["种菜"], home: "种菜")
         #expect(long.ask().contains("「题目」"))
         long.hear(try Self.fields([], more: #","题目":"「种番茄」""#))
-        #expect(long.done().name == "种番茄" && long.done().line == "阳台上种番茄最要紧的是盆要够大", "\(long.draft)")
+        #expect(long.done().name == "种番茄" && long.done().line == "阳台上种番茄，最要紧的是盆要够大、够深", "\(long.draft)")
     }
 
     // MARK: - 写进知识树以后

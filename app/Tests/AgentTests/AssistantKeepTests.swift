@@ -71,7 +71,7 @@ import Testing
         #expect(asked.contains("----- 你跟他说 -----\n讲阳台上怎么种番茄，要紧的是盆够大[1]。\n\n----- 他回 -----\n我家阳台朝北，行吗"), "\(asked)")
         #expect(!asked.contains("存到知识库\n") && !asked.contains("把它改成更好的一页"), "还没有这一页，不提怎么改：\(asked)")
 
-        desk.agent.stop()
+        desk.agent.stop(keepLibrary: true)
         desk = try await Desk.start(model, library: desk.agent.library)
         let done = try await desk.say("写成一页"), page = try await Self.topic(desk, done)
         #expect(Self.asked(model, .follow).last?.contains("再小根伸不开") == true)
@@ -122,6 +122,27 @@ import Testing
         Keep.plays(model, [.follow: [Keep.page(["花盆：口径 30 厘米就够[1]", "打侧枝：长到 30 厘米就打掉[1]"])]])
         let held = try await desk.say("盆那行改一下"), now = try await Self.topic(desk, held)
         #expect(held.answer.contains("有 1 条是你自己改过的，没有动。") && now.rest.claims[0].text.contains("40 厘米"), "\(held) \(now.rest.claims[0])")
+    }
+
+    @Test("撤掉后写的一页，先写的那一页一个字不少：它自己补的几句没有出处，也不跟着收走；改一页时忘了写题目的，叫它带上题目重新交") func others() async throws {
+        let model = Desk.Listener("甲"), desk = try await Keep.desk(model)
+        defer { desk.agent.stop() }
+        _ = try await desk.keep([1])
+        let first = try await Self.topic(desk, try await desk.say("写成一页")), tree = try await Self.tree(desk)
+        #expect(first.rest.claims.contains { $0.supports.isEmpty }, "\(first.rest.claims)")
+        Keep.plays(model, [.follow: [Keep.page(["箱子：书装小箱[1]", "标签：写上哪一间[补]"], title: "搬家")],
+                           .prove: [Keep.proof([Keep.row(1, [(1, "搬家时书装小箱", "")])])]])
+        _ = try await desk.keep([4])
+        let second = try await desk.say("写成一页")
+        #expect(try await Self.topic(desk, second).name == "搬家")
+        #expect(try await Self.undo(desk, second) == 200)
+        #expect(try await Self.tree(desk) == tree, "防：撤这一页，把别的页上它补的几句也带走了")
+
+        Keep.plays(model, [.follow: ["## 怎么种\n- 朝哪边：朝东也行[补]", Keep.page(["朝哪边：朝东也行[补]"])]])
+        _ = try await desk.keep([1], into: first.id)
+        let count = Self.asked(model, .follow).count, done = try await desk.say("朝东行不行，写进去"), page = try await Self.topic(desk, done)
+        #expect(page.id == first.id && page.rest.claims.last?.short == "朝东也行", "\(done) \(page.rest.claims)")
+        #expect(Self.asked(model, .follow).count == count + 1 && model.asked.contains { $0.last?.content.hasPrefix("刚才交的没有写题目") == true })
     }
 
     @Test("补进已经有的一页：拿新来的和那一页对；说的一样的添上出处，两个人都这么说的算已证实；什么都不用改的说一声，不记一回") func adds() async throws {

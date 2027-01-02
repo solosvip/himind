@@ -18,6 +18,12 @@ enum KeepReply: Equatable, Sendable {
         self = first == Self.lookWord ? .look : first == Self.otherWord ? .other : page.isEmpty ? .said(said, replies: replies) : .page(page)
     }
 
+    /// 写着旧页上的小标题、却没写题目：看不出改的是哪一页
+    static func isUntitled(_ text: String, _ olds: [KeepOld]) -> Bool {
+        let text = opened(text), names = Set(olds.flatMap { $0.sections.map(\.name) + $0.handy.map(\.handy.title) }.map(KeepOld.bare))
+        return !text.hasPrefix("# ") && text.matches(of: /(?m)^##+[ ]+(.+)$/).contains { names.contains(KeepOld.bare(String($0.output.1))) }
+    }
+
     /// 正写着的时候给他看什么：交的是一页，只说在写哪一页；末尾那几句可能回的话先不露
     enum Live: Equatable { case nothing, page(String), said(String) }
 

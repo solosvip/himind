@@ -42,7 +42,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
              "what", "wants", "maybe", "maybe_why", "shots"]
         case .claims:
             ["id", "text", "kind", "mark", "why", "checked", "holds", "since", "until", "dated", "state", "became", "because", "whole", "mine",
-             "updated_at", "gone_at", "turned_by"]
+             "updated_at", "gone_at", "turned_by", "own"]
         case .places: ["id", "claim", "facet", "position", "label", "short", "event", "unused", "mine", "gone_at"]
         case .sources:
             ["id", "claim", "item", "saying", "position", "text", "quotes", "origin", "who", "speaker", "day", "relation", "fault", "note", "at"]
