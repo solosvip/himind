@@ -35,7 +35,7 @@ actor PromptGatherer {
     /// 正在问的是哪一条
     private var working: Int64?
 
-    init(library: Library, models: AIModelBook, downloads: Downloads, matcher: PromptMatcher, reader: any PictureReading = PictureReader(),
+    init(library: Library, models: AIModelBook, downloads: Downloads, matcher: PromptMatcher, reader: any PictureReading = MacPictureReader(),
          pace: Pace = Pace()) {
         self.library = library
         self.models = models

@@ -18,6 +18,8 @@ final class FakeAIServer: @unchecked Sendable {
         var says: [String]
         /// 带的思考深度（reasoning_effort）
         var effort: String?
+        /// 跟着带了几张图（写在地址里的那种）
+        var pictures = 0
     }
 
     /// 听了一回语音转文字：带没带密钥、哪个模型、要的哪种回法、交的文件名和多大
@@ -41,6 +43,8 @@ final class FakeAIServer: @unchecked Sendable {
     /// 模型照用户说的那句回什么（翻译的检查换掉它）
     var reply: @Sendable (String) -> String = { _ in "好" }
     var streams = Streams.ignored
+    /// 带图的一问不收（看不了图的模型）
+    var noPictures = false
     /// 语音转文字每回压着多久才回（看后台是不是一次只转一个：压着时同时来几个，peak 就记几个）
     var hold: TimeInterval = 0
     /// 语音转文字没听出话：回空的分段（整理的检查看没听出话的不整理）
@@ -90,9 +94,12 @@ final class FakeAIServer: @unchecked Sendable {
         if request.path == "/v1/audio/transcriptions" { return transcribe(request) }
         if request.path.hasSuffix("/embeddings") { return embed(request) }
         let body = (try? JSONValue.parse(request.body)) ?? .null
-        let says = (body["messages"].array ?? []).compactMap { $0["content"].string }
+        let contents = (body["messages"].array ?? []).map { $0["content"] }, parts = contents.flatMap { $0.array ?? [] }
+        let says = contents.compactMap { $0.string ?? $0.array?.first?["text"].string }
+        let pictures = parts.filter { $0["image_url"]["url"].string?.hasPrefix("data:image/") == true }.count
         let authorization = request.head.headers["authorization"]
-        lock.withLock { log.append(Asked(authorization: authorization, model: body["model"].string, says: says, effort: body["reasoning_effort"].string)) }
+        lock.withLock { log.append(Asked(authorization: authorization, model: body["model"].string, says: says, effort: body["reasoning_effort"].string,
+                                       pictures: pictures)) }
         guard request.method == "POST" else { return .json(.object(["error": .object(["message": .string("Method Not Allowed")])]), status: 405) }
         if request.path == "/broken/v1/chat/completions" { return .json(.object(["hello": .string("world")])) }
         guard request.path == "/v1/chat/completions" else { return .json(.object(["error": .string("Not Found")]), status: 404) }
@@ -100,6 +107,7 @@ final class FakeAIServer: @unchecked Sendable {
             return .json(.object(["error": .object(["message": .string("Incorrect API key provided"), "code": .string("invalid_api_key")])]), status: 401)
         }
         if let refused = refused() { return refused }
+        if pictures > 0, noPictures { return .json(.object(["error": .object(["message": .string("image input is not supported")])]), status: 400) }
         guard let model = body["model"].string, model == Self.model else {
             return .json(.object(["error": .object(["message": .string("The model `\(body["model"].string ?? "")` does not exist")])]), status: 404)
         }

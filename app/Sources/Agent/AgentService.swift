@@ -35,8 +35,8 @@ struct AgentService: Sendable {
     let transcriber: Transcriber
     /// 本地模型：语义搜索的下载、向量服务（搜索第 04 张）
     let semantic: SemanticSetup
-    /// 本地模型：本地语音识别的下载、语音识别服务（视频转文字第 03 张）
-    let speech: SpeechSetup
+    /// 本地模型：本地语音识别（视频转文字第 03 张）、识别图片文字（图片文字第 01 张）的下载和服务
+    let speech: SpeechSetup, pictures: PicturesSetup
     /// 新存的马上算向量（搜索第 05 张）
     let semanticWorker: SemanticWorker
     /// 知识库里「找」用的索引和向量（检查也用：等它做完）
@@ -76,7 +76,7 @@ struct AgentService: Sendable {
     let oldCovers: Task<Void, Never>
     /// 开后台时看上回导入旧推文要不要接着导的那一下（检查等它读完上回的记录，再自己另开导入器导，见 TestAgent.start）
     let importResumed: Task<Void, Never>
-    private let server: HTTPServer
+    let server: HTTPServer
 
     struct PortTaken: Error, CustomStringConvertible {
         let port: UInt16
@@ -110,25 +110,21 @@ struct AgentService: Sendable {
     /// settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
     /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
     /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久，insPages、insPace 是 Instagram 的
-    /// promptPace 是整理提示词那件活隔多久再来；promptEyes 是配图用的看图模型，不写就是语义搜索那个
+    /// promptPace 是整理提示词那件活隔多久再来；promptEyes 是配图用的看图模型，不写就是语义搜索那个；pictureSource 是识别图片文字的模型从哪下、用哪个脚本
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
-                      network: URLSessionConfiguration = Downloads.network,
-                      eventsHold: Duration = .seconds(WindowAPI.holdSeconds),
+                      network: URLSessionConfiguration = Downloads.network, eventsHold: Duration = .seconds(WindowAPI.holdSeconds),
                       linkEndpoints: XLinkClient.Endpoints = .live, wechatEndpoints: WechatVideos.Endpoints = .live,
                       shortLinks: ShortLinks.Endpoints = .live, gitHub: GitHubClient.Endpoints = .live, gitHubPace: CollectQueue.Pace = .init(),
                       starPace: StarFollower.Pace = .init(), starSecrets: any AISecrets = KeychainSecrets.gitHubStars,
-                      secrets: any AISecrets = KeychainSecrets.live,
-                      phoneList: PhoneList? = nil, phoneEvery: Duration = .seconds(10),
+                      secrets: any AISecrets = KeychainSecrets.live, phoneList: PhoneList? = nil, phoneEvery: Duration = .seconds(10),
                       telegramSecrets: any AISecrets = KeychainSecrets.telegram, telegramBase: URL = TelegramBot.live,
                       telegramRetry: Duration = .seconds(30), backupSecrets: any AISecrets = KeychainSecrets.backup,
-                      speechSecrets: any AISecrets = KeychainSecrets.transcribe, transcribeChunk: Double = 600,
-                      restic: URL? = Restic.bundled, sftpCommand: String? = nil,
-                      backupNotifier: any BackupNotifier = SilentNotifier(), backupEvery: Duration = .seconds(60),
+                      speechSecrets: any AISecrets = KeychainSecrets.transcribe, transcribeChunk: Double = 600, restic: URL? = Restic.bundled,
+                      sftpCommand: String? = nil, backupNotifier: any BackupNotifier = SilentNotifier(), backupEvery: Duration = .seconds(60),
                       restart: @escaping @Sendable () -> Void = {}, restoreRetry: Duration = Restorer.retryAfter,
-                      backfillPace: BackfillPace = .live,
-                      semanticSources: SemanticSources = .live, embeddingScript: URL? = EmbeddingService.bundledScript,
+                      backfillPace: BackfillPace = .live, semanticSources: SemanticSources = .live, embeddingScript: URL? = EmbeddingService.bundledScript,
                       embeddingIdle: Duration = .seconds(600), photoCalm: Duration = .seconds(2), semanticRetry: Duration = .seconds(5),
                       speechSources: ModelDownloads = SpeechSources.live, speechScript: URL? = SpeechSetup.bundledScript, speechIdle: Duration = .seconds(600),
                       machine: (@Sendable () -> BackupSchedule.Machine)? = nil, queueEvery: Duration = .seconds(60),
@@ -145,7 +141,7 @@ struct AgentService: Sendable {
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
                       insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace, translatePace: AutoTranslator.Pace = .init(),
-                      promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil,
+                      promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil, pictureSource: PicturesSetup.Source = .live,
                       assistantLimits: Assistant.Limits = .init(), askPace: AskPace = AskPace()) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
@@ -199,6 +195,9 @@ struct AgentService: Sendable {
         let memoryGate = MemoryGate(memory, hold: searchHold)
         let speech = SpeechSetup(library: library, downloads: speechSources, download: modelDownload, turns: runtimeTurns, idle: speechIdle, script: speechScript,
                                  memory: memoryGate)
+        // 认图里的字：设置里选的哪一种就用哪一种
+        let pictures = PicturesSetup(library: library, source: pictureSource, download: modelDownload, turns: runtimeTurns, memory: memoryGate)
+        let reader = ChosenPictures(models: ai, local: pictures)
         let speechSettings = SpeechSettings(library: library, secrets: speechSecrets, network: network, local: speech, pace: askPace)
         let translator = Translator()
         let transcriber = Transcriber(library: library, settings: speechSettings, fetcher: downloads.fetcher, tidier: TranscriptTidier(),
@@ -216,15 +215,17 @@ struct AgentService: Sendable {
         let photoFiler = PhotoFiler(library: library, setup: semantic, calm: photoCalm)
         let categoryFinder = CategoryFinder(library: library, models: ai)
         // 知识库的「拆」：照队伍一件一件做；视频没转过文字的先排给转文字那件活
-        let extractor = Extractor(library: library, models: ai, transcribe: { [transcriber] ids in _ = try await transcriber.startMany(ids, tools: false) })
+        let extractor = Extractor(library: library, models: ai, reader: reader,
+                                  transcribe: { [transcriber] ids in _ = try await transcriber.startMany(ids, tools: false) })
         // 拆出来的归进知识树、写成正文；查证时顺带看看用户别的收藏里有没有说同一件事的
         let search = SemanticSearch(library: library, setup: semantic, hold: eventsHold)
         let settler = Settler(library: library, models: ai, web: settleWeb ?? WebQuotes(network: network),
-                              near: { (try? await search.near($0, limit: 12)) ?? [] }, finder: knowledgeFinder, online: settleOnline, pace: settlePace)
+                              near: { (try? await search.near($0, limit: 12)) ?? [] }, finder: knowledgeFinder, pictures: reader, online: settleOnline,
+                              pace: settlePace)
         // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）；换了模型、标签表以后全部重新整理（第 16 张）
         let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
         let promptMatcher = PromptMatcher(library: library, eyes: promptEyes ?? SemanticEyes(setup: semantic))
-        let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, matcher: promptMatcher, pace: promptPace)
+        let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, matcher: promptMatcher, reader: reader, pace: promptPace)
         let autoTranslator = AutoTranslator(library: library, models: ai, translator: translator, pace: translatePace)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
@@ -271,7 +272,7 @@ struct AgentService: Sendable {
             let categories = CategoryRoutes(library: library)
             let knowledge = KnowledgeRoutes(library: library, finder: knowledgeFinder, settler: settler, more: .init(library: library, search: search))
             let knowledgeFind = KnowledgeFindRoutes(finder: knowledgeFinder)
-            let extracts = ExtractRoutes(desk: desk, trials: ExtractTrials(library: library, models: ai))
+            let extracts = ExtractRoutes(desk: desk, trials: ExtractTrials(library: library, models: ai, reader: reader))
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
             let authors = AuthorRoutes(library: library)
             let comments = CommentRoutes(library: library)
@@ -291,8 +292,8 @@ struct AgentService: Sendable {
             let homeDesk = ProjectHomeDesk(library: library)
             let homeRoutes = ProjectHomeRoutes(desk: homeDesk, library: library), tagRoutes = TagRoutes(desk: homeDesk, library: library)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
-            let promptRoutes = PromptRoutes(gatherer: promptGatherer, translator: autoTranslator.prompts, trial: PromptTrial(library: library, models: ai),
-                                            library: library)
+            let promptRoutes = PromptRoutes(gatherer: promptGatherer, translator: autoTranslator.prompts,
+                                            trial: PromptTrial(library: library, models: ai, reader: reader), library: library)
             let backfill = BackfillRoutes(library: library, slow: slow, downloads: downloads, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
             let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)
@@ -300,7 +301,7 @@ struct AgentService: Sendable {
             let exports = ExportRoutes(exporter: exporter)
             let transcribe = TranscribeRoutes(settings: speechSettings, transcriber: transcriber)
             let youtubeToolRoutes = YouTubeToolsRoutes(tools: youtubeTools)
-            let local = LocalModelRoutes(semantic: semantic, speech: speech, queue: localQueue, storage: storage)
+            let local = LocalModelRoutes(semantic: semantic, speech: speech, pictures: pictures, queue: localQueue, storage: storage)
             let startList = StartRoutes(library: library, ai: ai, importer: importer, semantic: semantic)
             let stats = StatsRoutes(library: library)
             // 设置「排版样式」（公众号这条线第 10 张）另给 typeset
@@ -433,68 +434,18 @@ struct AgentService: Sendable {
         Task { await shotFinder.resume() }
         // 上回点了「查找」还没找完、没停下：接着找
         Task { await categoryFinder.wake() }
-        // 上回点了「下载」本地语音识别还没下好、没暂停：接着下
-        Task { await speech.resume() }
+        // 上回点了「下载」本地语音识别、识别图片文字还没下好、没暂停：接着下
+        Task { await (speech.resume(), pictures.resume()) }
         // 本地处理队列每分钟看一回：能用了补队伍，到时段了按门铃
         Task { await localQueue.resume() }
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot,
                             gitHubCollector: gitHubCollector, biliCollector: biliCollector, insCollector: insCollector, stars: stars, backups: backups,
                             scheduler: scheduler, restorer: restorer, importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber,
-                            semantic: semantic, speech: speech,
-                            semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
-                            categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter, promptGatherer: promptGatherer,
-                            promptMatcher: promptMatcher, autoTranslator: autoTranslator, assistant: assistant, reworker: reworker, coverPainter: coverPainter,
-                            shotFinder: shotFinder, localQueue: localQueue, port: server.port,
-                            pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
+                            semantic: semantic, speech: speech, pictures: pictures, semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder,
+                            filer: filer, photoFiler: photoFiler, categoryFinder: categoryFinder, extractor: extractor, settler: settler,
+                            introWriter: introWriter, promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator,
+                            assistant: assistant, reworker: reworker, coverPainter: coverPainter, shotFinder: shotFinder, localQueue: localQueue,
+                            port: server.port, pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
-    }
-
-    /// 只有检查用（正式的后台是整个进程退掉）。各样是一件件停的，回的这件活做完才真停了
-    @discardableResult
-    func stop() -> Task<Void, Never> {
-        server.stop()
-        sharingServer?.stop()
-        // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
-        oldVideos.cancel()
-        oldCovers.cancel()
-        return Task { [links, inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
-                transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, promptGatherer, promptMatcher, autoTranslator, assistant, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
-            await pageParts.stop()
-            await links.videos.stop()
-            await covers.stop()
-            await inbox.stop()
-            await bot.stop()
-            await stars.stop()
-            await gitHubCollector.stop()
-            await biliCollector.stop()
-            await insCollector.stop()
-            await scheduler.stop()
-            await backups.stop()
-            await restorer.stop()
-            await importer.stop()
-            await higithub.stop()
-            await slow.stop()
-            await exporter.stop()
-            await transcriber.stop()
-            await localQueue.stop()
-            await semanticWorker.stop()
-            await knowledgeFinder.stop()
-            await filer.stop()
-            await photoFiler.stop()
-            await extractor.stop()
-            await settler.stop()
-            await introWriter.stop()
-            await promptGatherer.stop()
-            await promptMatcher.stop()
-            await autoTranslator.stop()
-            await assistant.stop()
-            await reworker.stop()
-            await coverPainter.stop()
-            await shotFinder.stop()
-            await categoryFinder.stop()
-            await semantic.stop()
-            await speech.stop()
-        }
     }
 }

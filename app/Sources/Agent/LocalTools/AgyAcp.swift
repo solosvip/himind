@@ -39,6 +39,7 @@ enum AgyAcp {
         private let signIn: String
         private let system: String
         private let question: String
+        private let pictures: [AIClient.Picture]
         private let model: String?
         private let work: URL
         private let maxText: Int
@@ -63,10 +64,10 @@ enum AgyAcp {
             case setModel
         }
 
-        init(_ spec: LocalToolSpec, system: String, question: String, model: String?, work: URL, maxText: Int,
+        init(_ spec: LocalToolSpec, system: String, question: String, pictures: [AIClient.Picture] = [], model: String?, work: URL, maxText: Int,
              heard: @escaping AIClient.Heard = { _ in }) {
             (name, signIn, self.system, self.question, self.work, self.maxText) = (spec.name, spec.signIn, system, question, work, maxText)
-            self.model = model
+            (self.model, self.pictures) = (model, pictures)
             self.heard = heard
             send(.initialize, "initialize", AgyAcp.hello)
         }
@@ -151,7 +152,7 @@ enum AgyAcp {
 
         /// 问：一行固定的话，要处理的内容是附带的文本
         private func ask() {
-            send(.prompt, "session/prompt", ["sessionId": session, "prompt": AgyAcp.prompt(AgyAcp.lead, question, work)])
+            send(.prompt, "session/prompt", ["sessionId": session, "prompt": AgyAcp.prompt(AgyAcp.lead, question, work, pictures)])
         }
 
         /// 收完了（答完或者出错）：不再给它写，停掉它

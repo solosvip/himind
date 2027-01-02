@@ -31,7 +31,7 @@ test('停着的写停在哪；没下成的写停在哪、为什么；没下、�
 
 test('要下的几样加起来就是写出来的大小（行上「下载 5.4 GB」、了解更多里「需下载 5.4 GB」和详细信息里的几样对得上）', () => {
   for (const copy of Object.values(MODEL_COPY)) {
-    const sum = copy.parts.reduce((total, [, size]) => total + parseFloat(size), 0);
+    const sum = copy.parts.reduce((total, [, size]) => total + parseFloat(size) / (size.endsWith('MB') ? 1000 : 1), 0);
     expect(`${sum.toFixed(1)} GB`).toBe(copy.size);
   }
 });

@@ -48,7 +48,7 @@ export function modelOptions(tool: AILocalTool, chosen: string | undefined): Sel
 
 /** 功能分配的下拉框：不使用，再分几段——快速决策的先列决策模型（只有它能用），别的功能不列；
  * 本机 AI 工具（最前面是 ChatGPT，account 是 chatgptOption 给的；再是能用的命令行工具，加上这个功能正用着、眼下用不了的那个）、接口模型；哪段一个都没有就不出那段。
- * 识别图片文字多一段「本机识别」排在最前面（own 是那个小模型的短话，「需下载 31 MB」）；
+ * 识别图片文字多一段「本机识别」排在最前面（own 是那个小模型的短话，「需下载 0.3 GB」）；
  * 重做封面只能用图片生成模型，只列它们；语义搜索只能用本地模型（own 是它这会儿用不了的短话，「未下载」）和向量模型 */
 export function featureOptions(
   ai: AIModels,

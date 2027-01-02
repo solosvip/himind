@@ -19,11 +19,11 @@ import { fakeSharing, sharingScene, type FakeSharingControls } from './fakeShari
 import { later } from './pace';
 
 /** 每个模型要下几样（和 settings 模块里列的一样多） */
-const PARTS: Record<ModelKey, number> = { semantic: 3, asr: 3, pictures: 2 };
+const PARTS: Record<ModelKey, number> = { semantic: 3, asr: 3, pictures: 3 };
 /** 下好以后占多少（照 settings 模块里写的大小） */
-const BYTES: Record<ModelKey, number> = { semantic: 5_400_000_000, asr: 3_100_000_000, pictures: 31_000_000 };
-/** 干活时约占多少内存（和后台 SemanticSetup.memory、SpeechSetup.memory 一样） */
-const MEMORY: Record<ModelKey, number> = { semantic: 6_000_000_000, asr: 4_500_000_000, pictures: 500_000_000 };
+const BYTES: Record<ModelKey, number> = { semantic: 5_400_000_000, asr: 3_100_000_000, pictures: 300_000_000 };
+/** 干活时约占多少内存（和后台 SemanticSetup、SpeechSetup、PicturesSetup 的 memory 一样） */
+const MEMORY: Record<ModelKey, number> = { semantic: 6_000_000_000, asr: 4_500_000_000, pictures: 1_200_000_000 };
 const STEP = 4;
 const QUEUE_STEP = 121;
 

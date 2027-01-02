@@ -68,10 +68,28 @@ struct ModelDownloads: Sendable {
     /// 模型从哪几个地方下（前一个下不动换下一个）
     var model: [ModelSource]
     var modelID: String
+    /// 模型分在几处放着的（认图的找字、认字各一处）：各放进哪个文件夹、编号是什么；不写就是 modelID 那一处
+    var parts: [Part]? = nil
     /// 资料库「模型」里的文件夹名
     var modelFolder: String { String(modelID.split(separator: "/").last ?? "") }
     /// 各样大概多大（实测，按 1000 进位）：算总的百分之几用，下好的实际大小以磁盘为准
     var sizes: Sizes
+
+    struct Part: Sendable {
+        var folder: String
+        var id: String
+
+        /// 在模型文件夹里的哪儿
+        func path(_ file: String) -> String { folder.isEmpty ? file : folder + "/" + file }
+    }
+
+    var places: [Part] { parts ?? [.init(folder: "", id: modelID)] }
+
+    /// 清单里的一个文件去哪下：是哪一处的、在那里叫什么
+    func place(of path: String) -> (id: String, file: String) {
+        guard let part = parts?.first(where: { path.hasPrefix($0.folder + "/") }) else { return (modelID, path) }
+        return (part.id, String(path.dropFirst(part.folder.count + 1)))
+    }
 
     struct Sizes: Sendable {
         var python: Int64

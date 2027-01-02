@@ -9,6 +9,7 @@ extension Library {
         switch key {
         case .semantic: "semantic_search"
         case .asr: "local_speech"
+        case .pictures: "local_pictures"
         }
     }
 

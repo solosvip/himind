@@ -41,6 +41,8 @@ extension Library {
         var agreedChecks: [String] = []
         /// 同意过把全部收藏和知识库的文字发给谁算向量（待定第 303 张）
         var agreedVectors: [String] = []
+        /// 同意过把新收藏的图片发给谁认字（图片文字第 01 张）
+        var agreedPictures: [String] = []
         /// 用户关掉了「AI 填写收藏原因」
         var reasonsOff = false
 
@@ -102,6 +104,7 @@ extension Library.StoredAIModels {
         agreedReasons = try values.decodeIfPresent([String].self, forKey: .agreedReasons) ?? []
         agreedChecks = try values.decodeIfPresent([String].self, forKey: .agreedChecks) ?? []
         agreedVectors = try values.decodeIfPresent([String].self, forKey: .agreedVectors) ?? []
+        agreedPictures = try values.decodeIfPresent([String].self, forKey: .agreedPictures) ?? []
         reasonsOff = try values.decodeIfPresent(Bool.self, forKey: .reasonsOff) ?? false
     }
 }

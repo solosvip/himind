@@ -17,7 +17,7 @@ actor ExtractTrials {
     private var trials: [String: Trial] = [:]
     private var count = 0
 
-    init(library: Library, models: AIModelBook, reader: any PictureReading = PictureReader(), idle: TimeInterval = 60) {
+    init(library: Library, models: AIModelBook, reader: any PictureReading = MacPictureReader(), idle: TimeInterval = 60) {
         self.library = library
         self.models = models
         self.reader = reader

@@ -22,7 +22,7 @@ let package = Package(
         .executableTarget(name: "Shell", dependencies: ["Shared"]),
         // 向量服务的 Python 脚本不进编译：打包时放进 himind.app 的 Contents/Resources（工具/打包应用.sh，搜索第 04 张）
         .executableTarget(name: "Agent", dependencies: ["Shared", .product(name: "libwebp", package: "libwebp-Xcode")],
-                          exclude: ["Semantic/embedding_service.py", "Transcribe/speech_service.py"]),
+                          exclude: ["Semantic/embedding_service.py", "Transcribe/speech_service.py", "Pictures/picture_service.py"]),
         .testTarget(name: "SharedTests", dependencies: ["Shared"]),
         .testTarget(name: "ShellTests", dependencies: ["Shell"]),
         // 备份的检查用的小工具（把 restic 的钥匙换成最轻的），检查跑的时候照路径叫，不进编译

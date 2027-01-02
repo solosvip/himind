@@ -89,7 +89,7 @@ struct PromptTrial: Sendable {
 
     let library: Library
     let models: AIModelBook
-    var reader: any PictureReading = PictureReader()
+    var reader: any PictureReading = MacPictureReader()
 
     func spot(_ id: Int64, _ questions: [String]) async throws -> Spotted {
         guard let decider = try await models.decider() else {

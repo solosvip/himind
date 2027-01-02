@@ -38,7 +38,7 @@ describe('后台回的设置页那几条网页都读得懂', () => {
       webDot: false,
       webDotHidden: ['juejin.cn', 'sspai.com'],
       photoFiling: false,
-      automatic: { filing: false, intros: true, prompts: true, check: true, drill: true, web: true },
+      automatic: { filing: false, pictures: true, intros: true, prompts: true, check: true, drill: true, web: true },
     });
     // 旧后台没写改过的快捷键：算没改过；写的不是字：读不懂（待定第 40 张）
     expect(parseSettings({ ...samples.settings, shortcuts: undefined })?.shortcuts).toEqual({});

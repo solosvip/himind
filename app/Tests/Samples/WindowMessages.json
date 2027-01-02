@@ -2379,7 +2379,7 @@
     "web_dot": false,
     "web_dot_hidden": ["juejin.cn", "sspai.com"],
     "photo_filing": false,
-    "automatic": {"filing": false, "intros": true, "prompts": true, "check": true, "drill": true, "web": true},
+    "automatic": {"filing": false, "pictures": true, "intros": true, "prompts": true, "check": true, "drill": true, "web": true},
     "image_quality": 90,
     "image_quality_max": 95,
     "image_quality_min": 70,
@@ -3512,10 +3512,12 @@
       "claude"
     ],
     "to_agree_checks": ["m1a2b3c4d"],
+    "to_agree_pictures": ["claude"],
     "to_agree_vectors": ["m4b5c6d7e"],
     "letters": 862000,
     "uses": {
       "quickDecide": "m9c8d7e6f",
+      "readPictures": "mac",
       "semanticSearch": "semantic",
       "translate": "m1a2b3c4d",
       "tidyTranscript": "codex"
@@ -5312,6 +5314,17 @@
           "done": 52000000,
           "total": 2500000000
         }
+      },
+      {
+        "bytes": 306000000,
+        "key": "pictures",
+        "on": true,
+        "part": 2,
+        "progress": 100,
+        "running": true,
+        "state": "ready",
+        "memory": 1200000000,
+        "updating": false
       }
     ],
     "queue": {

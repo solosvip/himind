@@ -36,6 +36,7 @@ struct TestAgent {
     /// semanticSources：语义搜索从哪下（不写是真的那一套，检查不上网，一下就当网断了；下载的检查给 FakeModelServer 的），
     /// 向量服务用假的（工具/全链路检查/假向量服务.py），闲 embeddingIdle 就退出；speechSources、speechIdle 是本地语音识别的那两样
     /// （视频转文字第 03 张，下载的检查给 FakeModelServer.startSpeech 的），语音识别服务用假的（工具/全链路检查/假语音识别服务.py）
+    /// pictureSource：识别图片文字的模型从哪下、用哪个脚本（图片文字第 01 张，下载的检查给 FakeModelServer.startPictures 的）
     /// coverShot：网页的原版怎么拍成封面，默认当拍不出封面（不开窗口）；看截图封面的检查给假的
     /// settleWeb：归进知识树查证时打开的网页，不写就打不开（不上网），查证的检查给 FakeWebsite 的；settlePace：隔多久再来，默认用户刚改过、刚存进来也不歇
     /// bili：假的哔哩哔哩视频服务器和接口（FakeBiliServer）；biliPages、biliPace：手机发来的哔哩哔哩链接去哪问（FakeBiliPages）、歇多久；
@@ -74,6 +75,7 @@ struct TestAgent {
                       insPages: PublicPages.Endpoints = .nobody,
                       insPace: CollectQueue.Pace = .init(gap: 0, tooFast: [1], offline: [0.2]),
                       promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil,
+                      pictureSource: PicturesSetup.Source = .init(downloads: PictureSources.live, script: fakePictures),
                       translates: Bool = false, translatePace: AutoTranslator.Pace = .init(),
                       assistantLimits: Assistant.Limits = .init(), askPace: AskPace = .once) async throws -> TestAgent {
         let fresh = library == nil
@@ -111,7 +113,7 @@ struct TestAgent {
                                            // 哔哩哔哩：不给假的就指着连不上的地址（绝不连真的哔哩哔哩）
                                            biliPlays: bili?.plays(now: { clock.date }), biliAPI: bili?.api ?? URL(string: "http://127.0.0.1:9")!,
                                            biliPages: biliPages, biliPace: biliPace, insPages: insPages, insPace: insPace,
-                                           translatePace: translatePace, promptPace: promptPace, promptEyes: promptEyes,
+                                           translatePace: translatePace, promptPace: promptPace, promptEyes: promptEyes, pictureSource: pictureSource,
                                            assistantLimits: assistantLimits, askPace: askPace)
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
@@ -124,6 +126,9 @@ struct TestAgent {
     static let fakeEmbedding = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../工具/全链路检查/假向量服务.py").standardizedFileURL
     /// 假语音识别服务的脚本
     static let fakeSpeech = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../工具/全链路检查/假语音识别服务.py").standardizedFileURL
+
+    /// 假认图服务的脚本
+    static let fakePictures = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../工具/全链路检查/假认图服务.py").standardizedFileURL
 
     func stop(keepLibrary: Bool = false) {
         let stopping = agent.stop()

@@ -39,13 +39,17 @@ public enum AIModelAPI {
     public static let maxPrice = 1000.0
     /// 语义搜索分给本机下载的那个模型时写的编号（和 LocalModelAPI.Key.semantic 一样）
     public static let localVectors = "semantic"
-    /// 语义搜索选了「不使用」，后台存着的写法；回给窗口的名单里没有它
+    /// 识别图片文字不找模型的两种：Mac 自带的文字识别（没选过就是它）、本机下载的小模型（和 LocalModelAPI.Key.pictures 一样）
+    public static let (macPictures, localPictures) = ("mac", "pictures")
+    /// 语义搜索、识别图片文字选了「不使用」，后台存着的写法；回给窗口的名单里没有它
     public static let unused = "off"
 
     /// 用得到模型的功能
     public enum Feature: String, Codable, Sendable, CaseIterable {
         /// 外文翻译（第 23 张工单）
         case translate
+        /// 识别图片文字（图片文字第 01 张）：能用 Mac 自带的、本机下载的小模型，或者看得懂图的模型；选模型以前要用户点一回同意
+        case readPictures
         /// 整理视频文字（视频转文字第 05 张）
         case tidyTranscript
         /// 快速决策：判断一条收藏该放进哪个分类（快速决策和技能第 10 张）。只有它能用决策模型，也只有它选用以前要用户点一回同意
@@ -164,11 +168,13 @@ public enum AIModelAPI {
         public var toAgreeChecks: [String]
         /// 用来语义搜索以前还要同意的那几个向量模型：全部收藏和知识库的文字都要发过去
         public var toAgreeVectors: [String]
+        /// 用来识别图片文字以前还要同意的那几个：新收藏的图片会发过去
+        public var toAgreePictures: [String]
         /// 那一回大约发多少个字；没有要同意的不数
         public var letters: Int?
         public init(models: [Model], uses: [String: String], toolModels: [String: String] = [:], efforts: [String: Effort] = [:], local: [LocalTool] = [],
                     searching: Bool = false, looked: [String] = [], toAgree: [String] = [], toAgreeChecks: [String] = [], toAgreeVectors: [String] = [],
-                    letters: Int? = nil) {
+                    toAgreePictures: [String] = [], letters: Int? = nil) {
             self.models = models
             self.uses = uses
             self.toolModels = toolModels
@@ -179,6 +185,7 @@ public enum AIModelAPI {
             self.toAgree = toAgree
             self.toAgreeChecks = toAgreeChecks
             self.toAgreeVectors = toAgreeVectors
+            self.toAgreePictures = toAgreePictures
             self.letters = letters
         }
     }
@@ -275,7 +282,7 @@ public enum AIModelAPI {
         public var toolModel: String?
         /// 思考深度；不写是用默认。决策模型、图片生成模型、Antigravity（深浅写在它的模型名里）不能写
         public var effort: Effort?
-        /// 用户点了同意：文字可以发给这一家（选给快速决策、每日检查、语义搜索时看它）。没同意过又没写 true 的回 409
+        /// 用户点了同意：文字可以发给这一家（选给快速决策、每日检查、语义搜索、识别图片文字时看它）。没同意过又没写 true 的回 409
         public var agree: Bool
         public init(feature: String, model: String?, toolModel: String? = nil, effort: Effort? = nil, agree: Bool = false) {
             self.feature = feature

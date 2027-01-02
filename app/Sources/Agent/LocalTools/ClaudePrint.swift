@@ -35,14 +35,16 @@ enum ClaudePrint {
         private let stream: Stream
         private let web: Bool
 
-        init(system: String, question: String, model: String?, effort: AIModelAPI.Effort? = nil, web: Bool = false, folder: URL, maxText: Int,
+        /// 有图的一问照开着说的那样一行 JSON 给（ClaudeTalk）：平常那样只收得下字
+        init(system: String, question: String, pictures: [AIClient.Picture] = [], model: String?, effort: AIModelAPI.Effort? = nil, web: Bool = false,
+             folder: URL, maxText: Int,
              heard: @escaping AIClient.Heard = { _ in }) throws {
             let systemFile = folder.appending(path: "himind-system.txt")
             try Data(system.utf8).write(to: systemFile)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: systemFile.path)
-            arguments = ClaudePrint.arguments(systemFile: systemFile, model: model, effort: effort, web: web)
+            arguments = ClaudePrint.arguments(systemFile: systemFile, model: model, effort: effort, web: web) + (pictures.isEmpty ? [] : ClaudePrint.talking)
             self.web = web
-            feed = ProgramRun.Feed(Data(question.utf8))
+            feed = ProgramRun.Feed(pictures.isEmpty ? Data(question.utf8) : try ClaudePrint.line(question, pictures))
             stream = Stream(maxText: maxText, said: heard)
         }
 

@@ -21,12 +21,14 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
       { id: 'm4b5c6d7e', name: '按意思找', url: 'https://api.openai.com/v1', model: 'text-embedding-3-small', hasKey: true, embedding: true },
     ],
     // 待定第 303 张：语义搜索用着本机那个，它不在名单里
-    uses: { translate: 'm1a2b3c4d', tidyTranscript: 'codex', quickDecide: 'm9c8d7e6f', semanticSearch: 'semantic' },
+    uses: { translate: 'm1a2b3c4d', tidyTranscript: 'codex', quickDecide: 'm9c8d7e6f', semanticSearch: 'semantic', readPictures: 'mac' },
     toAgree: ['m1a2b3c4d', 'claude'],
     // 助手第 09 张：选给每日检查的另外问一回
     toAgreeChecks: ['m1a2b3c4d'],
     // 待定第 303 张：选给语义搜索的又另外问一回，写明大约多少字
-    toAgreePictures: [], toAgreeVectors: ['m4b5c6d7e'],
+    toAgreeVectors: ['m4b5c6d7e'],
+    // 图片文字第 01 张：识别图片文字默认用 Mac 自带的；换成看图的模型以前又另外问一回
+    toAgreePictures: ['claude'],
     letters: 862000,
     // 第 07 张：模型跟着功能走，校对分给了 Codex（找不到了），选的模型照样记着
     toolModels: { tidyTranscript: 'gpt-5.5' },

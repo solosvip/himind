@@ -1,9 +1,9 @@
 import Foundation
 
 // 本地模型（搜索第 04 张，规格 .scratch/搜索/spec.md 用户故事 1～3、7）：只在这台电脑上跑的模型下到哪一步、开没开，设置「模型」那一页用。
-// 两个模型，各一行：语义搜索（semantic）打开时把运行环境（uv、Python、PyTorch 和库）和向量模型下进资料库的「运行环境」「模型」，
+// 三个模型，各一行：语义搜索（semantic）打开时把运行环境（uv、Python、PyTorch 和库）和向量模型下进资料库的「运行环境」「模型」，
 // 下好以后要用时起向量服务、闲 10 分钟自己退出；本地语音识别（asr，视频转文字第 03 张）一样，下的是 MLX 和库、Qwen3-ASR 1.7B，
-// 转文字时起语音识别服务。uv 和 Python 两个模型共用一份。
+// 转文字时起语音识别服务；识别图片文字（pictures，图片文字第 01 张）下的是百度开源的 PP-OCRv6 小号。uv 和 Python 几个模型共用一份。
 // 本地处理队列（搜索第 06 张，设置「本地处理」那一页）：语义搜索要算、又不急的什么时候算，算到哪了；一条收藏「现在处理」插到最前。
 // 网页经外框转过来（docs/adr/0007），后台只收不带 Origin 的。网页那边照同一份写（web/src/bridge/lib/localProtocol.ts），样例在 app/Tests/Samples/WindowMessages.json。
 public enum LocalModelAPI {
@@ -19,6 +19,8 @@ public enum LocalModelAPI {
 
     public enum Key: String, Codable, Sendable, CaseIterable {
         case semantic, asr
+        /// 识别图片文字（图片文字第 01 张）
+        case pictures
     }
 
     /// download 开始下（没下、没下成时）；pause、resume 暂停、接着下；on、off 下好以后开关（off 顺带让向量服务退出）；

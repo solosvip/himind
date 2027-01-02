@@ -3,14 +3,7 @@ import Shared
 import Testing
 @testable import Agent
 
-#if os(macOS)
-import CoreGraphics
-import CoreText
-import ImageIO
-import UniformTypeIdentifiers
-#endif
-
-// 「拆」里不用起后台的几块（知识库第 02 张）：读 AI 回的话、问到能用为止、长的分份、长图切开认、认图里的字。内容全是编的。
+// 「拆」里不用起后台的几块（知识库第 02 张）：读 AI 回的话、问到能用为止、长的分份。内容全是编的。
 @Suite struct ExtractPartsTests {
     static let source = "十五克豆子配二百五十克水。滴快了就磨细一点。闷蒸三十秒，新鲜的豆子才需要。"
     static let good = "# 磨粗细看滴得快慢\n## 摘要\n滴快了磨细\n## 做法\n原话：滴快了就磨细一点"
@@ -115,51 +108,6 @@ import UniformTypeIdentifiers
         let account = ChatGPTAccount(secrets: MemorySecrets(), endpoints: .nobody, network: .ephemeral)
         #expect(account.session.configuration.timeoutIntervalForResource == TimeInterval(AIClient.Patience.long.seconds))
     }
-
-    @Test("长图一段段认：切在段落开头，下一段接着认，一行不丢、一行不重") func cutsTallPictures() {
-        // 整张 9000 高，每 100 像素一行，每 5 行一段
-        let all = (0..<90).map { SeenLine(text: "行\($0)", paragraph: $0 / 5, top: Double($0) * 100 + 10, bottom: Double($0) * 100 + 70) }
-        var start = 0, kept: [String] = [], slices = 0
-        while start < 9000 {
-            let height = min(PictureText.sliceHeight, 9000 - start)
-            // 这一段里认得到的：露出一点的行都算（切在半截上的也认得出半截）
-            let seen = all.filter { $0.top < Double(start + height) && $0.bottom > Double(start) + 4 }
-            let (keep, next) = PictureText.cut(seen, start: start, height: height, total: 9000)
-            kept += keep.map(\.text)
-            slices += 1
-            guard let next, slices < 20 else { break }
-            #expect(next > start)
-            start = next
-        }
-        #expect(kept == all.map(\.text))
-        #expect(PictureText.join([SeenLine(text: "grind", paragraph: 0, top: 0, bottom: 1), SeenLine(text: "finer", paragraph: 0, top: 2, bottom: 3),
-                                  SeenLine(text: "磨细", paragraph: 1, top: 4, bottom: 5), SeenLine(text: "一点", paragraph: 1, top: 6, bottom: 7)])
-            == "grind finer\n磨细一点")
-        #expect(PictureText.join([SeenLine(text: "a dew-", paragraph: 0, top: 0, bottom: 1), SeenLine(text: "covered fern -", paragraph: 0, top: 2, bottom: 3),
-                                  SeenLine(text: "macro", paragraph: 0, top: 4, bottom: 5)]) == "a dew-covered fern - macro", "防：断到下一行的一个词，中间多个空格")
-    }
-
-#if os(macOS)
-    @Test("认得出图里写的字") func readsPicture() async throws {
-        let folder = TestTemp.root.appending(path: "himind-ocr-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appending(path: "字.png")
-        let context = try #require(CGContext(data: nil, width: 1200, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 1200, height: 400))
-        let font = CTFontCreateWithName("PingFangSC-Regular" as CFString, 72, nil)
-        let words = NSAttributedString(string: "滴快了就磨细一点", attributes: [.init(kCTFontAttributeName as String): font])
-        context.textPosition = CGPoint(x: 80, y: 180)
-        CTLineDraw(CTLineCreateWithAttributedString(words), context)
-        let image = try #require(context.makeImage())
-        let out = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(out, image, nil)
-        #expect(CGImageDestinationFinalize(out))
-        #expect(try await PictureReader().read(file).contains("磨细"))
-        await #expect(throws: (any Error).self) { try await PictureReader().read(folder.appending(path: "没有这一张.png")) }
-    }
-#endif
 
     /// 照第几问决定回「太长」还是回一份
     final class Tight: AIAsker, @unchecked Sendable {

@@ -5,7 +5,7 @@
 #   不登记开机自启；不签名（只有编译时自带的那层临时签名），只在检查里直接运行里面的程序，不装进「应用程序」。
 # 应用里：Contents/MacOS/Shell 外框（打开应用就是它）、Contents/MacOS/Agent 后台、Contents/MacOS/restic 备份程序（工具/取外部程序.sh 下的、核对过 SHA256）、
 # Contents/Resources/web 打包好的网页、Contents/Resources/embedding_service.py 向量服务的脚本（搜索第 04 张：后台用资料库里装好的 Python 跑它）、
-# Contents/Resources/speech_service.py 语音识别服务的脚本（视频转文字第 03 张，同上）、Assets.car 和 AppIcon.icns 应用图标（见下面编图标那步）、
+# Contents/Resources/speech_service.py 语音识别服务的脚本（视频转文字第 03 张，同上）、picture_service.py 认图服务的脚本（图片文字第 01 张，同上）、Assets.car 和 AppIcon.icns 应用图标（见下面编图标那步）、
 # Contents/Resources/浏览器插件 浏览器插件（不带它的检查；插件跟着himind走第 01 张：himind 每次启动把它放进自己的固定文件夹，Chrome 装那一份）。
 # 声明要读提醒事项时说的那句话（第 1 段第 25 张）：没有这一句系统不弹窗、直接不给；后台在同一个应用里，弹窗写的是 himind。
 # 声明是中文应用（待定第 43 张）：系统给网页画的右键菜单、存文件和选文件夹的面板照应用声明的语言画，不声明就当英文应用；后台在同一个应用里，跟着一起。
@@ -70,7 +70,7 @@ mkdir -p $app/Contents/MacOS $app/Contents/Resources
 cp $bin/Shell $bin/Agent $restic $app/Contents/MacOS/
 cp -R $web_built $app/Contents/Resources/web
 rm -rf $web_built
-cp $root/app/Sources/Agent/Semantic/embedding_service.py $root/app/Sources/Agent/Transcribe/speech_service.py $app/Contents/Resources/
+cp $root/app/Sources/Agent/{Semantic/embedding_service,Transcribe/speech_service,Pictures/picture_service}.py $app/Contents/Resources/
 # 浏览器插件：检查和访达留下的隐藏文件不带（固定文件夹里那份和它比，多一个 .DS_Store 也会整份换）
 plugin=$app/Contents/Resources/浏览器插件
 cp -R $root/浏览器插件 $plugin
