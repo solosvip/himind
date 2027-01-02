@@ -38,7 +38,7 @@ export interface BarUpperProps {
 }
 
 const OTHERS = {
-  ask: (q: string) => `向助手提问「${q}」`, list: (q: string) => `搜索「${q}」`, fill: (q: string) => `补充「${q}」并发送`,
+  ask: (q: string) => `向助手提问「${q}」`, list: (q: string) => `搜索「${q}」`,
 } as const;
 export const OTHER = 'other';
 export const sayKey = (text: string) => `say-${text}`;

@@ -40,7 +40,7 @@ export interface PlaceInput {
   moved: Moved | null;
   /** 收着的那一行有话要说：在做哪一步、答了什么 */
   telling?: boolean;
-  /** 摆着一屏等他点：没拉过的也能高到工具栏底下，一屏看得全 */
+  /** 它说完了，底下摆着他可能会回的几句：没拉过的也能高到工具栏底下，少滚一点 */
   tall?: boolean;
 }
 

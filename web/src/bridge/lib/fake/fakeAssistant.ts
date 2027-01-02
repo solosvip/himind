@@ -2,21 +2,20 @@
 // 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；「写成报告」写一份、看着报告说「再细一点」改选中的那一段（fakeReports.ts）；
 // 「上网查」指着网上的两页，「写一段」给一段够长的稿子；
 // 「归一下」归一遍类、「标星」「放进」点名改几条、带着标注的照着改那几处（fakeEdits.ts），开着主题、提示词说「这里写的不对」这类的改它（fakeKnowledgeEdits.ts）；
-// 「清空」「米灰」「打开备份设置」这类替他点（fakeDeeds.ts）；别的只回一句话。一起整理成知识库的一页走另外两条路（fakeKeep.ts）。
+// 「清空」「米灰」「打开备份设置」这类替他点（fakeDeeds.ts）；别的只回一句话。「存到知识库」和接着聊的几句照 fakeKeep.ts。
 // 一步步走：在想 → 在找 → 在读 → 写一半 → 答完（pace 的「assistant」管一步）。没给「助手」选模型照后台回 428。
 // 检查经 window.__fakeShell.assistant 摆布：talk 是现在这段，past 是收起来的；outcome 写了就照它收尾（没答成、换一段答话）。
 import {
-  ASSISTANT_DEED_PATH, ASSISTANT_FORM_PATH, ASSISTANT_KEEP_PATH, ASSISTANT_LINE_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_PATH,
+  ASSISTANT_DEED_PATH, ASSISTANT_KEEP_PATH, ASSISTANT_LINE_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_PATH,
   ASSISTANT_PATHS, ASSISTANT_REOPEN_PATH,
   ASSISTANT_SAY_PATH, ASSISTANT_STOP_PATH, ASSISTANT_UNDO_PATH, type AssistantNote, type AssistantPlace,
 } from '../assistantProtocol';
 import type { DeedChoice } from '../assistantDeeds';
-import type { FormChosen, FormPicks } from '../assistantForm';
 import type { WireItem } from '../protocol';
 import { fakeDeeds, type FakeDeedsAround, type WireDeed } from './fakeDeeds';
 import { topicNamed } from './fakeKnowledgeNames';
 import { fakeEdits, type FakeEditsAround } from './fakeEdits';
-import { fakeKeep, type FakeKeepAround, type WireForm } from './fakeKeep';
+import { fakeKeep, type FakeKeepAround } from './fakeKeep';
 import { fakeReports, type FakeReportsAround } from './fakeReports';
 import { later } from './pace';
 
@@ -40,7 +39,8 @@ interface WireLine {
   quote?: string;
   notes?: AssistantNote[];
   doing?: {
-    kind: 'think' | 'search' | 'web' | 'read' | 'tree' | 'write' | 'check' | 'revise' | 'change' | 'sort' | 'act' | 'alike' | 'weigh' | 'page' | 'proof';
+    kind: 'think' | 'search' | 'web' | 'read' | 'tree' | 'write' | 'check' | 'revise' | 'change' | 'sort' | 'act'
+      | 'picture' | 'speech' | 'alike' | 'page' | 'proof';
     what?: string;
     report?: number;
     edit?: number;
@@ -50,9 +50,7 @@ interface WireLine {
   refs: WireRef[];
   undo?: 'can' | 'done';
   deeds?: WireDeed[];
-  form?: WireForm;
   replies?: string[];
-  chosen?: FormChosen[];
   keep?: { items: readonly number[]; topic?: string };
 }
 
@@ -292,7 +290,6 @@ export function fakeAssistant(around: FakeAssistantAround) {
     const line: WireLine = {
       id: nextLine++, said, asked_at: new Date().toISOString(), state: 'running', answer: '', doing: { kind: 'think' }, refs: [], ...more,
     };
-    controls.talk.forEach((one) => delete one.form);
     controls.talk.push(line);
     return line;
   };
@@ -307,12 +304,13 @@ export function fakeAssistant(around: FakeAssistantAround) {
     halt();
     if (controls.talk.length) controls.past.unshift({ id: nextTalk++, lines: controls.talk });
     controls.talk = [];
+    keep.leave();
   };
 
   async function answer(method: string, path: string, raw: string | undefined, params = new URLSearchParams()) {
     const body = JSON.parse(raw ?? '{}') as {
       text?: string; place?: AssistantPlace; id?: number; choice?: DeedChoice; notes?: { row: number; text: string }[];
-      items?: number[]; topic?: string; picks?: FormPicks; touched?: string[];
+      items?: number[]; topic?: string;
     };
     if (method === 'GET' && path === ASSISTANT_PATH) return talk();
     if (method === 'GET' && path === ASSISTANT_LINE_PATH) {
@@ -338,30 +336,20 @@ export function fakeAssistant(around: FakeAssistantAround) {
       run(line, place);
       return yes(first);
     }
-    if (path === ASSISTANT_KEEP_PATH || path === ASSISTANT_FORM_PATH) {
+    if (path === ASSISTANT_KEEP_PATH) {
       if (running()) return no(409, '上一句还没有答完');
       if (!around.uses().assistant) return no(428, '未选择模型，请在设置的「AI 功能」中为「助手」选择');
-    }
-    if (path === ASSISTANT_KEEP_PATH) {
       const made = keep.begin(body.items ?? [], body.topic);
       if (!made) return no(404, '找不到这条收藏');
       const to = { items: body.items!, ...(body.topic && { topic: body.topic }) };
       controls.kept.push(to);
       const line = begin(body.topic ? '补进知识库的这一页' : '存到知识库', { quote: made.title });
-      walk(line, [{ kind: 'read', what: made.title }, ...made.steps], () => {
+      walk(line, made.steps, () => {
         // 没想成的带着是哪几条，重试照它
         const failed = controls.outcome && { ...controls.outcome, keep: to };
         controls.outcome = null;
-        return failed ?? { answer: made.answer, ...made.said };
+        return failed ?? made.finish();
       });
-      return yes({ ...line });
-    }
-    if (path === ASSISTANT_FORM_PATH) {
-      const done = keep.fill(nextLine, body.id ?? 0, body.picks ?? {}, body.touched ?? [], body.text?.trim() ?? '');
-      if (!done) return no(409, '这一屏已经交过了');
-      const line = begin(body.text?.trim() ?? '', { chosen: done.chosen });
-      walk(line, done.pages.length ? [{ kind: 'page', what: done.pages.map((one) => one.title).join('、') }, { kind: 'proof' }] : [{ kind: 'think' }],
-          done.finish);
       return yes({ ...line });
     }
     if (path === ASSISTANT_DEED_PATH) {

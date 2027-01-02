@@ -2,14 +2,13 @@
 // 自己往下滚，滚到最后一句顶着最上面就停，长的答话从头读起；用户自己滚过的不拽回来，再说一句才又跟着走。
 // 最后一句带着他可能会回的几句时，它们停在打字那一行上面、不跟着滚：话再长也一眼看得到能怎么回。
 import { Fragment, memo, useLayoutEffect, useRef } from 'react';
-import { linesOf, type AssistantLine } from '../../bridge';
+import type { AssistantLine } from '../../bridge';
 import { Button, RowButton, StatusDot, tokenPx } from '../../parts';
 import { dateText, daysFrom, hourText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { AnswerText, type AnswerTextProps } from './AnswerText';
 import { doingText, isCopied } from './answer';
 import { DeedRows, type DeedRowsProps } from './DeedRows';
-import { FormBlocks } from './FormBlocks';
 import type { useGrip } from './useGrip';
 
 type RowActs = Omit<AnswerTextProps, 'line'> & Pick<DeedRowsProps, 'onPick' | 'onGoing'>;
@@ -79,7 +78,7 @@ export function TalkPane({ lines, older, grip, full, onFull, onAgain, onReply, o
         </div>
       )}
       {last?.replies && last.state !== 'running' && (
-        <ul className="ask-replies" aria-label="可以这样回">
+        <ul className="ask-replies" aria-label="可以这样回" data-content="">
           {last.replies.map((one) => <li key={one}><button type="button" className="part-focus" onClick={() => onReply(one)}>{one}</button></li>)}
         </ul>
       )}
@@ -91,12 +90,12 @@ interface SaidProps extends RowActs {
   line: AssistantLine;
   onUndo(line: AssistantLine): void;
   onCopy(line: AssistantLine): void;
-  /** 最后一句没答成的，能再来一回。交出来的一屏没写成的不用：那一屏摆回来了，改了再交 */
+  /** 最后一句没答成的，能再来一回 */
   onAgain?(line: AssistantLine): void;
 }
 
 const Said = memo(function Said({ line, onAgain, onUndo, onCopy, onPick, onGoing, ...answer }: SaidProps) {
-  const { said, quote, notes, state, problem, doing, undo, deeds, form, chosen } = line, running = state === 'running', copied = isCopied(line) && !form;
+  const { said, quote, notes, state, problem, doing, undo, deeds } = line, running = state === 'running', copied = isCopied(line);
   return (
     <section className="ask-said">
       <div className="ask-me" data-content="">
@@ -107,24 +106,16 @@ const Said = memo(function Said({ line, onAgain, onUndo, onCopy, onPick, onGoing
             {notes.map(({ row, title, text }, at) => <li key={row}><b>{at + 1}</b><span><small>{title}</small>{text}</span></li>)}
           </ol>
         )}
-        {chosen && (
-          <dl className="ask-chosen">
-            {chosen.map(({ title, texts, advised }) => (
-              <div key={title}><dt>{advised ? `${title}（按推荐）` : title}</dt>{linesOf(texts).map((one) => <dd key={one}>{one}</dd>)}</div>
-            ))}
-          </dl>
-        )}
       </div>
       <div className="ask-ai" data-content="">
         <AnswerText line={line} {...answer} />
         {deeds && <DeedRows {...{ deeds, onPick, onGoing }} />}
-        {form && <FormBlocks form={form} {...answer} />}
         {running && (doing || !line.answer) && <p className="ask-doing"><StatusDot state="running" /><span>{doingText(line)}</span></p>}
         {state === 'stopped' && <p className="ask-doing">已停止</p>}
         {state === 'failed' && (
           <p className="ask-doing" data-bad="">
             <span>{problem ?? '未能回答'}</span>
-            {onAgain && !chosen && <Button variant="secondary" size="sm" onClick={() => onAgain(line)}>重试</Button>}
+            {onAgain && <Button variant="secondary" size="sm" onClick={() => onAgain(line)}>重试</Button>}
           </p>
         )}
         {(undo === 'can' || copied) && (

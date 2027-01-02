@@ -78,11 +78,9 @@ test('替他点的：等他点的、没做成的展开；做好了的收着，�
   expect(afterwards(line('备好了。', { deeds: [deed('waiting')] }), { ...still, moved: true }), '走开了的不拽').toEqual({ open: null, show: false });
 });
 
-test('摆出一屏来问的展开给他看；照他点的写好一页：收起框、打开那一页，人已经在那一页就不换（防：一屏摆好了他看不到，或者写好了框还盖在页上）', () => {
+test('写好一页：收起框、打开那一页，人已经在那一页就不换（防：写好了框还盖在页上）', () => {
   const topic: AssistantRef = { key: 'n1', kind: 'topic', title: '纸船', id: null, author: null, source: null };
-  const form = { id: 7, send: '写', rest: '按推荐写', blocks: [] }, chosen = [{ title: '看中', texts: ['折法'] }];
-  const made = line('写好了：三件事。[[n1]]', { chosen, refs: [topic], undo: 'can' });
-  expect(afterwards(line('找到 3 条有关的。', { form }), still)).toEqual({ open: null, show: true });
+  const made = line('写好了。[[n1]]', { refs: [topic], undo: 'can' });
   expect(afterwards(made, still)).toMatchObject({ open: { ref: topic }, show: false, fold: true });
   expect(afterwards(made, { ...still, here: () => true })).toEqual({ open: null, show: false, fold: true });
   expect(afterwards(made, { ...still, moved: true }).open, '走开了就不拉他回来').toBeNull();

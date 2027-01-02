@@ -1,10 +1,11 @@
 // 整理时的选择：这一页是用户和助手一起整理出来的，每一回从哪条收藏开始、它是什么内容、为什么收、以后做什么事用它、写成了哪一种、
 // 自己写了什么、哪几条没放进来、给了没点的。
 // 收在这一页最下面，更新记录的上面；以后定整理的规矩照它看。指着一回能把这一回的选择删掉，页上写好的不动。
-import { linesOf, type Topic } from '../../../bridge';
+import type { Topic } from '../../../bridge';
 import { showToast } from '../../../parts';
 import { dateText, fullTimeText } from '../../../shared';
 import type { Run } from '../useChange';
+import { packed } from './packed';
 import './together.css';
 
 type Turn = Topic['together'][number];
@@ -22,7 +23,7 @@ function Chose({ name, texts, quiet = false, advised = false }: { name: string; 
   return texts.length === 0 ? null : (
     <div data-quiet={quiet || undefined}>
       <dt>{name}{advised && <small>按推荐</small>}</dt>
-      <dd>{linesOf(texts).map((text, i) => <span key={i}>{text}</span>)}</dd>
+      <dd>{packed(texts).map((text, i) => <span key={i}>{text}</span>)}</dd>
     </div>
   );
 }

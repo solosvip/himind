@@ -126,6 +126,9 @@ button.ask-cite:hover { background: var(--c-accent); color: var(--c-on-accent); 
   margin: 0; padding: var(--sp-8) var(--sp-20) var(--sp-4); list-style: none;
 }
 .ask-replies > li { display: flex; justify-content: flex-end; max-width: 84%; }
+@media (height < 560px) { /* 样式例外：一句一行会把它说的话全挤没的窗口高 */
+  .ask-replies { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+}
 .ask-replies button {
   padding: var(--sp-8) var(--sp-16); border: 0; border-radius: var(--r-group); background: var(--c-block); box-shadow: var(--sh-outline);
   font: var(--type-body); color: var(--c-text); text-align: left; overflow-wrap: anywhere; transition: background-color var(--dur-fast);

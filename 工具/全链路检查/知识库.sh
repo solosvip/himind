@@ -1,7 +1,7 @@
 # 全链路检查的一段（知识库第 08 张工单）：头一次用知识库的人从头走到尾。空着的那一页指路去选模型 → 一条收藏存到知识库、拆出一句说法 →
 # 从详情里那本书看到它在等归类，点头加一根主干，自己归上去、树上长一处、正文写好 → 从正文的一句到它的原文、再回到收藏里那一句 → 第二条写进同一篇 →
 # 按存入顺序看 → 看头一条的原文哪句能信 → 一回一回撤回，树又空了，那一句还看得到 → 再拆出一个选题，标成已写、撤回来（第 25 张）→
-# 点「存到知识库」，助手想好了摆一屏，点好交出去，写好一页、再整回撤掉（第 42 张）。前面那几段拆说法、归类，走的是别的 AI 拆进来的那条路。
+# 点「存到知识库」，助手说怎么看，回它一句，写好一页、再整回撤掉（第 42 张）。前面那几段拆说法、归类，走的是别的 AI 拆进来的那条路。
 # 收藏是编的，模型是本机的假 AI 服务（怎么答在 假知识库模型.py、假整理模型.py）。
 # 只加主干不算正改着主题，归好接着就写，这里等得到；撤回以后要歇两分钟才再写，那一段由后台的检查管。
 # 跑检查.sh 拼进来跑（source），接在 AI模型.sh 后面（设置开着、加好了一个模型），用它留下的 $model_id 和 小工具.sh 的 save、ev、check、expect、$rows、$author、$library、$work。
@@ -168,20 +168,17 @@ expect "切到「已写」：它在这里，写着发在公众号（防：存的
 tap .toast-action 撤销
 expect "点「撤销」：又是没写的 1 条" "!document.querySelector('.kb-pi:not([data-leaving])') && ($ideas)?.textContent === '选题1' || ($ideas)?.textContent"
 
-# —— 存到知识库：交给助手，一屏里点好，写成一页，整回撤掉
+# —— 存到知识库：助手先说怎么看，点一句回话，写成一页，整回撤掉
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
 open_saved e2e_light 浅烘豆子要用
 ev "$book.click(); true" >/dev/null
-expect "点那本书：助手读完摆出一屏，推荐的写着「推荐」、没替他勾上（防：外框不转这条路；问的、答的对不上，一直在想）" \
-  "(() => { const one = document.querySelector('.ask-form section[data-kind=choices] .ask-pick');
-    return one?.getAttribute('aria-checked') === 'false' && one.querySelector('b').textContent === '用浅烘豆子冲一杯不酸的' && !!one.querySelector('.ask-pick-tip'); })()
-    && document.querySelector('.ask-form .ask-page b')?.textContent === '浅烘豆子用多热的水'"
-ev "document.querySelector('.ask-form section[data-kind=choices] .ask-pick').click(); true" >/dev/null
-expect "点上它：按钮写「写到知识树上」" "document.querySelector('.askbar-send')?.textContent.trim() === '写到知识树上'"
-ev "document.querySelector('.askbar-send').click(); true" >/dev/null
-expect "写好了：停在那一页，里面是照原文写的那一行，页底下记着这一回选了什么（防：真的收藏里核对不上原话，一页都写不成）" \
-  "document.querySelector('.tp-art h1')?.textContent === '浅烘豆子用多热的水' && $wrote('95 度以上')
-    && document.querySelectorAll('.tp-chose > li').length === 1 && document.querySelector('.tp-chose').textContent.includes('用浅烘豆子冲一杯不酸的')"
+expect "点那本书：助手读完说怎么看，底下列着能回的几句，还没写（防：外框不转这条路；问的、答的对不上，一直在想）" \
+  "document.querySelector('.ask-ai')?.textContent.includes('讲浅烘豆子要用多热的水') === true
+    && [...document.querySelectorAll('.ask-replies button')].map((one) => one.textContent).join() === '写成一页,深烘的也要这么烫吗' && !document.querySelector('.tp-art')"
+ev "document.querySelector('.ask-replies button').click(); true" >/dev/null
+expect "点「写成一页」：写好了停在那一页，里面是照原文写的那一行和它补的一行，页底下记着这一回回了什么（防：真的收藏里核对不上原话，一页都写不成）" \
+  "document.querySelector('.tp-art h1')?.textContent === '浅烘豆子用多热的水' && $wrote('95 度以上') && $wrote('拿温度计量')
+    && document.querySelectorAll('.tp-chose > li').length === 1 && document.querySelector('.tp-chose').textContent.includes('写成一页')"
 ev "document.querySelector('.askbar-undo').click(); true" >/dev/null
 expect "撤销：页没了，回到来的那条收藏（防：停在一页已经没有的上面）" \
   "!document.querySelector('.tp-art') && document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')?.textContent.includes('浅烘豆子要用') === true"

@@ -32,7 +32,6 @@ function desk() {
         return ok(store.lines.at(-1)!);
       },
       keep: async () => { store.lines.push(line(40, 'running')); return ok(store.lines.at(-1)!); },
-      fill: async () => { store.lines.push(line(41, 'running')); return ok(store.lines.at(-1)!); },
       reopen: async () => { store.lines = [line(30, 'done', '旧的答')]; return ok([...store.lines]); },
     },
   });

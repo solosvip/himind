@@ -62,6 +62,8 @@ describe('助手答的一段话怎么排', () => {
     expect(doingText({ doing: null })).toBe('正在回答');
     expect(doingText({ doing: { kind: 'web', what: '纸船 下水', report: null } })).toBe('正在上网搜索「纸船 下水」');
     expect(doingText({ doing: { kind: 'revise', what: '纸船怎么折', report: 4 } })).toBe('正在修改报告');
+    expect(doingText({ doing: { kind: 'picture', what: '3 / 8', report: null } })).toBe('正在识别图片文字（3 / 8）');
+    expect(doingText({ doing: { kind: 'speech', what: null, report: null } })).toBe('正在将视频转为文字');
     expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'can' })).toBe('改好了这一段。');
     expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'done' })).toBe('已撤销修改');
   });

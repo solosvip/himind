@@ -35,7 +35,6 @@ export const wrotePage = ({ undo, refs, edit, deeds }: Pick<AssistantLine, 'undo
 
 export function afterwards(line: AssistantLine, { moved, typing, onBatch, here }: AfterInput): After {
   if (moved || typing || line.state === 'stopped') return { open: null, show: false };
-  if (line.form) return { open: null, show: true };
   if (line.replies) return { open: null, show: true };
   if (line.state === 'done' && wrotePage(line)) {
     const [made] = readAnswer(line).cited;

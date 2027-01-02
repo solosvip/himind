@@ -7,7 +7,6 @@ export type { KnowledgeApi } from './lib/knowledge/api';
 export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse, Idea, IdeaState } from './lib/knowledge/entry';
 export type { Field, Media as KnowledgeMedia, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';
 export type { AssistantDeed, AssistantGoing, DeedChoice } from './lib/assistantDeeds';
-export { linesOf, type AssistantForm, type FormBlock, type FormChoice, type FormChosen, type FormItem, type FormPicks } from './lib/assistantForm';
 export type { AssistantApi, AssistantClosed, AssistantDoing, AssistantKeep, AssistantLine, AssistantNote, AssistantPlace } from './lib/assistantProtocol';
 export type { AssistantRef } from './lib/assistantRead';
 export type { Automatic } from './lib/automatic';
