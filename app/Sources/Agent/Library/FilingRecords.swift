@@ -78,7 +78,7 @@ struct FilingRecords {
     /// 最早的一条什么时候到时候；没有排着的是 nil
     func nextDue() throws -> Date? {
         try database.rows("""
-            SELECT MIN(MAX(due, COALESCE(holds_until, due))) FROM filing_queue LEFT JOIN picture_jobs USING (item_id)
+            SELECT MIN(MAX(f.due, COALESCE(p.holds_until, f.due))) FROM filing_queue f LEFT JOIN picture_jobs p ON p.item_id = f.item_id
             """)[0][0].text.flatMap(CoreDatabase.date(from:))
     }
 

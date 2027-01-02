@@ -80,6 +80,8 @@ import Testing
         await filing.settled()
         #expect(Self.asked(filing).isEmpty, "防：图还没认就先归了类")
         #expect(try await desk.pictures(item).map(\.state) == [.reading])
+        let wait = try #require(try await desk.agent.agent.library.filingWait())
+        #expect(wait > 500 && wait <= 600, "归类那一队等到认图的头上才醒，实际 \(wait)")
 
         desk.images.release(Self.one[0])
         await desk.settled()

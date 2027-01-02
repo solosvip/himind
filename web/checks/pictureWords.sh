@@ -115,7 +115,8 @@ expect "放大了（检查自己的准备）" "!!$S.\$('.photo-big[data-role=on]
 check "在放大的图上点右键（检查自己的准备）" "$D.right($S.\$('.photo-big[data-role=on] .photo-pic img'))"
 ab eval "$D.pick('复制图内文字'); true" >/dev/null
 expect "先认、再拷走；没有那一行可看，提示条不给「查看」（防：图片页里点了没反应，01-02 真出过）" \
-  "$W.copied().at(-1).startsWith('第 1 站') && $P.last() === '已复制图内文字' && !$P.toastAction('查看')"
+  "$W.copied().at(-1).startsWith('第 1 站') && $P.last() === '已复制图内文字' \
+    && ![...$S.\$\$('.toast:not([data-leaving])').at(-1).querySelectorAll('button')].some((b) => b.textContent === '查看')"
 
 # —— 别的来源都有这一行
 for source in xhs ins reddit wechat web; do

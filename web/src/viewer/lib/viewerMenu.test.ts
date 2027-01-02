@@ -4,7 +4,7 @@ import type { MenuEntry } from '../../parts';
 import { articleImageEntries, imageEntries, postImageEntries } from './viewerMenu';
 import { viewerStore } from './viewerStore';
 
-const shell = {} as Shell;
+const shell = { subscribe: () => () => {} } as unknown as Shell;
 const medium = (over: Partial<DetailMedium>): DetailMedium => ({
   kind: 'image', width: 1200, height: 800, src: 'himind://files/item/7/1.webp?v=1', state: 'done', error: null, link: null, video: null, file: null, ...over,
 });
