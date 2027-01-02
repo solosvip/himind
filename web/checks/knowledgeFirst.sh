@@ -58,21 +58,22 @@ if section 2 一步一步走; then
 ab set viewport 1440 900 >/dev/null
 open_first
 expect "什么都没弄：先选模型（防：不知道从哪开始）" \
-  "$grown && $says === '选择助手使用的模型' && $steps === '›选择模型｜选择收藏在收藏下方点「存到知识库」｜确认用途助手先给出建议，确认后写成主题' || $steps"
+  "$grown && $says === '选择助手使用的模型' && $steps === '›选择模型｜选择收藏在收藏下方点「存到知识库」｜确认内容助手先说看法，确认后写成主题' || $steps"
 check "没选以前就说清楚会发什么（防：选完了才发现，别的收藏也会发出去）" \
-  "document.querySelector('.kt-sends').textContent === '整理时将这条收藏和相关收藏的文字，以及最近收藏的标题发送给所选模型'"
+  "document.querySelector('.kt-sends').textContent === '整理时将这条收藏、相关收藏和相关主题的文字发送给所选模型'"
 ab screenshot "$shots/知识库-还没有主题.png" >/dev/null 2>&1
 ab eval "$press_next" >/dev/null
 expect "点「前往设置」：到「AI 功能」，有「助手」那一行（防：到了设置还要自己找）" "$S.title() === 'AI 功能' && !!document.querySelector('.settings [data-row=助手]')"
 ab eval "$chosen; $S.navKey('back')" >/dev/null
 expect "选好回来：第一步打了勾，写着选了谁；框里换成下一件（防：选好了还叫人去选）" "$says === '在任意一条收藏下方点「存到知识库」' &&
-  $steps === '✓选择模型OpenRouter｜›选择收藏｜确认用途助手先给出建议，确认后写成主题' || $steps"
+  $steps === '✓选择模型OpenRouter｜›选择收藏｜确认内容助手先说看法，确认后写成主题' || $steps"
 check "发给谁写的是真选的那个" "document.querySelector('.kt-sends').textContent.endsWith('发送给 OpenRouter')"
 ab eval "$press_next" >/dev/null
 expect "点「前往收藏」：到收藏的列表" "document.querySelectorAll('.list-pane .item-row').length > 0 && !document.querySelector('.kt-first')"
 # 照它说的做：点「存到知识库」，助手来整理
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
-expect "照它说的点「存到知识库」：助手想好了，摆出来一屏（防：照着指的路走，走不通）" "!!document.querySelector('.ask-form')"
+expect "照它说的点「存到知识库」：助手说了看法，等着回它（防：照着指的路走，走不通）" \
+  "document.querySelectorAll('.ask-replies button').length > 0"
 ab eval "document.querySelector('.ask-bar [aria-label=收起]').click()" >/dev/null
 # 别的 AI 拆进来一条：停在「正在拆」那一步回来看
 ab eval "$pace.hold('extract'); (() => { const one = window.__fakeShell.items.find((it) => it.source === 'x');
@@ -84,7 +85,7 @@ expect "点「查看进度」：进度窗口开了，树还在底下" "!!documen
 no_page_errors "知识树还空着：一步一步走"
 
 open_first '&kbsplit=3' "$chosen"
-expect "拆出来的在等归类：第三步，写有几项" "$says === '3 项内容等待归类' && $steps === '✓选择模型OpenRouter｜选择收藏在收藏下方点「存到知识库」｜›确认用途' || $steps"
+expect "拆出来的在等归类：第三步，写有几项" "$says === '3 项内容等待归类' && $steps === '✓选择模型OpenRouter｜选择收藏在收藏下方点「存到知识库」｜›确认内容' || $steps"
 ab eval "$press_next" >/dev/null
 expect "点「前往待归类」" "$S.title() === '待归类'"
 open_first '&kbsaved=0' "$chosen"

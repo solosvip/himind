@@ -57,7 +57,7 @@ export function KnowledgeTab({ shell, online }: { shell: WindowShell; online: bo
     <>
       <StudyGroup shell={shell} online={online} />
       <div ref={list} className="set-dirs">
-        <Group title="拆解方向" note="点「存到知识库」时，助手会参考你修改或新建的方向。按住拖动可调整顺序。" data-group="directions">
+        <Group title="拆解方向" note="其他 AI 按这些方向拆解收藏，存入知识库。按住拖动可调整顺序。" data-group="directions">
           {remote.state === 'error' && !data && <p className="set-dir-note">{remote.offline ? '无法连接后台' : remote.message}</p>}
           {data?.directions.map((d) => (
             <div key={d.id} className="set-row set-dir" data-two="" data-sort={d.id} data-row={labelOf(d)}>

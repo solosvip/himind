@@ -229,10 +229,10 @@ kb_ready="$win_ready && !!document.querySelector(\".sb-nav [data-kb]\")"
 tree_ready='document.querySelectorAll(".kt-name").length > 10 && document.querySelector(".kt-canvas").width > 0'
 # 还一个主题都没有时那一页：树苗长完（main 上还是写「知识库暂无内容」的那一句，也算）
 first_ready='!!document.querySelector(".kt-first .kt-canvas:not([data-playing]), .list-pane .empty-state")'
-# 存到知识库：先给助手选上模型，打开第一条推文按 L，等底下的框里摆出那一屏（main 上还是挑方向的小窗，等它挑好也算）
+# 存到知识库：先给助手选上模型，打开第一条推文按 L，等助手说完看法、列出几句回话（main 上还是摆一屏，也算）
 press_l='window.__fakeShell.ai.uses.assistant = "m00000002";;'
 press_l+='window.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }))'
-save_ready='!!document.querySelector(".ask-form, .sheet .save-row") && !document.querySelector(".sheet .status-dot")'
+save_ready='!!document.querySelector(".ask-form, .ask-replies button") && !document.querySelector(".askbar[data-busy]")'
 # 全部来源一起搜（搜索第 08 张）：?sources=all 收着几种来源，按 ⇧⌘F、搜「的」回车；框在哪都认（有的版本是上方的搜索面板）；
 # 等结果列出来、自动打开的那一条画好（文章等阅读页各段）、图都下好
 find_box='document.querySelector(".askbar[data-on] input, .search-panel input")'

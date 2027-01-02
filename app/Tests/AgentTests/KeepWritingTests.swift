@@ -92,11 +92,12 @@ import Testing
     }
 
     @Test("数要在那几条、旧的一页、说过的话里找得到，找不到的那一行不写；题目写成一整句的另起一个短的，原来那句当一句话") func figures() throws {
-        var proof = Self.proof(["花盆：口径 40 厘米[1]", "条数：一共 7 条[1]"])
-        proof.hear(try Self.fields([Keep.row(1, [(1, "花盆口径三十厘米起", "")]), Keep.row(2, [(1, "一次浇透", "")])]))
-        #expect(proof.left == [1] && proof.again().contains("40 厘米在原话那几条里找不到"), "\(proof.again())")
+        // 「花盆」是页上原来有的，改了说法、还是同一条说的，不再要原话；「盆底」是新的一行
+        var proof = Self.proof(["花盆：口径 45 厘米[1]", "盆底：垫高 40 厘米[1]", "条数：一共 7 条[1]"])
+        proof.hear(try Self.fields([Keep.row(2, [(1, "花盆口径三十厘米起", "")]), Keep.row(3, [(1, "一次浇透", "")])]))
+        #expect(proof.left == [2] && proof.again().contains("40 厘米在原话那几条里找不到"), "\(proof.again())")
         let draft = proof.done()
-        #expect(draft.dropped == 1 && draft.sections[0].rows.map(\.label) == ["条数"], "\(draft)")
+        #expect(draft.dropped == 2 && draft.sections[0].rows.map(\.label) == ["条数"], "\(draft)")
 
         let whole = KeepPage(reading: "# 阳台上种番茄，最要紧的是盆要够大、够深\n\n## 怎么种\n- 朝南")
         var long = KeepProof(whole, olds: [], numbers: .init(), materials: [], talk: "", trunks: ["种菜"], home: "种菜")

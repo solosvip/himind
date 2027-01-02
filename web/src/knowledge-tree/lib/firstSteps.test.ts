@@ -26,14 +26,14 @@ describe('知识树还空着时那一页写什么', () => {
 
   it('三步后面的灰字：做完的写做成了什么，没轮到的写要做什么，正轮到的不写（底下的框里写着）', () => {
     const notes = (facts: Partial<FirstFacts>) => firstWords({ ...READY, ...facts }).steps.map((step) => `${step.done ? '✓' : ''}${step.note}`);
-    expect(notes({ model: null })).toEqual(['', '在收藏下方点「存到知识库」', '助手先给出建议，确认后写成主题']);
-    expect(notes({})).toEqual(['✓Claude Code', '', '助手先给出建议，确认后写成主题']);
+    expect(notes({ model: null })).toEqual(['', '在收藏下方点「存到知识库」', '助手先说看法，确认后写成主题']);
+    expect(notes({})).toEqual(['✓Claude Code', '', '助手先说看法，确认后写成主题']);
     expect(notes({ trunks: ['阳台种花'] })).toEqual(['✓Claude Code', '', '✓阳台种花']);
   });
 
   it('会把什么发给谁：写真选的那一个（防：别的收藏也发了，却没说）', () => {
-    expect(firstWords(READY).sends).toEqual(['整理时将这条收藏和相关收藏的文字，以及最近收藏的标题发送给 Claude Code']);
-    expect(firstWords({ ...READY, model: null }).sends).toEqual(['整理时将这条收藏和相关收藏的文字，以及最近收藏的标题发送给所选模型']);
+    expect(firstWords(READY).sends).toEqual(['整理时将这条收藏、相关收藏和相关主题的文字发送给 Claude Code']);
+    expect(firstWords({ ...READY, model: null }).sends).toEqual(['整理时将这条收藏、相关收藏和相关主题的文字发送给所选模型']);
   });
 
   it('没问到选了哪个（后台断着）：不当成没选，也不写错名字', () => {

@@ -63,10 +63,10 @@ export function firstWords(facts: FirstFacts): FirstWords {
   const steps: FirstStep[] = [
     { name: '选择模型', done: typeof model === 'string', note: model ?? '用于助手', go: 'models' },
     { name: '选择收藏', done: false, note: '在收藏下方点「存到知识库」', go: 'items' },
-    { name: '确认用途', done: rooted, note: rooted ? trunks.join('、') : waiting ? `${waiting} 项待归类` : '助手先给出建议，确认后写成主题', go: waiting ? 'waiting' : 'items' },
+    { name: '确认内容', done: rooted, note: rooted ? trunks.join('、') : waiting ? `${waiting} 项待归类` : '助手先说看法，确认后写成主题', go: waiting ? 'waiting' : 'items' },
   ];
   return {
     steps: steps.map((step, i) => (i === at && !step.done ? { ...step, note: '' } : step)), at, next,
-    sends: [`整理时将这条收藏和相关收藏的文字，以及最近收藏的标题发送给${spaced(model ?? '所选模型')}`],
+    sends: [`整理时将这条收藏、相关收藏和相关主题的文字发送给${spaced(model ?? '所选模型')}`],
   };
 }
