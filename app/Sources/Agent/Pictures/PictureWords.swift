@@ -12,6 +12,13 @@ struct ReadablePicture: Sendable, Equatable {
 }
 
 extension Source {
+    private static let wordsTitle = "## 图片文字"
+
+    /// 内容.md 的正文去掉末尾那一节：窗口照它画文章的，图里的字另有一行
+    static func withoutPictureWords(_ body: String) -> String {
+        body.range(of: "\n\(wordsTitle)\n\n### 图 ", options: .backwards).map { String(body[..<$0.lowerBound]) } ?? body
+    }
+
     func contents(_ raw: JSONValue, saved: Date, timeZone: TimeZone, annotations: Annotations) throws -> Contents {
         adding(annotations.pictures, to: try adapter.contents(raw, saved: saved, timeZone: timeZone, annotations: annotations), raw)
     }
@@ -34,7 +41,7 @@ extension Source {
         }
         guard !said.isEmpty else { return contents }
         var contents = contents
-        var lines = ["", "## 图片文字"]
+        var lines = ["", Self.wordsTitle]
         for one in said {
             lines += ["", "### 图 \(one.number)", ""]
             lines += one.text.split(whereSeparator: \.isNewline).map { HTMLToMarkdown.plainLine($0.trimmingCharacters(in: .whitespaces)) + "  " }

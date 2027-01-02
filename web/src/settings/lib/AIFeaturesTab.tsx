@@ -13,6 +13,7 @@ import { FeatureGroup } from './FeatureGroup';
 import { IntroRows } from './IntroRows';
 import { LocalQueueTab } from './LocalQueueTab';
 import { PhotoFilingRow } from './PhotoFilingRow';
+import { PictureWordsRow } from './PictureWordsRow';
 import { ReasonsGroup } from './ReasonsGroup';
 import { TranscribeGroup } from './TranscribeGroup';
 import { paidBy } from './paidBy';
@@ -55,7 +56,7 @@ const AUTOMATIC: Partial<Record<AIFeature, { which: Automatic; name: string; des
 };
 
 export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: boolean | null }) {
-  const { ai, use, usedName, off } = useAIModels(shell, online);
+  const { ai, set, use, usedName, off } = useAIModels(shell, online);
   const login = useChatGPT(shell, online);
   const models = useRemote('本地模型和处理', () => shell.settings.local(), { online, every: POLL });
   const local = valueOf(models.remote);
@@ -100,7 +101,12 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
           return one && <AutomaticRow {...{ shell, online }} which={one.which} name={one.name}
               desc={(on) => one.desc(on, atHome(feature) ? '在本机进行' : paidBy(subscribed))} />;
         }}
-        photos={<PhotoFilingRow shell={shell} online={online} meaning={local ? local.meaning : 'unknown'} />}
+        photos={(
+          <>
+            {ai && <PictureWordsRow shell={shell} ai={ai} off={off} onAgreed={set} />}
+            <PhotoFilingRow shell={shell} online={online} meaning={local ? local.meaning : 'unknown'} />
+          </>
+        )}
         translating={(chosen, subscribed) => <AutoTranslateRows shell={shell} online={online} chosen={chosen} subscribed={subscribed} />}
         intros={(chosen, subscribed) => <IntroRows shell={shell} online={online} chosen={chosen} subscribed={subscribed} />}
         prompt={<CoverPromptButton shell={shell} disabled={off} />}

@@ -325,8 +325,8 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     );
   }
 
-  function answer(method: string, path: string, body: string | undefined): FakeReply | null {
-    const toolsReply = pictures.answer(method, path, body) ?? tools.handle(method, path, body);
+  function answer(method: string, path: string, body: string | undefined, params: URLSearchParams): FakeReply | null {
+    const toolsReply = pictures.answer(method, path, body, params) ?? tools.handle(method, path, body);
     if (toolsReply) return toolsReply;
     if (path === TRANSCRIBE_START_PATH) return method === 'POST' ? transcribe(body) : { status: 405, body: { error: '只收 POST' } };
     if (path === TRANSCRIBE_MANY_PATH) return method === 'POST' ? transcribeMany(body) : { status: 405, body: { error: '只收 POST' } };

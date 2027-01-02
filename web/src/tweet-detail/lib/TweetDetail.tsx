@@ -14,6 +14,7 @@ import { useRef } from 'react';
 import type { Item, SemanticMedia, Shell } from '../../bridge';
 import { ItemInfo } from '../../item-info';
 import { Avatar, Button } from '../../parts';
+import { showPicture, usePictureTexts } from '../../picture-text';
 import { PENDING_NOTE, pendingTitle } from '../../shared';
 import { PostBody } from './PostBody';
 import { postFromItem } from './postFromItem';
@@ -22,7 +23,6 @@ import { Replies } from './Replies';
 import { Thread } from './Thread';
 import { TimeRow } from './TimeRow';
 import { useTranscribe } from './useTranscribe';
-import { useDetailPictures } from './useDetailPictures';
 import './tweetDetail.css';
 
 export interface TweetDetailProps {
@@ -43,7 +43,7 @@ export function TweetDetail({ item, shell, onAuthor, onPickModel, hit, marks }: 
   const detail = state.phase === 'ready' ? state.detail : null;
   const article = useRef<HTMLElement>(null);
   const videoText = useTranscribe(shell, item.id, frame.shown, article, onPickModel, marks);
-  const pictureText = useDetailPictures(shell, item.id, frame.shown, article);
+  const pictureText = usePictureTexts(shell, item.id, (one) => void showPicture(article.current, one));
   if (item.needsCompletion) return <Pending item={item} onOpen={open} />;
   const root = detail?.root ?? postFromItem(item, state.phase !== 'loading');
   return frame.wrap(

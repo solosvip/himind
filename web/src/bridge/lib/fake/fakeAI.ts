@@ -61,6 +61,8 @@ export interface FakeAIControls {
   /** 语义搜索又是一份：全部收藏和知识库的文字都发过去 */
   agreedVectors: string[];
   agreedPictures: string[];
+  /** 归类选的那个是以前同意的，那句里还没有图片中的文字：再同意一回就没了 */
+  wordsHeld: boolean;
   /** 选给语义搜索时试了不行，后台回这句（null 是试通了） */
   vectorProblem: string | null;
   /** 加、改、删、分配时后台回这句错（null 是照常） */
@@ -128,6 +130,7 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
     agreedChecks: [],
     agreedVectors: [],
     agreedPictures: [],
+    wordsHeld: false,
     vectorProblem: null,
     reject: null,
     asked: [],
@@ -182,6 +185,7 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
       to_agree_vectors: asks.map((one) => one.id),
       to_agree_pictures: everyone.filter((id) => !kind(id)?.image && !kind(id)?.embedding && !kind(id)?.format && needsAgreement(id, controls.agreedPictures)),
       ...(asks.length && { letters: 862_000 }),
+      ...(controls.wordsHeld && controls.uses.quickDecide && { to_agree_words: controls.uses.quickDecide }),
     };
     return { status: 200, body };
   };
@@ -335,6 +339,7 @@ export function fakeAI(onUse: (feature: AIFeature) => void, own: () => Pick<Loca
           controls[book] = [...controls[book], to ? new URL(to.url).hostname : id];
         }
         controls.uses = { ...controls.uses, [feature]: id };
+        if (feature === 'quickDecide' && fields.agree === true) controls.wordsHeld = false;
         if (effort) controls.efforts = { ...controls.efforts, [feature]: effort };
         if (toolModel && onTool(feature)) controls.toolModels = { ...controls.toolModels, [feature]: toolModel };
       }

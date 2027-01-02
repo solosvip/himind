@@ -6,7 +6,7 @@
 import type { DetailMedium, Post, Shell } from '../../bridge';
 import { downloadFile, imageFileEntries, removeFile, restoreEntries } from '../../media-files';
 import type { MenuEntry } from '../../parts';
-import { pictureEntries } from '../../picture-text';
+import { pictureEntries, readAlready } from '../../picture-text';
 import { formatEntries, saveImage } from './saveImage';
 import { articleFrom, postFrom, type ViewFrom, type ViewImage } from './viewerModel';
 import { viewImages } from './viewerStore';
@@ -31,9 +31,9 @@ export function imageFileRows(shell: Shell, image: ViewImage): MenuEntry[] {
   const { file } = image;
   const name = image.clip ? '动图' : '图片';
   const run = { download: () => file && void downloadFile(shell, file, name), remove: () => file && void removeFile(shell, file, name) };
-  // 识别、复制图里的字：认得出是哪一条的哪个文件才有，动图不认；图只在备份里的，认过的才有
-  const readable = image.words?.state === 'done' || !restore.length;
-  const words = file && !image.clip && readable ? pictureEntries(shell, { item: file.item, file: file.name, words: image.words }) : [];
+  // 识别、复制图里的字：认得出是哪一条的哪个文件才有（自己拖进来的图就是那一条），动图不认；图只在备份里的，认过的才有
+  const at = file ? { item: file.item, file: file.name } : image.original === undefined ? null : { item: image.original };
+  const words = at && !image.clip && (!restore.length || readAlready(shell, at)) ? pictureEntries(shell, at) : [];
   return [...restore, ...words, ...imageFileEntries(image.clip ? 'clip' : 'image', file?.state ?? null, run, exporting)];
 }
 

@@ -12,7 +12,7 @@ describe('功能分配里列哪几样', () => {
     const ai: AIModels = {
       models: [{ ...model, id: 'm1' }, { ...model, id: 'm2', format: 'google' }],
       uses: {}, toolModels: {}, efforts: {}, local: [], searching: false, looked: [],
-        toAgree: [], toAgreeChecks: [], toAgreePictures: [], toAgreeVectors: [], letters: null,
+        toAgree: [], toAgreeChecks: [], toAgreePictures: [], toAgreeVectors: [], letters: null, toAgreeWords: null,
     };
     const desc = (key: string, id: string, more: AIModels['uses'] = {}) =>
       chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { ...more, [key]: id } });

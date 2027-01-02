@@ -1,9 +1,10 @@
 // 「图片文字」那一行：一颗胶囊，认好了点它，这一行下面展开一张卡片——左边小图（点了回到正文里那张图），右边它上面的字，指着能单独复制。
 // 只管画：去不去认、复制、滚到哪由用它的地方交进来。
 import { useEffect, useRef, useState } from 'react';
+import type { ItemPicture } from '../../bridge';
 import { Icon } from '../../icons';
 import { Button, Picture, RowButton } from '../../parts';
-import { copiedWords, hasWords, picturesLook, type PictureText } from './look';
+import { copiedWords, hasWords, picturesLook } from './look';
 import './pictureText.css';
 
 /** 一张图的字先露几行（pictureText.css 里是同一个数） */
@@ -23,14 +24,14 @@ function Words({ text }: { text: string }) {
 }
 
 interface PictureTextsProps {
-  pictures: readonly PictureText[];
+  pictures: readonly ItemPicture[];
   /** 点了、后台还没回话 */
   busy: boolean;
   /** 提示条上点了「查看」：展开，滚到这一张 */
   openAt: { file: string } | null;
   onRead(files: string[]): void;
   onCopy(text: string): void;
-  onShow(file: string): void;
+  onShow(picture: ItemPicture): void;
 }
 
 export function PictureTexts({ pictures, busy, openAt, onRead, onCopy, onShow }: PictureTextsProps) {
@@ -74,14 +75,14 @@ export function PictureTexts({ pictures, busy, openAt, onRead, onCopy, onShow }:
           <ol>
             {shown.map((one) => (
               <li key={one.file} data-file={one.file}>
-                <button type="button" className="pt-thumb part-focus" aria-label={`回到图 ${one.number}`} onClick={() => onShow(one.file)}>
+                <button type="button" className="pt-thumb part-focus" aria-label={`查看图 ${one.n}`} onClick={() => onShow(one)}>
                   <Picture src={one.src} />
                 </button>
                 <div>
-                  {many && <small>图 {one.number}</small>}
-                  <Words text={one.words!.text.trim()} />
+                  {many && <small>图 {one.n}</small>}
+                  <Words text={one.text.trim()} />
                 </div>
-                {many && <RowButton icon="copy" label="复制" onClick={() => onCopy(one.words!.text.trim())} />}
+                {many && <RowButton icon="copy" label="复制" onClick={() => onCopy(one.text.trim())} />}
               </li>
             ))}
           </ol>

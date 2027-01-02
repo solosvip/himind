@@ -2,7 +2,6 @@
 // 格式和样例对着（app/Tests/Samples/WindowMessages.json 的 detail），读不懂整条算读不懂，不半截显示。
 // 后台的空值不写字段，这里读成 null。
 import { parseDetailBackup, type DetailBackup } from './detailBackup';
-import { parsePictureWords, type PictureWords } from './pictureWords';
 import { isFields, isInteger, parseStats, parseTime, type Stats } from './protocol';
 import { parseTranscript, type Transcript } from './transcribeProtocol';
 import { parseTranslationProgress, type TranslationProgress } from './translationProgress';
@@ -113,8 +112,6 @@ export interface DetailMedium {
   video: DetailVideo | null;
   /** 图片/ 里的文件名（视频是封面的；搜索第 07 张：点开搜索结果时照它找到命中的那张）；没有是 null */
   file: string | null;
-  /** 图里认出来的字（图片识别）；没认过的没有这一项 */
-  words?: PictureWords;
 }
 
 /** 一个视频：src 能放（存好了是本机的，没下的是原网站那一档的，原网站拿不到了是 null），state 和图片的一样 */
@@ -272,8 +269,7 @@ function parseMedium(raw: unknown): DetailMedium | null {
   const video = optional(raw.video, parseVideo);
   const file = raw.file ?? null;
   if (!kind || !state || (src !== null && !text(src)) || (error !== null && !text(error)) || (link !== null && !text(link)) || (file !== null && !text(file))) return null;
-  const words = parsePictureWords(raw.words);
-  return video === undefined ? null : { kind, width: raw.width, height: raw.height, src, state, error, link, video, file, ...(words && { words }) };
+  return video === undefined ? null : { kind, width: raw.width, height: raw.height, src, state, error, link, video, file };
 }
 
 export function parseVideo(raw: unknown): DetailVideo | null {

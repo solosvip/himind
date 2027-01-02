@@ -7,8 +7,10 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { Item, SemanticMedia, Shell } from '../../bridge';
 import { Icon } from '../../icons';
+import { ItemInfo } from '../../item-info';
 import type { MarkdownLinks } from '../../markdown';
 import { showToast } from '../../parts';
+import { showPicture, usePictureTexts } from '../../picture-text';
 import { ReadingHead, readingMinutes } from '../../reading';
 import { dateText } from '../../shared';
 import { TranscriptSection, useTranscribeActions, videoClock } from '../../transcript';
@@ -54,6 +56,7 @@ export function RedditDetail({ item, shell, onAuthor, onPickModel, hit }: Reddit
   );
   // 帖子里没有双链、也没有可以滑过去的目录：点了不做什么
   const links = useMemo<MarkdownLinks>(() => ({ url: open, noteFound: () => false, note: () => {}, section: () => {}, copy }), [open, copy]);
+  const pictureText = usePictureTexts(shell, item.id, (one) => void showPicture(box.current, one));
   const where = facts?.board ?? item.article?.where;
   return frame.wrap(
     <article ref={box} className="reddit-detail" data-phase={state.phase}>
@@ -101,6 +104,7 @@ export function RedditDetail({ item, shell, onAuthor, onPickModel, hit }: Reddit
           />
         </div>
       )}
+      <ItemInfo pictureText={pictureText} />
       {shown && <RedditComments key={shown.id} comments={shown.comments} links={links} onOpen={open} onDelete={frame.removeComments} />}
       {state.phase === 'failed' && <p className="rdd-note">无法读取原帖和评论：{state.message}</p>}
     </article>,

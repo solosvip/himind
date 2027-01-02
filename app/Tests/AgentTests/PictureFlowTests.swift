@@ -87,7 +87,10 @@ import Testing
         #expect(Self.asked(filing) == ["虚构的手冲记录\n图片中的文字：\n\(Self.words)"])
         #expect(try await filing.places(item).all == [coffee])
         let text = try desk.text()
-        #expect(text.hasSuffix("\n## 图片文字\n\n### 图 1\n\n\(Self.words)  \n"), "\(text)")
+        let section = "\n## 图片文字\n\n### 图 1\n\n\(Self.words)  \n"
+        #expect(text.hasSuffix(section), "\(text)")
+        #expect(Source.withoutPictureWords(text) + section == text, "防：窗口照 内容.md 画公众号文章时，把图里的字当成作者写的")
+        #expect(Source.withoutPictureWords("## 图片文字\n\n作者自己起的小标题\n") == "## 图片文字\n\n作者自己起的小标题\n")
         #expect(try await desk.found(Self.words) == 1)
         let shown = try #require(try await desk.pictures(item).first)
         #expect(shown.state == .done && shown.text == Self.words && shown.n == 1 && shown.src?.hasPrefix("himind://files/item/") == true, "\(shown)")

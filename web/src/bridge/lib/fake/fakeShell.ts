@@ -449,7 +449,7 @@ export function fakeTransport(): Transport {
       local && !setting
         ? (answerList(controls.items, url.pathname, url.searchParams, controls.categories) ??
           detailBackups.dress(mediaFiles.dress(answerDetail(controls.items, extras, authors, custom, url.pathname, url.searchParams))) ??
-          videos.answer(message.method, url.pathname, message.body) ??
+          videos.answer(message.method, url.pathname, message.body, url.searchParams) ??
           mediaFiles.answer(message.method, url.pathname, message.body) ??
           answerPaths(controls.items, url.pathname, url.searchParams) ??
           detailBackups.dressArticle(covers.dress(answerArticle(controls.articles, controls.items, url.pathname, url.searchParams), url), url.searchParams) ??

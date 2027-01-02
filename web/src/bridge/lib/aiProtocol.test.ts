@@ -29,6 +29,7 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
     toAgreeVectors: ['m4b5c6d7e'],
     // 图片文字第 01 张：识别图片文字默认用 Mac 自带的；换成看图的模型以前又另外问一回
     toAgreePictures: ['claude'],
+    toAgreeWords: 'm9c8d7e6f',
     letters: 862000,
     // 第 07 张：模型跟着功能走，校对分给了 Codex（找不到了），选的模型照样记着
     toolModels: { tidyTranscript: 'gpt-5.5' },

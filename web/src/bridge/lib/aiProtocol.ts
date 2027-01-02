@@ -128,6 +128,8 @@ export interface AIModels {
   toAgreeVectors: string[];
   /** 选给识别图片文字以前要同意的：新收藏的图片会发过去 */
   toAgreePictures: string[];
+  /** 快速决策选的那个：以前同意的那句里没有图片中的文字，归类时先不看，再同意一回才看；不用问的是 null */
+  toAgreeWords: string | null;
   /** 那一回大约发多少个字；没有要同意的是 null */
   letters: number | null;
 }
@@ -212,6 +214,7 @@ export function parseAIModels(body: unknown): AIModels | null {
   const [toAgree, toAgreeChecks, toAgreeVectors, toAgreePictures] = [body.to_agree, body.to_agree_checks, body.to_agree_vectors, body.to_agree_pictures]
     .map((one) => (Array.isArray(one) && one.every(isText) ? one : null));
   if (!toAgree || !toAgreeChecks || !toAgreeVectors || !toAgreePictures || (body.letters !== undefined && !isCount(body.letters))) return null;
+  if (!isOptionalText(body.to_agree_words)) return null;
   const local: AILocalTool[] = [];
   for (const raw of body.local) {
     const state = isFields(raw) ? AI_LOCAL_STATES.find((one) => one === raw.state) : undefined;
@@ -245,7 +248,7 @@ export function parseAIModels(body: unknown): AIModels | null {
   if (!toolModels) return null;
   const efforts = parseEfforts(body.efforts, uses);
   if (!efforts) return null;
-  const asks = { toAgree, toAgreeChecks, toAgreeVectors, toAgreePictures, letters: body.letters ?? null };
+  const asks = { toAgree, toAgreeChecks, toAgreeVectors, toAgreePictures, toAgreeWords: body.to_agree_words ?? null, letters: body.letters ?? null };
   return { models, uses, toolModels, efforts, local, searching: body.searching, looked: body.looked, ...asks };
 }
 

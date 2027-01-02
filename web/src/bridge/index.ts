@@ -72,7 +72,7 @@ export { isPaperName, STORAGE_MEDIA } from './lib/settingsProtocol';
 export type {
   Downloads, MediaChoice, MediaDownload, MediaSource, PluginStatus, Settings, SettingsChange, Storage, StorageMedia, StoragePart, WechatLook,
 } from './lib/settingsProtocol';
-export type { PictureWords } from './lib/pictureWords';
+export type { ItemPicture } from './lib/pictureWords';
 export type { Article, Block, Comment, Detail, DetailMedium, DetailVideo, Post, Translation, VideoQuality } from './lib/detailProtocol';
 export { isWechatVideoId } from './lib/wechatVideoProtocol';
 export type { WechatVideo } from './lib/wechatVideoProtocol';
