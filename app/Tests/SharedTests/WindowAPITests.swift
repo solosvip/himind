@@ -91,6 +91,8 @@ import Testing
             .union([PromptAPI.prompts, PromptAPI.star, PromptAPI.retry, PromptAPI.gather, PromptAPI.gathering])
             .union([PromptAPI.edit, PromptAPI.trash, PromptAPI.purge, PromptAPI.addCategory, PromptAPI.renameCategory, PromptAPI.removeCategory])
             .union([PromptAPI.translate, PromptAPI.pictures])
+            // 图里的字：认到哪了、认这几张（图片文字第 01 张）
+            .union(["/v1/items/pictures", "/v1/items/pictures/read"])
             // 和助手说话（助手第 02 张）
             .union(["/v1/assistant", "/v1/assistant/line", "/v1/assistant/say", "/v1/assistant/stop", "/v1/assistant/new", "/v1/assistant/past",
                     "/v1/assistant/reopen", "/v1/assistant/reports", "/v1/assistant/report", "/v1/assistant/report/remove", "/v1/assistant/report/restore",

@@ -11,8 +11,8 @@ extension AgentService {
         oldVideos.cancel()
         oldCovers.cancel()
         return Task { [links, inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
-                transcriber, semantic, speech, pictures, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts,
-                extractor, settler, introWriter, promptGatherer, promptMatcher, autoTranslator, assistant, reworker, coverPainter,
+                transcriber, semantic, speech, pictures, pictureWorker, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue,
+                pageParts, extractor, settler, introWriter, promptGatherer, promptMatcher, autoTranslator, assistant, reworker, coverPainter,
                 shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await links.videos.stop()
@@ -34,6 +34,7 @@ extension AgentService {
             await localQueue.stop()
             await semanticWorker.stop()
             await knowledgeFinder.stop()
+            await pictureWorker.stop()
             await filer.stop()
             await photoFiler.stop()
             await extractor.stop()

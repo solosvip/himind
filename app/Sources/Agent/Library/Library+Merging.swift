@@ -65,6 +65,7 @@ extension Library {
         queueSemantic([item.id], later: later ? [item.id: CoreDatabase.timestamp(item.savedAt)] : nil)
         if !later { queueIntro(item.id, source: capture.source) }
         if capture.source == .github { shotBell.ring() }
+        if !later { queuePictures(refreshed: item.id, wasLink: item.needsCompletion) }
         queueFiling([item.id], changed: true)
         if !later { queueTranslation(item.id) }
         try queueCaptions(item: item.id)

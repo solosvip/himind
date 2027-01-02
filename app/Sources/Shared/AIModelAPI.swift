@@ -170,11 +170,13 @@ public enum AIModelAPI {
         public var toAgreeVectors: [String]
         /// 用来识别图片文字以前还要同意的那几个：新收藏的图片会发过去
         public var toAgreePictures: [String]
+        /// 快速决策选的那个，以前同意的那句里没有「图片中的文字」：归类时先不看图里的字，再同意一回（照样选它、写 agree）才看。不用问的不写
+        public var toAgreeWords: String?
         /// 那一回大约发多少个字；没有要同意的不数
         public var letters: Int?
         public init(models: [Model], uses: [String: String], toolModels: [String: String] = [:], efforts: [String: Effort] = [:], local: [LocalTool] = [],
                     searching: Bool = false, looked: [String] = [], toAgree: [String] = [], toAgreeChecks: [String] = [], toAgreeVectors: [String] = [],
-                    toAgreePictures: [String] = [], letters: Int? = nil) {
+                    toAgreePictures: [String] = [], toAgreeWords: String? = nil, letters: Int? = nil) {
             self.models = models
             self.uses = uses
             self.toolModels = toolModels
@@ -186,6 +188,7 @@ public enum AIModelAPI {
             self.toAgreeChecks = toAgreeChecks
             self.toAgreeVectors = toAgreeVectors
             self.toAgreePictures = toAgreePictures
+            self.toAgreeWords = toAgreeWords
             self.letters = letters
         }
     }

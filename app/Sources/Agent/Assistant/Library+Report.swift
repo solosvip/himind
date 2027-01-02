@@ -6,9 +6,10 @@ extension Library {
     typealias ReportRow = ReportRecords.Row
 
     /// 一条收藏给写报告用。source 是聊天里指着它的那几样（编号、标题、作者），原网站的地址、里面的图和视频在这里补上
-    func reportItem(_ source: ReportRecords.Source) throws -> ReportMaterial? {
+    /// studied：拿去整理进知识库的（itemForReader）
+    func reportItem(_ source: ReportRecords.Source, studied: Bool = false) throws -> ReportMaterial? {
         guard let id = try extractItem(source.key) else { return nil }
-        let page = try itemForReader(source.key), material = try knowledgeMaterial(id)
+        let page = try itemForReader(source.key, studied: studied), material = try knowledgeMaterial(id)
         var source = source
         source.url = try lookup([id]).first?.url
         if !material.text.media.isEmpty { source.media = material.text.media.map { .init(kind: $0.kind, n: $0.n, url: $0.url, cover: $0.cover) } }

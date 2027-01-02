@@ -1,6 +1,6 @@
 """假认图服务（检查用，图片文字第 01 张）：参数和接口跟 app/Sources/Agent/Pictures/picture_service.py 一样，只用 Python 自带的库，不加载模型。
 
-回的字照模型文件夹里的「图上的字.txt」（每回都重读，检查随时能换）；没有这个文件就回下好以后试的那张图上写的几个数。
+回的字照模型文件夹里的「图上的字.txt」（每回都重读，检查随时能换；跟着模型一起下下来的放在 det/ 里）；没有这个文件就回下好以后试的那张图上写的几个数。
 每回往模型文件夹的 calls.txt 记一行 JSON：交来的正文，加上那个文件有多大。
 起来时把端口写进 --port-file；后台没了（--parent）、闲过 --idle 秒自己退出；每起一回往 starts.txt 记一行进程号。
 模型文件夹里有「认不了.txt」时每回都回 500（检查看认图服务出错时后台怎么办）。
@@ -26,11 +26,13 @@ lock = threading.Lock()
 
 
 def said():
-    try:
-        with open(os.path.join(args.model, "图上的字.txt"), encoding="utf-8") as f:
-            return f.read()
-    except OSError:
-        return "7304 9186"
+    for name in ("图上的字.txt", "det/图上的字.txt"):
+        try:
+            with open(os.path.join(args.model, name), encoding="utf-8") as f:
+                return f.read()
+        except OSError:
+            continue
+    return "7304 9186"
 
 
 class Handler(BaseHTTPRequestHandler):

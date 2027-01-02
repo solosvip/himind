@@ -100,6 +100,7 @@ import Testing
         "fd8a010b5ef3fbd4d64484bbd7224c5536b2f9c1e90578a304942f150c7457bb",  // 第 89 步：助手替他点的几样，备好没点的也留着（v0.4.941）
         "31a7e3bc3f17a35cb0e6fbe325ca6f5d43ee3d1fa3df606ce89e97c5c320432a",  // 第 90 步：助手上网见过的网页（v0.4.944）
         "c0b9dc718d9c50662ef8dc0ff5dce65270d618d369624a41bbabebb3010971bf",  // 第 91 步：「存到知识库」摆出来的一屏、每一回整理的选择（v0.4.952）
+        "14d6757faab4e74a25f49b0311b706d09fafa5b5def8fd5b06907fd992b0aa0a",  // 第 92 步：等着认图里的字的收藏
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

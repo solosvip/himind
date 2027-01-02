@@ -166,11 +166,11 @@ extension Library {
         guard let row = try database.extracts.item(item), let saved = try database.detailItem(item)?.savedAt else {
             throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除")
         }
-        var material = try knowledgeMaterial(item)
+        var material = try knowledgeMaterial(item, studied: true)
         // 多少人看过、存了，和这份讲了什么没关系
         (material.head.views, material.head.likes, material.head.saves) = (nil, nil, nil)
         let prompts = try knowledge.database.rows("SELECT text FROM prompts WHERE item_id = ? ORDER BY length(text) DESC", [.integer(item)])
-        let body = Self.without(prompts.compactMap { $0[0].text }, material.text.body)
+        let body = Self.without(prompts.compactMap { $0[0].text }, material.text.reading)
         let words = try Self.said(in: body, original(item)).replacing(Self.promptNote, with: "").replacing(/〔(?:图|视频) \d+〕/, with: "")
         return .init(item: item, key: row.key, title: material.text.title, head: material.head.text, byline: material.head.author, body: body,
                      quotable: material.text.quotable, version: material.text.version, saved: LocalTime.day(saved, timeZone),

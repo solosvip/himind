@@ -118,7 +118,7 @@ extension Library {
                     try semanticIndex.drop(job)
                     continue
                 }
-                let cut = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder)).passages
+                let cut = try source.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder)).passages
                 var known: [String: Data] = [:]
                 for stored in try semanticIndex.passages(of: job.item) { if let vector = stored.vector { known[stored.text] = vector } }
                 let short = Passages.shortened(cut)

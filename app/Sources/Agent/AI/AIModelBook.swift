@@ -148,8 +148,11 @@ actor AIModelBook {
             guard (online?.image != nil) == draws else { throw Rejection.badRequest(draws ? "重做封面只能使用图片生成模型" : "图片生成模型不能用于这项功能") }
             if use.feature == AIModelAPI.Feature.quickDecide.rawValue {
                 if use.agree, let recipient = stored.recipient(model), !stored.agreed.contains(recipient) { stored.agreed.append(recipient) }
-                // 选的时候弹的那句里写着收藏原因（第 14 张），一起同意了
-                if use.agree { stored.agreeReasons(to: model) }
+                // 选的时候弹的那句里写着收藏原因（第 14 张）、图片中的文字（图片文字第 01 张），一起同意了
+                if use.agree {
+                    stored.agreeReasons(to: model)
+                    stored.agreePictureWords(to: model)
+                }
                 guard !stored.needsAgreement(for: model, in: stored.agreed) else {
                     throw Rejection(status: 409, message: "自动归类和挑拆解方向会把收藏的文字发给它，需要你先同意")
                 }
@@ -308,6 +311,7 @@ actor AIModelBook {
         models.toAgreeChecks = asked.filter { stored.needsAgreement(for: $0, in: stored.agreedChecks) }
         models.toAgreePictures = (stored.models.filter(\.talks).map(\.id) + models.local.map(\.id) + account)
             .filter { stored.needsAgreement(for: $0, in: stored.agreedPictures) }
+        models.toAgreeWords = stored.wordsToAgree
         models.toAgreeVectors = stored.models.filter { $0.embedding == true && stored.needsAgreement(for: $0.id, in: stored.agreedVectors) }.map(\.id)
         if !models.toAgreeVectors.isEmpty { models.letters = try await library.vectorLetters() }
         return models

@@ -24,9 +24,11 @@ expect "点外文翻译的下拉：列出「不使用」和三个模型，打勾
 ab eval "$A.menuItem('Claude 强').click()" >/dev/null
 expect "换成 Claude 强：后台记下了" "$A.fake().uses.translate === 'm00000002' && $A.pick().textContent.includes('Claude 强')"
 # 整理视频文字（视频转文字第 05 张）：功能分配多一项，和外文翻译并列
-check "功能分配十二样（翻译选了模型，下面多一行「保存后自动翻译」）：助手、语义搜索、每日检查、翻译、校对、自动归类、图片自动归类、知识库拆解、知识树沉淀、整理提示词、GitHub 项目介绍、重做封面；校对还没选时写转好的只留原文（防：分不了整理用的模型）" \
+# 翻译选了模型，下面多一行「保存后自动翻译」；识别图片文字没选过就是 Mac 自带的，下面多一行「保存后自动识别图片文字」
+check "功能分配十三样，先后照这里写的；校对还没选时写转好的只留原文（防：分不了整理用的模型）" \
   "JSON.stringify($T.\$\$('.settings [data-group=\"功能分配\"] .set-label').map((l) => l.textContent))
-    === JSON.stringify(['助手', '语义搜索', '每日检查', '翻译', '保存后自动翻译', '校对', '自动归类', '图片自动归类', '知识库拆解', '知识树沉淀', '整理提示词', 'GitHub 项目介绍', '重做封面']) && \
+    === JSON.stringify(['助手', '语义搜索', '每日检查', '翻译', '保存后自动翻译', '识别图片文字', '保存后自动识别图片文字', '校对',
+       '自动归类', '图片自动归类', '知识库拆解', '知识树沉淀', '整理提示词', 'GitHub 项目介绍', '重做封面']) && \
   $T.row('校对').querySelector('.set-desc').textContent.startsWith('未选择模型，文字稿不会校对')"
 # 图片照画面归（图片页第 02 张）：不选模型，只有一个开关
 expect "图片自动归类默认开着；没开语义搜索时写清不归（防：开着却一直没动静，不知道为什么）" \
@@ -50,7 +52,8 @@ expect "选了模型：下面多一行开关，默认开着，写花的是谁的
   "$auto?.querySelector('[role=switch]').getAttribute('aria-checked') === 'true' && $auto.querySelector('.set-desc').textContent === '有提示词的自动整理，会产生接口费用'"
 ab eval "$auto.querySelector('[role=switch]').click()" >/dev/null
 expect "关掉：后台只记下这一个，那一行写怎么自己点（防：关了以后不知道还能不能用）" \
-  "JSON.stringify(window.__fakeShell.settings.automatic) === JSON.stringify({ filing: true, intros: true, prompts: false, check: true, drill: true, web: true })
+  "JSON.stringify(window.__fakeShell.settings.automatic)
+    === JSON.stringify({ filing: true, intros: true, prompts: false, check: true, drill: true, web: true, pictures: true })
     && $auto.querySelector('.set-desc').textContent === '已关闭，可在收藏的右键菜单中选择「整理提示词」'"
 ab eval "$auto.querySelector('[role=switch]').click()" >/dev/null
 expect "再打开（后面的检查照开着走）" "window.__fakeShell.settings.automatic.prompts === true"

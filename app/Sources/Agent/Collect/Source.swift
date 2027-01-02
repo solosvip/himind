@@ -100,6 +100,8 @@ protocol SourceAdapter: Sendable {
     func comments(in raw: JSONValue) -> [Source.Comment]?
     /// 原始数据里拿掉这几条评论（删评论、重新抓取时跳过删除名单里的）：只拿掉它们自己，回它们的照留
     func removing(_ ids: Set<String>, from raw: JSONValue) -> JSONValue
+    /// 评论区里只留作者自己说的（AuthorOnly，读进知识库用）
+    func authorOnly(_ raw: JSONValue) -> JSONValue
     /// 作者资料卡的简介：照他最近存的那条的原始数据现读；读不出来是 nil
     func bio(of author: String, in raw: JSONValue) -> String?
     /// 作者在平台上的主页（小红书的要用户编号）

@@ -67,5 +67,18 @@ extension CoreDatabase {
         CREATE INDEX kb_keep_pages_by_topic ON kb_keep_pages(topic);
         ALTER TABLE kb_nodes ADD COLUMN shots TEXT;
         """,
+        // 图片文字第 01 张：等着认图里的字的收藏，一条一行（PictureJobs）。every 是新存的、没认过的都认；holds_until 以前它先不归类；
+        // due 是什么时候接着认，只剩没认成的几张时空着；progress 是用户点的哪几张、没认成的和为什么（JSON）
+        """
+        CREATE TABLE picture_jobs (
+          item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          every INTEGER NOT NULL,
+          holds_until TEXT,
+          due TEXT,
+          progress TEXT NOT NULL,
+          queued_at TEXT NOT NULL
+        );
+        CREATE INDEX picture_jobs_due ON picture_jobs(due) WHERE due IS NOT NULL;
+        """,
     ]
 }

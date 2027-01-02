@@ -37,6 +37,8 @@ struct AgentService: Sendable {
     let semantic: SemanticSetup
     /// 本地模型：本地语音识别（视频转文字第 03 张）、识别图片文字（图片文字第 01 张）的下载和服务
     let speech: SpeechSetup, pictures: PicturesSetup
+    /// 新存的、用户点的图，照队伍认里面的字（图片文字第 01 张）
+    let pictureWorker: PictureWorker
     /// 新存的马上算向量（搜索第 05 张）
     let semanticWorker: SemanticWorker
     /// 知识库里「找」用的索引和向量（检查也用：等它做完）
@@ -142,10 +144,11 @@ struct AgentService: Sendable {
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
                       insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace, translatePace: AutoTranslator.Pace = .init(),
                       promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil, pictureSource: PicturesSetup.Source = .live,
+                      pictureHold: TimeInterval? = 600, picturePace: PictureWorker.Pace = .init(),
                       assistantLimits: Assistant.Limits = .init(), askPace: AskPace = AskPace()) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
-        let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
+        let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources, pictureHold: pictureHold)
         // 公众号原版里的视频：窗口点了现取、下载工人要下时也找它现取文章页拿新地址（公众号这条线第 20、23 张）
         let wechatVideos = WechatVideos(library: library, network: network, endpoints: wechatEndpoints)
         // 没有字幕的 YouTube 视频转文字、导出 YouTube 视频、哔哩哔哩的视频下到本机要的两样小工具，放在资料库的运行环境里（YouTube这条线第 08、09 张；检查换成本机的假 GitHub）
@@ -198,6 +201,7 @@ struct AgentService: Sendable {
         // 认图里的字：设置里选的哪一种就用哪一种
         let pictures = PicturesSetup(library: library, source: pictureSource, download: modelDownload, turns: runtimeTurns, memory: memoryGate)
         let reader = ChosenPictures(models: ai, local: pictures)
+        let pictureWorker = PictureWorker(library: library, reader: reader, fetcher: downloads.fetcher, pace: picturePace)
         let speechSettings = SpeechSettings(library: library, secrets: speechSecrets, network: network, local: speech, pace: askPace)
         let translator = Translator()
         let transcriber = Transcriber(library: library, settings: speechSettings, fetcher: downloads.fetcher, tidier: TranscriptTidier(),
@@ -245,7 +249,8 @@ struct AgentService: Sendable {
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, localQueue: localQueue, photoFiler: photoFiler, filer: filer,
                    knowledgeFinder: knowledgeFinder, categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor,
-                   settler: settler, promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator, videoFiller: links.videos)
+                   settler: settler, promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator, videoFiller: links.videos,
+                   pictureWorker: pictureWorker)
             .listen(to: library, assistant)
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）；原版齐了，封面用截图的照它重拍（第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -278,7 +283,7 @@ struct AgentService: Sendable {
             let comments = CommentRoutes(library: library)
             let filing = FilingRoutes(library: library)
             let finds = FindRoutes(library: library)
-            let reasons = ReasonRoutes(library: library)
+            let reasons = ReasonRoutes(library: library), pictureRoutes = PictureRoutes(library: library)
             let models = AIModelRoutes(book: ai, semantic: semantic)
             let chatgptRoutes = ChatGPTRoutes(account: chatgpt)
             let translate = TranslateRoutes(library: library, book: ai, translator: translator, auto: autoTranslator)
@@ -330,6 +335,7 @@ struct AgentService: Sendable {
                 if FilingAPI.paths.contains(request.path) { return await filing.handle(request) }
                 if FindAPI.paths.contains(request.path) { return await finds.handle(request) }
                 if ReasonAPI.paths.contains(request.path) { return await reasons.handle(request) }
+                if PictureAPI.paths.contains(request.path) { return await pictureRoutes.handle(request) }
                 if SettingsAPI.paths.contains(request.path) { return await settings.handle(request) }
                 if AIModelAPI.paths.contains(request.path) { return await models.handle(request) }
                 if ChatGPTAPI.paths.contains(request.path) { return await chatgptRoutes.handle(request) }
@@ -419,6 +425,7 @@ struct AgentService: Sendable {
         Task { await semantic.resume() }
         Task { await semanticWorker.wake() }
         Task { await knowledgeFinder.wake() }
+        Task { await pictureWorker.wake() }
         Task { await filer.wake() }
         Task { await photoFiler.wake() }
         // 缺了地址的视频，自己去补（提示词第 17 张）
@@ -441,7 +448,8 @@ struct AgentService: Sendable {
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot,
                             gitHubCollector: gitHubCollector, biliCollector: biliCollector, insCollector: insCollector, stars: stars, backups: backups,
                             scheduler: scheduler, restorer: restorer, importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber,
-                            semantic: semantic, speech: speech, pictures: pictures, semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder,
+                            semantic: semantic, speech: speech, pictures: pictures, pictureWorker: pictureWorker, semanticWorker: semanticWorker,
+                            knowledgeFinder: knowledgeFinder,
                             filer: filer, photoFiler: photoFiler, categoryFinder: categoryFinder, extractor: extractor, settler: settler,
                             introWriter: introWriter, promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator,
                             assistant: assistant, reworker: reworker, coverPainter: coverPainter, shotFinder: shotFinder, localQueue: localQueue,

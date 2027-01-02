@@ -38,8 +38,16 @@ struct KnowledgeText {
     /// 原文的指纹：重新抓取改了字、转出了视频文字、认出了图里的字都会变；浏览数、译文变了不变
     var version: String { String(KnowledgeTable.digest(quotable).prefix(12)) }
 
-    /// contents 要拿没有译文、没有视频文字的算；videos 照 内容.md 里的先后；seen 是图里认出来的字；own 是自己拖进来的那张图，正文里没有写着它
-    init(_ contents: Contents, videos: [String], transcripts: Transcripts, seen: [String: String], own: Picture? = nil) {
+    /// 给 AI 读的字、要认的图换成另一份的；核对原话、算指纹、第几张图是哪个文件照旧看整份
+    mutating func keep(only other: KnowledgeText) { (readable, pictures) = (other.body, other.pictures) }
+    private var readable: String?
+    /// 给 AI 读的
+    var reading: String { readable ?? body }
+
+    /// contents 要拿没有译文、没有视频文字的算；videos 照 内容.md 里的先后；seen 是图里认出来的字；own 是自己拖进来的那张图，正文里没有写着它；
+    /// numbered 给了的，同一张图、同一个视频照它里面的编号写
+    init(_ contents: Contents, videos: [String], transcripts: Transcripts, seen: [String: String], own: Picture? = nil, numbered: [Medium] = []) {
+        let numbers = Dictionary(numbered.map { ($0.url, $0.n) }, uniquingKeysWith: { a, _ in a })
         let addresses = Dictionary(contents.files.map { ($0.kind.folder + "/" + $0.name, $0.url) }, uniquingKeysWith: { a, _ in a })
         var lines: [String] = [], code = false, cover: String?, images = 0, films = 0
         for raw in FrontMatter.split(contents.text).body.components(separatedBy: "\n") {
@@ -63,15 +71,17 @@ struct KnowledgeText {
                 case "实况": break
                 case _ where note == "视频" || target.hasPrefix("视频/"):
                     films += 1
-                    media.append(Medium(kind: .video, n: films, url: address, cover: cover))
+                    let n = numbers[address] ?? films
+                    media.append(Medium(kind: .video, n: n, url: address, cover: cover))
                     cover = nil
-                    shown = "〔视频 \(films)〕"
+                    shown = "〔视频 \(n)〕"
                     if films <= videos.count { below += Self.said(videos[films - 1], transcripts) }
                 default:
                     images += 1
-                    media.append(Medium(kind: .image, n: images, url: address))
+                    let n = numbers[address] ?? images
+                    media.append(Medium(kind: .image, n: n, url: address))
                     if !pictures.contains(where: { $0.url == address }) { pictures.append(.init(path: target, url: address)) }
-                    shown = "〔图 \(images)〕" + (note == "动图" ? "" : note)
+                    shown = "〔图 \(n)〕" + (note == "动图" ? "" : note)
                     if let words = seen[address], !words.isEmpty { below.append(words) }
                 }
                 line += raw[rest..<match.range.lowerBound] + shown

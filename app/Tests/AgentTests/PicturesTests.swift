@@ -268,9 +268,7 @@ import UniformTypeIdentifiers
         let fake = try FakeModelServer.startPictures()
         defer { fake.stop() }
         fake.add("det/图上的字.txt", "认错了")
-        var source = fake.pictureSource()
-        source.downloads.parts = [.init(folder: "", id: FakeModelServer.pictureParts[0].id)]
-        let agent = try await TestAgent.start(pictureSource: source)
+        let agent = try await TestAgent.start(pictureSource: fake.pictureSource())
         defer { agent.stop() }
         _ = try await agent.act(.download, .pictures)
         let failed = try await agent.modelUntil(.pictures) { $0.state == .ready || $0.state == .failed }

@@ -46,6 +46,9 @@ struct BiliComments: Sendable {
     var everyone: [Comment] { Self.everyone(list) }
     private static func everyone(_ list: [Comment]) -> [Comment] { list.flatMap { [$0] + everyone($0.replies) } }
 
+    /// 这条评论是 UP 主自己写的
+    static func isOwner(_ comment: JSONValue, _ upper: String?) -> Bool { upper != nil && BiliFields.number(comment["member"]["mid"]) == upper }
+
     private static func comment(_ raw: JSONValue, upper: String?) -> Comment? {
         let text = raw["content"]["message"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let images = (raw["content"]["pictures"].array ?? []).compactMap { picture -> BiliOpus.Image? in
@@ -59,7 +62,7 @@ struct BiliComments: Sendable {
         return Comment(mid: mid, name: name.isEmpty ? "哔哩哔哩用户" : name, avatar: BiliFields.image(raw["member"]["avatar"]), text: text,
                        time: BiliFields.time(raw["ctime"]), place: place.split(separator: "：").last.map(String.init) ?? "",
                        likes: BiliFields.count(raw["like"]).flatMap { $0 > 0 ? $0 : nil }, images: images,
-                       pinned: raw["reply_control"]["is_up_top"] == .bool(true), byOwner: !mid.isEmpty && mid == upper,
+                       pinned: raw["reply_control"]["is_up_top"] == .bool(true), byOwner: isOwner(raw, upper),
                        replies: replies, more: max(0, (BiliFields.count(raw["rcount"]) ?? 0) - replies.count))
     }
 

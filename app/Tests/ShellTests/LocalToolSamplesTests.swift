@@ -41,7 +41,8 @@ extension WindowMessageSamplesTests {
             "Antigravity · 程序搜索路径和常见安装目录里：/Users/someone/.local/bin/agy",
             "Antigravity · 核对 /Users/someone/.local/bin/agy：1.5.23，还没登录：在终端里运行 agy 登录",
         ],
-        toAgree: ["m1a2b3c4d", "claude"], toAgreeChecks: ["m1a2b3c4d"], toAgreeVectors: ["m4b5c6d7e"], toAgreePictures: ["claude"], letters: 862_000)
+        toAgree: ["m1a2b3c4d", "claude"], toAgreeChecks: ["m1a2b3c4d"], toAgreeVectors: ["m4b5c6d7e"], toAgreePictures: ["claude"],
+        toAgreeWords: "m9c8d7e6f", letters: 862_000)
 
     @Test("AI 模型（第 22 张工单）：后台写出来的名单、测试结果和样例一样；网页发的几条外框读得懂、转得过去") func aiModels() throws {
         #expect(try written(Self.aiModels) == json(sample("aiModels")))

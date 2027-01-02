@@ -64,16 +64,22 @@ struct FilingRecords {
 
     /// 到时候了的下一条；排着的时候被用户放进了分类、进了废纸篓的先清掉。besides 这几条先放一边
     func next(at time: Date, besides: [Int64] = []) throws -> Job? {
+        let stamp = SQLite.Value.text(CoreDatabase.timestamp(time))
         try database.execute("DELETE FROM filing_queue WHERE item_id NOT IN (SELECT id FROM items WHERE \(askableSQL))")
         let aside = besides.map(String.init).joined(separator: ",")
-        let row = try database.rows("SELECT item_id, attempts FROM filing_queue WHERE due <= ? AND item_id NOT IN (\(aside)) ORDER BY due, item_id LIMIT 1",
-                                    [.text(CoreDatabase.timestamp(time))])
+        // 刚存下、还在认图里的字的先等着（图片文字第 01 张）：认完再归，不问两回
+        let row = try database.rows("""
+            SELECT item_id, attempts FROM filing_queue
+            WHERE due <= ? AND item_id NOT IN (\(aside)) AND item_id NOT IN (\(PictureJobs.heldSQL)) ORDER BY due, item_id LIMIT 1
+            """, [stamp, stamp])
         return row.first.flatMap { row in row[0].integer.map { Job(item: $0, attempts: Int(row[1].integer ?? 0)) } }
     }
 
     /// 最早的一条什么时候到时候；没有排着的是 nil
     func nextDue() throws -> Date? {
-        try database.rows("SELECT MIN(due) FROM filing_queue")[0][0].text.flatMap(CoreDatabase.date(from:))
+        try database.rows("""
+            SELECT MIN(MAX(due, COALESCE(holds_until, due))) FROM filing_queue LEFT JOIN picture_jobs USING (item_id)
+            """)[0][0].text.flatMap(CoreDatabase.date(from:))
     }
 
     /// 还没有字可看：留着，内容来了再问

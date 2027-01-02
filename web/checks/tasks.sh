@@ -35,9 +35,9 @@ ab eval "$pace.release('localQueue')" >/dev/null
 # —— 设置：本地模型（照新原型 本地模型一行一个.js）
 ab eval "Object.assign(window.__fakeShell.local.models.semantic, { state: 'none', progress: 0, on: false }); \
   $S.\$('.set-nav [data-tab=\"模型\"]').click()" >/dev/null
-expect "一组两行，一个模型一行：图标、名字、一句话说有什么用＋「了解更多」；右边是「下载 多大」" "(() => { const r = [...document.querySelectorAll('[data-group=\"本地模型\"] [data-model]')]; \
-  return r.length === 2 && r.every((one) => one.querySelector('.set-more')) \
-  && r.map((one) => one.querySelector('.set-end').textContent).join() === '下载 5.4 GB,下载 3.1 GB'; })()"
+expect "一组三行，一个模型一行：图标、名字、一句话说有什么用＋「了解更多」；右边是「下载 多大」" "(() => { const r = [...document.querySelectorAll('[data-group=\"本地模型\"] [data-model]')]; \
+  return r.length === 3 && r.every((one) => one.querySelector('.set-more')) \
+  && r.map((one) => one.querySelector('.set-end').textContent).join() === '下载 5.4 GB,下载 3.1 GB,下载 0.3 GB'; })()"
 ab eval "$S.\$('[data-model=semantic] .set-more').click()" >/dev/null
 expect "「了解更多」：窗口里写能做什么、要下多大、放哪（资料库）" "!!$S.\$('.sheet .about-feats') && $S.\$('.sheet').textContent.includes('需下载') && \
   $S.\$('.sheet').textContent.includes('资料库')"

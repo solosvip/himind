@@ -131,14 +131,16 @@ struct XhsNote: Sendable {
         return groups.keys.sorted().lazy.flatMap { groups[$0]?.array ?? [] }.compactMap(XhsVideo.address).first
     }
 
+    /// 这条评论是作者自己写的：页面给它挂着「作者」
+    static func isAuthor(_ comment: JSONValue) -> Bool { (comment["showTags"].array ?? []).contains(.string("is_author")) }
+
     private static func comment(_ raw: JSONValue) -> Comment? {
         guard let id = raw["id"].string, !id.isEmpty else { return nil }
         let text = trimmed(raw["content"].string)
         guard !text.isEmpty || raw["subComments"].array?.isEmpty == false else { return nil }
-        let tags = (raw["showTags"].array ?? []).compactMap(\.string)
         return Comment(id: id, name: trimmed(raw["userInfo"]["nickname"].string), avatar: link(raw["userInfo"]["image"].string), text: text,
                        time: raw["createTime"].int.map { Date(timeIntervalSince1970: Double($0) / 1000) },
-                       location: trimmed(raw["ipLocation"].string), likes: count(raw["likeCount"]), byAuthor: tags.contains("is_author"),
+                       location: trimmed(raw["ipLocation"].string), likes: count(raw["likeCount"]), byAuthor: isAuthor(raw),
                        replies: (raw["subComments"].array ?? []).compactMap(comment))
     }
 

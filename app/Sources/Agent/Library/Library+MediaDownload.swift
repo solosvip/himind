@@ -133,7 +133,7 @@ extension Library {
                   let source = self.source(found.source) else { return }
             let folder = root.appending(path: found.folder, directoryHint: .isDirectory)
             guard let raw = try existingRawData(in: folder) else { return }
-            let contents = try source.adapter.contents(raw, saved: found.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
+            let contents = try source.contents(raw, saved: found.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
             let remote = source.contentsLinks(try database.downloads.remoteFiles(item: item, untilStored: source.remoteUntilStored))
             _ = try writeLinked(contents, remote: remote, in: folder)
         } catch {

@@ -74,6 +74,13 @@ extension Library.StoredAIModels {
         if let recipient = recipient(id), !agreedReasons.contains(recipient) { agreedReasons.append(recipient) }
     }
 
+    mutating func agreePictureWords(to id: String) {
+        if let recipient = recipient(id), !agreedPictureWords.contains(recipient) { agreedPictureWords.append(recipient) }
+    }
+
+    /// 快速决策选的那个，归类时看图里的字之前还要再同意一回；没选、内容不出这台电脑、同意过的是 nil
+    var wordsToAgree: String? { decider.flatMap { needsAgreement(for: $0, in: agreedPictureWords) ? $0 : nil } }
+
     private var decider: String? { uses[AIModelAPI.Feature.quickDecide.rawValue] }
 
     /// AI 现在填不填原因：选了快速决策、没关、内容不出这台电脑或者同意过

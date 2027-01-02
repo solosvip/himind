@@ -1,5 +1,5 @@
 # 网页检查：设置「模型」里的本地模型（搜索第 04 张；browserCheck.sh 拼进来跑，用 lib/settingsPage.zsh 的 open_settings_page 开页、它装的 $T）。
-# 看：平时（不加 ?sources=all）「模型」页最下面有「本地模型」一组，两行：语义搜索、本地语音识别（视频转文字第 03 张，几样多大对得上）；下载前先问、下的时候写在下哪一样、
+# 看：平时（不加 ?sources=all）「模型」页最下面有「本地模型」一组，三行：语义搜索、本地语音识别、识别图片文字（视频转文字第 03 张，几样多大对得上）；下载前先问、下的时候写在下哪一样、
 # 暂停接着；没下成写停在哪、为什么，「重试」接着下；下好了开着，写模型在不在内存里；关掉时问删不删（焦点在「保留模型」，↩ 是保留），
 # 保留只是关掉、再打开不用重下；删掉右下角说腾出多少，又回到「下载」；下到一半的在「了解更多」里能删，删前问一句；后台没开点不了。
 # 假后台在 fakeLocal.ts。每个 ✓ 后面写着它防什么问题。
@@ -20,9 +20,11 @@ answer="((which) => $dialog.querySelector('[data-answer=\"' + which + '\"]').cli
 toast="((text) => [...document.querySelectorAll('.toast:not([data-leaving])')].some((t) => t.textContent.includes(text)))"
 asked="((action) => $T.sent('request').filter((m) => m.path === '/v1/local/model' && JSON.parse(m.body).action === action).length)"
 
-expect "「本地模型」一组两行（防：后台接上了语义搜索，设置里却找不到）：语义搜索「下载 5.4 GB」、本地语音识别「下载 3.1 GB」" "$T.title() === '模型' \
-  && $T.\$\$('.settings [data-group=\"本地模型\"] [data-model]').map((one) => one.dataset.model).join() === 'semantic,asr' && $M?.dataset.state === 'none' \
-  && $ends === '下载 5.4 GB' && [...$T.\$('.settings [data-model=asr] .set-end').querySelectorAll('button')].map((b) => b.textContent).join() === '下载 3.1 GB'"
+expect "「本地模型」一组三行（防：后台接上了语义搜索，设置里却找不到）：语义搜索「下载 5.4 GB」、本地语音识别「下载 3.1 GB」、识别图片文字「下载 0.3 GB」" "$T.title() === '模型' \
+  && $T.\$\$('.settings [data-group=\"本地模型\"] [data-model]').map((one) => one.dataset.model).join() === 'semantic,asr,pictures' \
+  && $M?.dataset.state === 'none' \
+  && $ends === '下载 5.4 GB' && [...$T.\$('.settings [data-model=asr] .set-end').querySelectorAll('button')].map((b) => b.textContent).join() === '下载 3.1 GB' \
+  && [...$T.\$('.settings [data-model=pictures] .set-end').querySelectorAll('button')].map((b) => b.textContent).join() === '下载 0.3 GB'"
 ab eval "$T.\$('.settings [data-model=asr] .set-more').click()" >/dev/null
 expect "本地语音识别的「了解更多」：要下的几样（运行环境和语义搜索共用、MLX 和库、Qwen3-ASR 1.7B）加起来对得上「需下载 3.1 GB」，写转写时约占 4.5 GB 内存（照后台给的数；防：还写着旧的 1.5 GB、转完删视频）" "!!$sheet_button('下载并开启') && $T.\$('.sheet .about-stat dd').textContent === '3.1 GB' && ['与语义搜索共用', '0.1 GB', 'MLX 和语音识别所需的库', '0.5 GB', 'Qwen3-ASR 1.7B 模型', '2.5 GB', '约占 4.5 GB'].every((one) => $T.\$('.sheet').textContent.includes(one)) && !$T.\$('.sheet').textContent.includes('1.5 GB')"
 ab eval "$sheet_button('以后再说').click()" >/dev/null
