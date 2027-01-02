@@ -25,9 +25,9 @@ export interface Picking {
   onOpenUrl(url: string): void;
 }
 
-/** 几个人各在哪天说的：一个人的名字和日子不拆到两行，太长时截名字 */
+/** 几个人各在哪天说的：一个人的名字和日子不拆到两行，太长时截名字。没有日子的只写名字 */
 export const People = ({ said }: { said: readonly string[] }) => said.map((one, i) => {
-  const day = one.lastIndexOf(' · ');
+  const dot = one.lastIndexOf(' · '), day = dot < 0 ? one.length : dot;
   return <span key={i} className="tp-who"><span>{one.slice(0, day)}</span>{one.slice(day)}{i < said.length - 1 && '，'}</span>;
 });
 
@@ -123,8 +123,8 @@ export function holding(ids: readonly string[], spot: string, { byId, picked, pi
   };
 }
 
-/** 叶子坐在全角标点空着的那右半边里；末尾不是这种标点的（没写句号、英文、数字），叶子要让开一点，不然压在最后一个字上 */
-export const SEAT = /[，。；：、？！）」』”]$/;
+/** 叶子坐在全角标点空着的那右半边里；末尾不是这种标点的（没写句号、英文、数字、弯引号——它照西文字体画，是窄的），叶子要让开一点，不然压在最后一个字上 */
+export const SEAT = /[，。；：、？！）」』]$/;
 
 /** at 是这一行在页上的哪一处：第几段、第几块、第几行 */
 export function SayLine({ line, at, ...picking }: Picking & { line: Line; at: string }) {

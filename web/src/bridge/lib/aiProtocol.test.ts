@@ -26,7 +26,7 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
     // 助手第 09 张：选给每日检查的另外问一回
     toAgreeChecks: ['m1a2b3c4d'],
     // 待定第 303 张：选给语义搜索的又另外问一回，写明大约多少字
-    toAgreeVectors: ['m4b5c6d7e'],
+    toAgreePictures: [], toAgreeVectors: ['m4b5c6d7e'],
     letters: 862000,
     // 第 07 张：模型跟着功能走，校对分给了 Codex（找不到了），选的模型照样记着
     toolModels: { tidyTranscript: 'gpt-5.5' },

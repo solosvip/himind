@@ -30,9 +30,12 @@ import { NO_MODEL_STATUS } from '../translateProtocol';
 import { BILI_TRANSCRIBE_NEED, TOOLS_DOWNLOADING, YOUTUBE_TOOLS_NEED_STATUS } from '../youtubeToolsProtocol';
 import type { FakeReply } from './fakePages';
 import { later } from './pace';
+import { fakePictures, type FakePicturesControls } from './fakePictures';
 import { FAKE_YOUTUBE_TOOLS_NEED, fakeYouTubeTools, type FakeYouTubeToolsControls } from './fakeYouTubeTools';
 
 export interface FakeVideoControls {
+  /** 认图里的字（fakePictures.ts） */
+  pictures: FakePicturesControls;
   /** 写了就当下不成，详情里那个视频写这句原因 */
   failure: string | null;
   /** 叫过另下哪几档（按先后） */
@@ -154,8 +157,10 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     if (source === 'youtube') return FAKE_YOUTUBE_TOOLS_NEED;
     return source === 'bili' && video.state !== 'done' ? BILI_TRANSCRIBE_NEED : null;
   }
+  const pictures = fakePictures(custom, changed);
   const controls: FakeVideoControls = {
     youtubeTools: tools.controls,
+    pictures: pictures.controls,
     failure: null,
     asked: [],
     transcribe: {
@@ -321,7 +326,7 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
   }
 
   function answer(method: string, path: string, body: string | undefined): FakeReply | null {
-    const toolsReply = tools.handle(method, path, body);
+    const toolsReply = pictures.answer(method, path, body) ?? tools.handle(method, path, body);
     if (toolsReply) return toolsReply;
     if (path === TRANSCRIBE_START_PATH) return method === 'POST' ? transcribe(body) : { status: 405, body: { error: '只收 POST' } };
     if (path === TRANSCRIBE_MANY_PATH) return method === 'POST' ? transcribeMany(body) : { status: 405, body: { error: '只收 POST' } };

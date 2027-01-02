@@ -97,6 +97,8 @@ export interface AssistantLine {
   chosen?: FormChosen[];
   /** 点了「存到知识库」没想成的：再来一回照这几条 */
   keep?: AssistantKeep;
+  /** 他可能会回的几句，点一句就当他说的；没有的不写 */
+  replies?: string[];
 }
 
 /** 一起整理哪几条收藏；topic 是补进知识库里已经有的那一页 */
@@ -164,10 +166,11 @@ export function parseLine(raw: unknown): AssistantLine | null {
   if (!askedAt || !state || !refs) return null;
   const edit = parseEditSummary(raw.edit), notes = every(raw.notes, parseNote), deeds = every(raw.deeds, parseDeed);
   const form = parseForm(raw.form), chosen = every(raw.chosen, parseChosen), keep = parseKeep(raw.keep);
+  const replies = every(raw.replies, words);
   return {
     id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote), doing: parseDoing(raw.doing), refs,
     undo: known(UNDOS, raw.undo), ...(edit && { edit }), ...(notes?.length && { notes }), ...(deeds?.length && { deeds }),
-    ...(form && { form }), ...(chosen?.length && { chosen }), ...(keep && { keep }),
+    ...(form && { form }), ...(chosen?.length && { chosen }), ...(keep && { keep }), ...(replies?.length && { replies }),
   };
 }
 

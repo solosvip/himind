@@ -22,6 +22,7 @@ import { Replies } from './Replies';
 import { Thread } from './Thread';
 import { TimeRow } from './TimeRow';
 import { useTranscribe } from './useTranscribe';
+import { useDetailPictures } from './useDetailPictures';
 import './tweetDetail.css';
 
 export interface TweetDetailProps {
@@ -42,6 +43,7 @@ export function TweetDetail({ item, shell, onAuthor, onPickModel, hit, marks }: 
   const detail = state.phase === 'ready' ? state.detail : null;
   const article = useRef<HTMLElement>(null);
   const videoText = useTranscribe(shell, item.id, frame.shown, article, onPickModel, marks);
+  const pictureText = useDetailPictures(shell, item.id, frame.shown, article);
   if (item.needsCompletion) return <Pending item={item} onOpen={open} />;
   const root = detail?.root ?? postFromItem(item, state.phase !== 'loading');
   return frame.wrap(
@@ -66,7 +68,7 @@ export function TweetDetail({ item, shell, onAuthor, onPickModel, hit, marks }: 
       <PostBody post={root} main onOpen={open} />
       <TimeRow post={root} />
       {detail && detail.thread.length > 0 && <Thread posts={detail.thread} onOpen={open} />}
-      <ItemInfo videoText={videoText} />
+      <ItemInfo videoText={videoText} pictureText={pictureText} />
       {detail && <Replies key={detail.id} comments={detail.comments} onOpen={open} onDelete={frame.removeComments} />}
       {state.phase === 'failed' && <p className="td-note">无法读取推文串和评论：{state.message}</p>}
     </article>,

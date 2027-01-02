@@ -3,7 +3,7 @@
 import type { Category } from '../categoryProtocol';
 import type { FormBlock, FormChosen, FormPicks } from '../assistantForm';
 import type { WireItem } from '../protocol';
-import { scriptOf, type KeepScript } from './fakeKeepSamples';
+import { scriptOf, type KeepScript, type KeepTurn } from './fakeKeepSamples';
 
 /** 和 AssistantForm 一样，只是说明没有就不写 */
 export type WireForm = { id: number; send: string; rest: string; blocks: FormBlock[] };
@@ -41,6 +41,7 @@ function chosenOf(blocks: readonly FormBlock[], picks: FormPicks, touched: reado
 
 export function fakeKeep({ items, categories, put, kb }: FakeKeepAround) {
   let next = 1;
+  let talking: KeepScript['talk'];
   const open = new Map<number, { item: number; script: KeepScript }>(), written = new Map<number, () => void>(), undone = new Set<number>();
   /** 改这条收藏的原因、分类：回退回去的办法 */
   const label = (id: number, { blocks }: KeepScript, picks: FormPicks) => {
@@ -61,11 +62,27 @@ export function fakeKeep({ items, categories, put, kb }: FakeKeepAround) {
       open.clear();
       open.set(id, { item: chosen[0]!.id, script });
       const { told, found, blocks, send = '写到知识树上', rest = '按推荐写' } = script;
+      talking = script.talk;
       return {
         title: script.title,
         steps: [{ kind: 'alike' as const }, { kind: 'weigh' as const, what: found }],
         answer: told,
-        form: { id, send, rest, blocks } satisfies WireForm,
+        said: talking ? { replies: talking.replies } : { form: { id, send, rest, blocks } satisfies WireForm },
+      };
+    },
+    /** 正聊着一条收藏：他回的这一句怎么接。没在聊的是 null */
+    reply(line: number, said: string) {
+      if (!talking) return null;
+      const { answer, replies, page }: KeepTurn = talking.reply(said);
+      return {
+        steps: page ? [{ kind: 'think' as const }, { kind: 'page' as const, what: page.title }, { kind: 'proof' as const }] : [{ kind: 'think' as const }],
+        finish() {
+          if (!page) return { answer, ...(replies && { replies }) };
+          page.done();
+          kb([page.id]);
+          written.set(line, page.undo);
+          return { answer: `${answer}[[${page.id}]]`, refs: [{ key: page.id, kind: 'topic' as const, title: page.title }], ...(replies && { replies }) };
+        },
       };
     },
     /** 交出来了：写那几页。已经交过的、又来了一屏的是 null */

@@ -24,7 +24,7 @@ const ai = (over: Partial<AIModels>): AIModels => ({
   local: [],
   searching: false,
   looked: [],
-  toAgree: [], toAgreeChecks: [], toAgreeVectors: [], letters: null,
+  toAgree: [], toAgreeChecks: [], toAgreePictures: [], toAgreeVectors: [], letters: null,
   ...over,
 });
 

@@ -11,7 +11,8 @@ describe('功能分配里列哪几样', () => {
     const model = { name: '编的模型', url: 'https://openrouter.ai/api/v1', model: '', hasKey: true };
     const ai: AIModels = {
       models: [{ ...model, id: 'm1' }, { ...model, id: 'm2', format: 'google' }],
-      uses: {}, toolModels: {}, efforts: {}, local: [], searching: false, looked: [], toAgree: [], toAgreeChecks: [], toAgreeVectors: [], letters: null,
+      uses: {}, toolModels: {}, efforts: {}, local: [], searching: false, looked: [],
+        toAgree: [], toAgreeChecks: [], toAgreePictures: [], toAgreeVectors: [], letters: null,
     };
     const desc = (key: string, id: string, more: AIModels['uses'] = {}) =>
       chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { ...more, [key]: id } });

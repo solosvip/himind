@@ -51,6 +51,7 @@ interface WireLine {
   undo?: 'can' | 'done';
   deeds?: WireDeed[];
   form?: WireForm;
+  replies?: string[];
   chosen?: FormChosen[];
   keep?: { items: readonly number[]; topic?: string };
 }
@@ -247,6 +248,8 @@ export function fakeAssistant(around: FakeAssistantAround) {
   function run(line: WireLine, place: AssistantPlace) {
     // 没开着报告说的，是这段聊天里写过、改过的那一份
     const report = place.report ?? controls.talk.flatMap((one) => one.refs ?? []).findLast((one) => one.kind === 'report')?.id;
+    const said = controls.outcome || line.notes ? null : keep.reply(line.id, line.said);
+    if (said) return walk(line, said.steps, said.finish);
     if (!controls.outcome && line.notes) return redo(line);
     if (!controls.outcome && report && line.said.includes('再细一点')) return revise(line, report, place);
     if (!controls.outcome && line.said.includes('写成报告')) return write(line);
@@ -349,7 +352,7 @@ export function fakeAssistant(around: FakeAssistantAround) {
         // 没想成的带着是哪几条，重试照它
         const failed = controls.outcome && { ...controls.outcome, keep: to };
         controls.outcome = null;
-        return failed ?? { answer: made.answer, form: made.form };
+        return failed ?? { answer: made.answer, ...made.said };
       });
       return yes({ ...line });
     }

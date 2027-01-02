@@ -130,6 +130,21 @@ export function checkAgreement(ai: AIModels, id: string): ConfirmOptions {
   };
 }
 
+/** 选给识别图片文字以前弹的那一句：别的几样都不发图，只有它发 */
+export function pictureAgreement(ai: AIModels, id: string): ConfirmOptions {
+  return {
+    title: `允许将图片发送给「${recipientOf(ai, id)}」？`,
+    facts: [
+      ['发送', '收藏中的图片'],
+      ['不发送', '视频，和设为不给其他 AI 看的内容'],
+    ],
+    detail: '存入新收藏后自动识别图片中的文字。以前的收藏不会自动识别，可随时停用。',
+    confirmLabel: '允许并使用',
+    tone: 'choice',
+    initial: 'no',
+  };
+}
+
 /** 一大段字约多少：「约 86 万字」，不到一万的写到千 */
 const lettersText = (count: number) => (count < 10_000 ? `约 ${Math.ceil(count / 1000) * 1000} 字` : `约 ${Math.round(count / 10_000)} 万字`);
 

@@ -5,7 +5,18 @@ import type { WireItem } from '../protocol';
 import { keepTurn } from './fakeKnowledgeChange';
 import { topicNamed } from './fakeKnowledgeNames';
 
+/** 他回了一句，助手怎么接：接着聊，或者写那一页 */
+export interface KeepTurn {
+  answer: string;
+  /** 他可能会回的几句 */
+  replies?: string[];
+  /** 写好了的那一页：done 是放上树，undo 是整回撤掉 */
+  page?: { id: string; title: string; done(): void; undo(): void };
+}
+
 export interface KeepScript {
+  /** 不摆一屏，当面聊：头一句后面给的几句，他回一句以后怎么接 */
+  talk?: { replies: string[]; reply(said: string): KeepTurn };
   /** 正在读的那一条叫什么 */
   title: string;
   /** 这是什么内容 */

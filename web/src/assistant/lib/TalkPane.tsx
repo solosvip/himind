@@ -1,5 +1,6 @@
 // 展开以后的上半截：最上面一条能拖，右边是以前的聊天、新对话、拉到最高、收起；下面是这段聊天说过的话，正在答的边写边出。
 // 自己往下滚，滚到最后一句顶着最上面就停，长的答话从头读起；用户自己滚过的不拽回来，再说一句才又跟着走。
+// 最后一句带着他可能会回的几句时，它们停在打字那一行上面、不跟着滚：话再长也一眼看得到能怎么回。
 import { Fragment, memo, useLayoutEffect, useRef } from 'react';
 import { linesOf, type AssistantLine } from '../../bridge';
 import { Button, RowButton, StatusDot, tokenPx } from '../../parts';
@@ -22,6 +23,8 @@ export interface TalkPaneProps extends RowActs {
   full: boolean;
   onFull(): void;
   onAgain(line: AssistantLine): void;
+  /** 点了一句他可能会回的话 */
+  onReply(words: string): void;
   onUndo(line: AssistantLine): void;
   onCopy(line: AssistantLine): void;
   onOlder(at: HTMLElement): void;
@@ -33,7 +36,7 @@ export interface TalkPaneProps extends RowActs {
 const GAP = 3_600_000;
 const whenText = (at: Date, now: Date) => (daysFrom(at, now) ? `${dateText(at, now)} ${hourText(at)}` : hourText(at));
 
-export function TalkPane({ lines, older, grip, full, onFull, onAgain, onUndo, onCopy, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
+export function TalkPane({ lines, older, grip, full, onFull, onAgain, onReply, onUndo, onCopy, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
   const log = useRef<HTMLDivElement>(null), follow = useRef(true), put = useRef(0), key = useKeyText(), now = new Date(), last = lines.at(-1);
   useLayoutEffect(() => void (follow.current = true), [last?.id]);
   useLayoutEffect(() => {
@@ -74,6 +77,11 @@ export function TalkPane({ lines, older, grip, full, onFull, onAgain, onUndo, on
             );
           })}
         </div>
+      )}
+      {last?.replies && last.state !== 'running' && (
+        <ul className="ask-replies" aria-label="可以这样回">
+          {last.replies.map((one) => <li key={one}><button type="button" className="part-focus" onClick={() => onReply(one)}>{one}</button></li>)}
+        </ul>
       )}
     </div>
   );

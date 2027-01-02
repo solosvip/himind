@@ -1,7 +1,7 @@
 // 看大图里只算数、不碰页面的那几样（第 1 段第 20 张工单），好单独测：
 // 一条推文里哪几张能看大图、翻一张到哪、到头了没有，存出来的图叫什么。
 // X 的长文（待定第 42 张）：封面和正文里的插图算一组，点哪张从哪张开始，前后翻。
-import type { Article, DetailMedium, Post } from '../../bridge';
+import type { Article, DetailMedium, PictureWords, Post } from '../../bridge';
 import type { FileState } from '../../media-files';
 
 /** 看大图里的一张 */
@@ -24,6 +24,8 @@ export interface ViewImage {
   file?: { item: number; name: string; state: FileState };
   /** 电脑上拖进来、原件只在备份里的那一张（没有 file：本机原件没有下载、删除可言）：「从备份恢复」照这一条 */
   original?: number;
+  /** 图里认出来的字；没认过的没有 */
+  words?: PictureWords;
 }
 
 /** 能看大图的图片和动图：下好了的、不下载从原网站看的，和原网站已经拿不到了的（翻到它是那张替换图，规格故事 20）。
@@ -49,7 +51,7 @@ export function imagesIn(media: readonly DetailMedium[], handle: string, publish
       name: saveName(handle, publishedAt, k + 1, at.length),
       ...(item !== undefined && one.file !== null ? { file: { item, name: one.file, state: one.state } } : {}),
     };
-    return one.kind === 'clip' ? { ...image, clip: true as const } : image;
+    return one.kind === 'clip' ? { ...image, clip: true as const } : { ...image, ...(one.words && { words: one.words }) };
   });
   return { images, at };
 }

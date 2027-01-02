@@ -20,6 +20,7 @@ import {
   bar, clearBar, dropQuote, endPick, enterBar, foldBar, keepTaken, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar,
   type Quoted,
 } from './bar';
+import { wrotePage } from './after';
 import { BarChips } from './BarChips';
 import { BarEnd } from './BarEnd';
 import { BarUpper, OTHER, sayKey } from './BarUpper';
@@ -136,7 +137,8 @@ export function AskBar({
   const enter: Does = only && !list.length ? 'none' : said ? 'ask' : onOther ? other : ways.enter, able = enter !== 'none' && !(enter === 'ask' && busy);
 
   const telling = busy || fresh !== null, held = { ...sizes, bottom: sizes.bottom + lift };
-  const place = { sizes: held, lane, window: win, on: big, talk, sized: size, above, seat, telling, tall: filling };
+  const place = { sizes: held, lane, window: win, on: big, talk, sized: size, above, seat, telling,
+    tall: filling || (talk && !busy && !!lines.at(-1)?.replies) };
   const at = placeOf({ ...place, moved: dragged }), { fixed, most } = heightOf(place);
   const wide = wideOf(place), roomy = wide >= ROOMY, chosen = narrowedTo(query) || quote !== null || noted || ticked > 0;
 
@@ -258,11 +260,13 @@ export function AskBar({
   };
   const again = useStable((one: (typeof lines)[number]) =>
       void (one.keep ? begin(one.keep) : say(one.said, one.quote === null ? null : { text: one.quote }, one.notes ?? [])));
+  // 手快连点两下：头一句已经交出去了
+  const reply = useStable((words: string) => void (busy || talks.get().sending || say(words)));
   const undo = useStable(async ({ id }: Pick<(typeof lines)[number], 'id'>) => {
     const reply = await talks.undo(id);
     if (!reply.ok) return void showToast(reply.reason === 'offline' ? '无法连接后台，未能撤销' : `未能撤销：${reply.message}`, { icon: 'alert' });
     const line = lines.find((one) => one.id === id);
-    if (line?.chosen) onUndone(line.refs);
+    if (line && wrotePage(line)) onUndone(line.refs);
   });
   const copy = useStable((one: (typeof lines)[number]) => {
     shell.copyText(copiedAnswer(one));
@@ -281,7 +285,7 @@ export function AskBar({
     <>
       {talk && (
         <TalkPane {...{ lines, grip }} full={size.full} onFull={() => keepSized({ ...size, full: !size.full })}
-          here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onCopy={copy} onPick={act}
+          here={open} onOpen={show} older={past.length > 0} onAgain={again} onReply={reply} onUndo={undo} onCopy={copy} onPick={act}
           onGoing={going} onOlder={older} onFold={foldBar} onRenew={() => { void talks.renew(); input.current!.focus(); }} />
       )}
       <BarUpper
@@ -311,7 +315,7 @@ export function AskBar({
     : filling ? (ticked ? '还可以补充一句' : '选项不合适，可以自己写')
     : picking || narrowedTo(query) ? plain
     : quote !== null ? '就选中的内容提问'
-    : talk ? (lines.length ? '继续提问' : '输入问题')
+    : talk ? (lines.at(-1)?.replies && !busy ? '也可以自己写' : lines.length ? '继续提问' : '输入问题')
     : busy ? doingText(line ?? { doing: { kind: 'think', what: null, report: null } })
     : !on && ended ? endText(ended).slice(0, SEEN)
     : plain;

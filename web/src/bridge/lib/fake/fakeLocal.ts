@@ -19,11 +19,11 @@ import { fakeSharing, sharingScene, type FakeSharingControls } from './fakeShari
 import { later } from './pace';
 
 /** 每个模型要下几样（和 settings 模块里列的一样多） */
-const PARTS: Record<ModelKey, number> = { semantic: 3, asr: 3 };
+const PARTS: Record<ModelKey, number> = { semantic: 3, asr: 3, pictures: 2 };
 /** 下好以后占多少（照 settings 模块里写的大小） */
-const BYTES: Record<ModelKey, number> = { semantic: 5_400_000_000, asr: 3_100_000_000 };
+const BYTES: Record<ModelKey, number> = { semantic: 5_400_000_000, asr: 3_100_000_000, pictures: 31_000_000 };
 /** 干活时约占多少内存（和后台 SemanticSetup.memory、SpeechSetup.memory 一样） */
-const MEMORY: Record<ModelKey, number> = { semantic: 6_000_000_000, asr: 4_500_000_000 };
+const MEMORY: Record<ModelKey, number> = { semantic: 6_000_000_000, asr: 4_500_000_000, pictures: 500_000_000 };
 const STEP = 4;
 const QUEUE_STEP = 121;
 
@@ -75,6 +75,7 @@ export function fakeLocal(vectors: ReturnType<typeof fakeAI>['vectors']) {
         ? { state: 'ready', progress: 100, on: true, error: null, running: false, bytes: 5_371_000_000, updating: false }
         : { state: 'none', progress: 0, on: false, error: null, running: false, bytes: 0, updating: false },
       asr: { state: 'none', progress: 0, on: false, error: null, running: false, bytes: 0, updating: false },
+      pictures: { state: 'none', progress: 0, on: false, error: null, running: false, bytes: 0, updating: false },
     },
     queue: { done: 18240, total: 52000, running: false, finishing: false, awake: false, mode: 'night', from: '23:00', to: '08:00', plug: true, slow: false, perItem: null },
     speed: 20_000_000,
@@ -173,7 +174,7 @@ export function fakeLocal(vectors: ReturnType<typeof fakeAI>['vectors']) {
     }
     if (path === LOCAL_MODEL_PATH) {
       const key = MODEL_KEYS.find((one) => one === asked.key);
-      if (!key) return { status: 400, body: { error: 'key 要写 semantic 或 asr' } };
+      if (!key) return { status: 400, body: { error: 'key 要写 semantic、asr 或 pictures' } };
       const m = controls.models[key];
       const action = asked.action;
       if (action === 'download' && (m.state === 'none' || m.state === 'failed')) Object.assign(m, { state: 'downloading', error: null });

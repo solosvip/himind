@@ -10,6 +10,9 @@ import { citedIn } from '../prose';
 
 type Sources = ReadonlyMap<string, SourceItem>;
 
+/** 一行没有出处：收藏里没人这么说，是 AI 写这一页时自己补的 */
+const ADDED = 'AI 补的';
+
 /** 标题跟在一行后面写，最多几个字 */
 const TITLE = 16;
 
@@ -61,7 +64,8 @@ export function bylinesOf(plan: TopicPlan, sources: Sources, now: Date): Readonl
     for (const { id, blocks } of parts) {
       const lines = blocks.flatMap((block, i) => (plan.judged || block.kind === 'rows' ? rowsOf(block, blocks[i + 1], `${id}.${i}`, `${id}.${i + 1}.0`) : []));
       for (const [at, ids] of lines) {
-        const people = saidBy(ids.flatMap((one) => plan.byId.get(one) ?? []), sources, now), said = people.join('，');
+        const claims = ids.flatMap((one) => plan.byId.get(one) ?? []), added = claims.length > 0 && claims.every((one) => !one.supports.length);
+        const people = added ? [ADDED] : saidBy(claims, sources, now), said = people.join('，');
         if (!said || said === was) continue;
         out.set(at, people);
         was = said;

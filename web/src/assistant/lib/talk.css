@@ -118,3 +118,17 @@ button.ask-cite:hover { background: var(--c-accent); color: var(--c-on-accent); 
 .ask-deed .button { flex: none; }
 .ask-deed[data-state='failed'] :is(.ask-deed-mark, small) { color: var(--c-danger-text); }
 .ask-deed:is([data-state='declined'], [data-state='undone']) b { color: var(--c-text-2); }
+
+/* 他可能会回的几句：停在打字那一行上面，话在它上面滚；排在他说话的那一边，和他说过的话一样大小、一样的圆角，只是还没说出口——
+   白底描一圈。点了，这一句就到他说的话里去。很矮的框里最多占一半，多了自己滚 */
+.ask-replies {
+  display: grid; flex: none; justify-items: end; gap: var(--sp-6); box-sizing: border-box; overflow-y: auto; max-height: 50%;
+  margin: 0; padding: var(--sp-8) var(--sp-20) var(--sp-4); list-style: none;
+}
+.ask-replies > li { display: flex; justify-content: flex-end; max-width: 84%; }
+.ask-replies button {
+  padding: var(--sp-8) var(--sp-16); border: 0; border-radius: var(--r-group); background: var(--c-block); box-shadow: var(--sh-outline);
+  font: var(--type-body); color: var(--c-text); text-align: left; overflow-wrap: anywhere; transition: background-color var(--dur-fast);
+}
+.ask-replies button:hover { background: var(--c-fill); }
+.ask-replies button:active { background: var(--c-fill-press); }

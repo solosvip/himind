@@ -1,0 +1,24 @@
+/* 「图片文字」那一行：胶囊和「视频文字」的一样（parts 的小号次要按钮），点开的卡片浅灰底、圆角；一张图一行，左边小图、右边字。只引用令牌 */
+.pt { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--sp-6); min-width: 0; }
+.pt-cap { font-variant-numeric: tabular-nums; }
+.pt-cap > .icon { color: var(--c-text-2); }
+.pt-note { font: var(--type-caption); color: var(--c-text-2); }
+.pt-card { flex: 1 0 100%; box-sizing: border-box; margin-top: var(--sp-6); padding: var(--sp-8) var(--sp-16) var(--sp-16);
+  border-radius: var(--r-float); background: var(--c-fill); }
+.pt-card > :is(header, footer) { display: flex; justify-content: flex-end; gap: var(--sp-16); }
+.pt-card > footer { margin-top: var(--sp-12); }
+.pt-card > ol { display: grid; gap: var(--sp-16); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.pt-card li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-12); align-items: start; }
+.pt-card li + li { padding-top: var(--sp-16); box-shadow: var(--sh-line-top); }
+.pt-thumb { display: block; overflow: hidden; width: var(--prompt-thumb); height: var(--prompt-thumb);
+  padding: 0; border: 0; border-radius: var(--r-row); background: none; }
+.pt-thumb > .picture { width: 100%; height: 100%; }
+.pt-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.pt-card small { display: block; margin-bottom: var(--sp-2); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.pt-card p { margin: 0; font: var(--type-body); color: var(--c-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+/* 先露六行 */
+.pt-card p[data-clip] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+.pt-card p + .button { margin-top: var(--sp-4); }
+/* 复制那颗平时不露，指着这一张、键盘走到才有 */
+.pt-card li > .row-button { opacity: 0; transition: opacity var(--dur-fast); }
+.pt-card li:is(:hover, :focus-within) > .row-button { opacity: 1; }
